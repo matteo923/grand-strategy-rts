@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-02, sprint S1 (dernier ticket : T-S1-02)
+# HANDOFF : état au 2026-12-02, sprint S1 (dernier ticket : T-S1-03)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -143,9 +143,23 @@
     (14), `tests/property/GeometryPropertyTests.cs` (3 propriétés x 1 000 : symétrie segment-segment, parcours contigu
     de la cellule de départ à celle d'arrivée, rectangle-polygone = boîte). Verts. 7 sabotages → rouges.
 
+- T-S1-03 RNG PCG32 (branche `claude/wonderful-goldberg-d98fd4`, avance rapide sur T-S1-02) :
+  - `sim/Core.Math/Pcg32.cs` : classe `Pcg32` (PCG-XSH-RR 64/32, identique bit à bit à pcg-c-basic) ; `NextUInt()`,
+    `NextUInt(borne)` sans biais par rejet (seuil `2^32 mod borne`, comme `pcg32_boundedrand_r`), `NextInt(min, max)`,
+    `NextFix()` dans [0, 1) (32 bits = fraction Q32.32 complète), `Shuffle<T>(Span<T>)` (Fisher-Yates, ordre de la
+    référence C, sans allocation), `Save`/`Restore`, `ForStream(graine, nom)` (flux nommés).
+    `sim/Core.Math/Pcg32State.cs` : état sauvegardable (`State`, `Increment` impair), pour le snapshot (T-S1-06).
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/Pcg32Tests.cs` (17 : vecteurs de
+    `pcg32-demo` graine 42 séquence 54 — 6 sorties 32 bits, 65 pièces, 33 dés, mélange des 52 cartes —, χ² sur 10
+    valeurs, 16 classes de `NextFix`, 6 permutations, 256 paires de deux flux ; biais de modulo sur la borne 3 x 2^30 ;
+    valeur figée de `ForStream`) ; `tests/property/Pcg32PropertyTests.cs` (5 propriétés x 1 000). Verts.
+    6 sabotages (sans rejet, Sattolo, `GetHashCode` → refusé au build par RS0030, sans SplitMix, `Restore` sans
+    contrôle, `NextFix` sur 16 bits) → rouges.
+
 ## En cours
 - Sprint S0 entièrement dans `main` (clôture : `d8464bb`, PR 7). T-S1-01 fait sur `claude/awesome-wozniak-6skwb4`
-  (PR à ouvrir) ; T-S1-02 fait sur `claude/intelligent-cannon-feysf4`, qui contient T-S1-01 (à fusionner après lui). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
+  (PR à ouvrir) ; T-S1-02 fait sur `claude/intelligent-cannon-feysf4`, qui contient T-S1-01 (à fusionner après lui) ; T-S1-03 fait sur
+  `claude/wonderful-goldberg-d98fd4`, qui contient T-S1-02 (à fusionner après lui). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
 
 ## Décisions prises (utilisateur, 2026-12-02)
 - Protection de `main` non appliquée : GitHub l'exige payante (Pro) pour un dépôt privé. Repoussée ; en
@@ -303,6 +317,16 @@
   passage exact par un coin : un pas en x d'abord (cellule latérale visitée, prudent pour la ligne de vue).
 - (T-S1-02) Point sur le bord d'un polygone : dedans. Segments fermés ; contact colinéaire : début du recouvrement côté a.
 - (T-S1-02) Domaine conseillé : coordonnées et différences sous 2^15 (32 km en mètres) ; au-delà, dépassement de `Fix`.
+- (T-S1-03) Flux nommé : séquence = FNV-1a 64 du nom (unités UTF-16), état initial = SplitMix64(graine xor hachage).
+  FNV-1a plutôt que xxHash64 : T-S1-04 n'est pas fait, et la dérivation doit rester figée ensuite (la changer change
+  toutes les parties et tous les replays ; valeur figée dans `ForStream_ValeurFigee_StableEntreProcessus`).
+- (T-S1-03) `Pcg32` est une classe, pas un struct : un struct mutable copié (paramètre, `foreach`, propriété) dupliquerait
+  le flux en silence. Une allocation par flux, à la création seulement. Pas de registre des noms de flux : chaque système
+  appelle `ForStream` avec son nom ; la liste (`tir`, `ia`, `evenements`, `carte`…) viendra avec les systèmes.
+- (T-S1-03) Vecteurs : les 32 bits, pièces et dés de `pcg32-demo` concordent avec la sortie publiée (de mémoire, et
+  transcription Python de l'algorithme C) ; l'ordre des 52 cartes n'est confirmé sur la sortie publiée que pour les
+  4 premières (nommage « A23…K » de la démo) : il trace surtout l'ordre des échanges de la référence C.
+- (T-S1-03) Seuils du χ² au risque p = 0,001 sur graines fixes : tests déterministes, jamais instables.
 
 ## Pièges rencontrés et règles ajoutées à CLAUDE.md
 - (Clôture S0) Les artefacts GitHub Actions (stockage blob Azure) sont bloqués par le proxy du conteneur ; les
@@ -354,6 +378,8 @@
   historique linéaire, ni force-push ni suppression, administrateurs inclus).
 
 ## Mesures
+- T-S1-03 : `tools/check` 32 s ; 86 NUnit + 15 FsCheck. 523 lignes neuves (4 fichiers de code et tests), 3 fichiers
+  existants modifiés (`HANDOFF.md`, `docs/sprints/S1.md`, `sim/Core.Math/CLAUDE.md`) + note de session.
 - T-S1-02 : `tools/check` 28 s ; 69 NUnit + 10 FsCheck. 691 lignes neuves (8 fichiers), 3 fichiers existants modifiés
   (`HANDOFF.md`, `docs/sprints/S1.md`, `sim/Core.Math/CLAUDE.md`).
 - T-S1-01 (conteneur cloud, SDK 8.0.134 installé par apt) : `tools/check` 23 s ; 47 NUnit + 7 FsCheck. 682 lignes de
@@ -378,5 +404,6 @@
 - `dotnet build sim/Sim.sln -warnaserror` puis `dotnet test sim/Sim.sln --no-build`.
 
 ## Prochain ticket recommandé
-T-S1-03 RNG PCG32 (flux nommés, tirage sans biais, `NextFix`, Fisher-Yates, état sauvegardable), d'après `docs/sprints/S1.md`. Une note de session par
-ticket dans `docs/journal/` (`docs/modeles/note-de-session.md`).
+T-S1-04 Hachage (xxHash64, `StateHasher` à ordre canonique, vecteurs connus), d'après `docs/sprints/S1.md`. Ne pas
+remplacer le FNV-1a de `Pcg32.ForStream` par xxHash64 (valeur figée). Une note de session par ticket dans
+`docs/journal/` (`docs/modeles/note-de-session.md`).
