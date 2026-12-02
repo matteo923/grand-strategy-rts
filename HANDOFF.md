@@ -12,7 +12,7 @@
 **Non fait / bloquants**
 - Poussé sur `github.com/matteo923/grand-strategy-rts` (privé), branche `main`.
 - Protection de `main` : à configurer à la main sur GitHub (voir ci-dessous).
-- `roadmap.md` et `prompt-source.md` absents du dossier de travail : rien à déplacer. `docs/design/roadmap.md` reste à déposer.
+- `docs/design/roadmap.md` ajouté (fourni par l'utilisateur) ; arborescence conforme à son ch. 3. `prompt-source.md` toujours absent (T-S0-07).
 
 **Protection de `main` à configurer (GitHub → Settings → Branches / Rules)**
 - Exiger une pull request avant fusion (1 approbation, revues périmées annulées).
