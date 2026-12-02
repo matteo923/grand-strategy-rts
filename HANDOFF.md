@@ -37,6 +37,15 @@
 - Rien. Branche `claude/epic-cray-skhoxc` = `claude/quirky-fermi-idifzn` (T-S0-02, T-S0-03, avance rapide)
   + T-S0-04. Rien de tout cela n'est encore dans `main`.
 
+## Décisions prises (utilisateur, 2026-12-02)
+- Protection de `main` non appliquée : GitHub l'exige payante (Pro) pour un dépôt privé. Repoussée ; en
+  attendant, discipline manuelle : jamais de push direct sur `main`, une branche et une PR par ticket,
+  fusion (« Rebase and merge ») seulement avec les trois contrôles de CI verts.
+- Diffusion : pas de commercialisation prévue, partage éventuel entre amis. Impacts à reprendre dans les
+  tickets concernés : hypothèse « Steam » de la roadmap (ch. 1), politique de licences (ADR-006, T-S0-08)
+  et colonne « usage commercial » du registre (T-S0-10) : les licences non commerciales deviennent
+  acceptables, mais la redistribution à des tiers (amis) reste à vérifier licence par licence.
+
 ## Décisions à valider
 - (T-S0-01) Le test du ticket est un script bash, pas un test .NET : le cadre C# est fixé par l'ADR (T-S0-08).
 - (T-S0-01) Types de commit autorisés : `feat fix chore docs test refactor perf build ci data` ; système en `[a-z0-9.-]`.
@@ -95,7 +104,7 @@
   l'existence de `main`), sinon `tools/check` sera rouge hors de `main`.
 
 ## Dette connue
-- Protection de `main` (contrôles requis : jobs `dotnet`, `donnees`, `unity`) à configurer à la main sur GitHub (PR obligatoire, 1 approbation, CI verte,
+- Protection de `main` (repoussée, voir « Décisions prises ») : contrôles requis `dotnet`, `donnees`, `unity`, à la main sur GitHub (PR obligatoire, 1 approbation, CI verte,
   historique linéaire, ni force-push ni suppression, administrateurs inclus).
 - `prompt-source.md` absent (T-S0-07) ; `docs/design/INDEX.md` absent.
 - `tools/check-tree.sh` et `tools/check-claude-md.sh` à brancher dans `tools/check` (T-S0-05).
@@ -112,5 +121,5 @@
 - `dotnet build sim/Sim.sln -warnaserror` puis `dotnet test sim/Sim.sln --no-build`.
 
 ## Prochain ticket recommandé
-Rendre les jobs `dotnet`, `donnees`, `unity` obligatoires dans la protection de `main`, puis T-S0-05 `tools/check` (y brancher
+T-S0-05 `tools/check` (y brancher
 `check-tree.sh` assoupli, `check-claude-md.sh`, `check-ci.sh`, `validate-data.py`).
