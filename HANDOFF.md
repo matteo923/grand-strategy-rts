@@ -10,7 +10,7 @@
 - Test d'acceptation : `tools/check-tree.sh` (arborescence, ignore, LFS, fins de ligne, branche, format des commits). À appeler depuis `tools/check` (T-S0-05).
 
 **Non fait / bloquants**
-- Aucun dépôt GitHub distant lié à la session : rien n'a été poussé. Ajouter le remote puis `git push -u origin main`.
+- Poussé sur `github.com/matteo923/grand-strategy-rts` (privé), branche `main`.
 - Protection de `main` : à configurer à la main sur GitHub (voir ci-dessous).
 - `roadmap.md` et `prompt-source.md` absents du dossier de travail : rien à déplacer. `docs/design/roadmap.md` reste à déposer.
 
