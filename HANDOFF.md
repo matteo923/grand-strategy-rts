@@ -22,9 +22,20 @@
   - `sim/Sim.sln` : 10 assemblies + `tests/unit/Tests.Unit.csproj` + `tests/property/Tests.Property.csproj`.
   - Tests d'acceptation `tests/unit/MontageTests.cs` (35) + `tests/property/FsCheckBranchementTests.cs` (1). Verts.
 
+- T-S0-04 Intégration continue :
+  - `.github/workflows/ci.yml` : jobs parallèles `dotnet` (SDK 8, `build -warnaserror`, `test`, cache NuGet),
+    `donnees` (`tools/validate-data.py`, `tools/check-ci.sh`, `tools/check-claude-md.sh`), `unity`
+    (GameCI `unity-builder@v4`, image `ubuntu-6000.3.29f1-linux-il2cpp-4`, build Linux 64, cache `Library`,
+    lancement du binaire avec `-ci-smoke`). Chaque job coupé à 10 min au plus ; concurrence annulée par ref.
+  - `tools/validate-data.py` : JSON strict, UTF-8 sans BOM, clés dupliquées refusées, `fichier:ligne`.
+  - Projet Unity minimal : `ProjectVersion.txt`, `Packages/manifest.json` (→ `file:../../sim`), asmdef
+    `Game.Presentation` (+ `SmokeTest.cs`) et `Game.Presentation.Editor` (`CiBuild.BuildLinux`).
+  - Test d'acceptation `tools/check-ci.sh` (structure, budget, épinglage des actions, version Unity cohérente,
+    cas du validateur). Vert en local. Build .NET + 36 tests verts.
+
 ## En cours
-- Rien. Branche de travail de la session : `claude/quirky-fermi-idifzn` (contient T-S0-02, fusionné
-  en avance rapide depuis `claude/determined-pasteur-tlueds`, non encore dans `main`).
+- Rien. Branche `claude/epic-cray-skhoxc` = `claude/quirky-fermi-idifzn` (T-S0-02, T-S0-03, avance rapide)
+  + T-S0-04. Rien de tout cela n'est encore dans `main`.
 
 ## Décisions à valider
 - (T-S0-01) Le test du ticket est un script bash, pas un test .NET : le cadre C# est fixé par l'ADR (T-S0-08).
@@ -54,7 +65,23 @@
 - (T-S0-03) Cible .NET 8 pour les tests (SDK disponible via apt dans le conteneur ; `dot.net` bloqué
   par le proxy).
 
+- (T-S0-04) Unity : dernière LTS disponible en image GameCI au 2026-12-02 = 6000.3.29f1 (6.3 LTS). Si une
+  LTS plus récente existe, changer `ProjectVersion.txt` et `customImage` ensemble (`check-ci.sh` le vérifie).
+- (T-S0-04) « 10 minutes au total » lu comme durée murale : jobs en parallèle, chacun ≤ 10 min
+  (dotnet 8, donnees 3, unity 10). La somme des plafonds dépasse 10 min.
+- (T-S0-04) La CI construit pour Linux 64 (lançable sur le runner) et non Windows 64 (cible du jeu) :
+  un build Windows sur runner Linux ne peut pas être lancé. Build Windows à ajouter (runner Windows ou local).
+- (T-S0-04) Sans secrets Unity, le job `unity` échoue (pas de saut silencieux) : la CI reste rouge tant que
+  `UNITY_LICENSE`/`UNITY_SERIAL`, `UNITY_EMAIL`, `UNITY_PASSWORD` ne sont pas configurés.
+- (T-S0-04) Projet Unity sans `.meta` ni `ProjectSettings` complets : Unity les génère ; à versionner après
+  la première ouverture locale. La scène vide est générée par `CiBuild` si absente. Pas d'URP pour l'instant.
+- (T-S0-04) `tools/check-tree.sh` n'est pas lancé en CI (il exige la branche `main`, cf. pièges) ; `tools/check`
+  (T-S0-05) devra remplacer les étapes du job `donnees`. La ligne de licence des assets reste à T-S0-10.
+- (T-S0-04) Déclencheurs `push` limités à `main`, `claude/**`, `ticket/**` (+ toute PR, + manuel).
+
 ## Pièges rencontrés
+- (T-S0-04) La position d'erreur d'une virgule finale JSON dépend de la version de Python (ligne de la
+  virgule en 3.13, ligne suivante avant) : le test accepte les deux.
 - (T-S0-03) Sans `ArtifactsPath`, `dotnet build` crée `obj/*.AssemblyAttributes.cs` sous `sim/X/`,
   qu'Unity compilerait avec le package. Le test `SortiesDeBuild_HorsDuPackage…` le surveille.
 - (T-S0-03) FsCheck.NUnit 2.x : sans `[TestFixture]`, l'adaptateur NUnit trouve 0 test et `dotnet test`
@@ -64,7 +91,7 @@
   l'existence de `main`), sinon `tools/check` sera rouge hors de `main`.
 
 ## Dette connue
-- Protection de `main` à configurer à la main sur GitHub (PR obligatoire, 1 approbation, CI verte,
+- Protection de `main` (contrôles requis : jobs `dotnet`, `donnees`, `unity`) à configurer à la main sur GitHub (PR obligatoire, 1 approbation, CI verte,
   historique linéaire, ni force-push ni suppression, administrateurs inclus).
 - `prompt-source.md` absent (T-S0-07) ; `docs/design/INDEX.md` absent.
 - `tools/check-tree.sh` et `tools/check-claude-md.sh` à brancher dans `tools/check` (T-S0-05).
@@ -72,9 +99,11 @@
 ## Mesures
 - `tools/check-claude-md.sh` : < 1 s.
 - Build + tests .NET depuis zéro (paquets en cache) : 8 s ; 36 tests.
+- `tools/check-ci.sh` : < 1 s. Durées réelles des jobs GitHub : à relever au premier passage.
 
 ## Commandes utiles
 - `dotnet build sim/Sim.sln -warnaserror` puis `dotnet test sim/Sim.sln --no-build`.
 
 ## Prochain ticket recommandé
-T-S0-04 Intégration continue (job .NET : SDK 8, les deux commandes ci-dessus).
+Configurer les secrets Unity, vérifier la CI sur GitHub, puis T-S0-05 `tools/check` (y brancher
+`check-tree.sh` assoupli, `check-claude-md.sh`, `check-ci.sh`, `validate-data.py`).

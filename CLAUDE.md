@@ -26,8 +26,10 @@ Toutes depuis la racine du dépôt. Celles marquées (à venir) arrivent avec le
 - `dotnet test sim/Sim.sln` : tests NUnit (`tests/unit`) et FsCheck (`tests/property`).
 - `dotnet run --project tools/Headless -- <verbe>` : `Tools.Headless` en ligne de commande,
   verbes `simulate | calibrate | validate-data | bake-map | replay | hash | bench`. (S1+)
-- Build Unity en mode batch : voir `unity/CLAUDE.md`. (T-S0-04, T-S0-11)
-- Tests d'acceptation de S0 déjà disponibles : `tools/check-tree.sh`, `tools/check-claude-md.sh`.
+- Build Unity en mode batch : voir `unity/CLAUDE.md` (projet `unity/`, Unity 6000.3 LTS).
+- `tools/validate-data.py data` : JSON strict, UTF-8, clés uniques (en attendant `validate-data`, S1).
+- CI : `.github/workflows/ci.yml`, jobs `dotnet`, `donnees`, `unity` (10 min au plus chacun).
+- Tests d'acceptation de S0 : `tools/check-tree.sh`, `tools/check-claude-md.sh`, `tools/check-ci.sh`.
 
 ## Architecture
 - Détail : chapitre 3 de la [roadmap](docs/design/roadmap.md#3-architecture-technique). Trois

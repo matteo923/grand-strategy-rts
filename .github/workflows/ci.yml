@@ -1,0 +1,102 @@
+# T-S0-04 : intégration continue. Trois jobs en parallèle, chacun coupé à 10 minutes au plus
+# (budget du ticket : 10 minutes de bout en bout). Test statique : tools/check-ci.sh.
+name: CI
+
+on:
+  push:
+    branches: [main, "claude/**", "ticket/**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  dotnet:
+    name: Build et tests .NET
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Build.props') }}
+      - name: Build (avertissements = erreurs)
+        run: dotnet build sim/Sim.sln -warnaserror
+      - name: Tests NUnit et FsCheck
+        run: dotnet test sim/Sim.sln --no-build --logger "trx;LogFileName=tests.trx"
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultats-tests
+          path: artifacts/**/*.trx
+          if-no-files-found: ignore
+
+  donnees:
+    name: Validation des données et du dépôt
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: PyYAML (lecture du workflow)
+        run: python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml
+      - name: Données (JSON strict, UTF-8, clés uniques)
+        run: tools/validate-data.py data
+      - name: Contrôles du dépôt
+        run: |
+          tools/check-ci.sh
+          tools/check-claude-md.sh
+
+  unity:
+    name: Build Unity (batch) et lancement
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Licence Unity configurée
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        run: |
+          if [ -z "$UNITY_LICENSE" ] && [ -z "$UNITY_SERIAL" ]; then
+            echo "::error::Secrets UNITY_LICENSE (ou UNITY_SERIAL), UNITY_EMAIL et UNITY_PASSWORD absents : voir unity/CLAUDE.md"
+            exit 1
+          fi
+      - uses: actions/cache@v4
+        with:
+          path: unity/Library
+          key: unity-library-${{ hashFiles('unity/Assets/**', 'unity/Packages/**', 'unity/ProjectSettings/**', 'sim/**/*.asmdef', 'sim/package.json') }}
+          restore-keys: unity-library-
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: unity
+          targetPlatform: StandaloneLinux64
+          customImage: unityci/editor:ubuntu-6000.3.29f1-linux-il2cpp-4
+          buildMethod: Game.Presentation.EditorTools.CiBuild.BuildLinux
+          buildName: Game
+          buildsPath: build
+          allowDirtyBuild: true
+      - name: Lancement du build vide (test de fumée)
+        run: |
+          sudo chown -R "$(id -u)" build
+          bin=build/StandaloneLinux64/Game
+          chmod +x "$bin"
+          timeout 60 "$bin" -batchmode -nographics -ci-smoke -logFile - | tee smoke.log
+          grep -q "CI-SMOKE OK" smoke.log

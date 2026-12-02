@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "com.grandstrategyrts.sim": "file:../../sim"
+  }
+}
