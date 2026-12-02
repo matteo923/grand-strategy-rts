@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-02, sprint S0
+# HANDOFF : état au 2026-12-02, sprint S0 (dernier ticket : T-S0-07)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -55,9 +55,19 @@
     18 interdits injectés → 18 erreurs à la bonne ligne avec le bon code ; `sim/` propre et `double` dans `tests/` compilent.
     Lancé en CI (job `dotnet`, après `tools/check`). Vert (~12 s).
 
+- T-S0-07 Import du prompt source :
+  - `docs/design/00-prompt-source.md` : copie conforme du prompt fourni (déjà en Markdown, aucune retouche).
+  - 8 chapitres `01-vision.md` … `08-ia-ui-multi-mods.md` : en-tête de provenance + section N recopiée
+    telle quelle ; `INDEX.md` (carte des docs, assemblies concernées) ; `glossaire.md` (32 termes FR | EN | définition,
+    annexe J + termes du prompt).
+  - Test d'acceptation `tools/check-design-docs.sh [source]` : copie conforme, chapitres identiques aux sections
+    de `00`, ≤ 600 lignes, liens de l'INDEX, glossaire complet et sans doublon. Branché dans `tools/check`
+    (étape `depot`), dans le job CI `donnees` et listé dans `CLAUDE.md`. Contrôles négatifs rouges comme attendu.
+
 ## En cours
-- Rien. Branche `claude/nice-davinci-pv0fqc` = `claude/practical-johnson-g5ngd8` (T-S0-01 à T-S0-05, avance rapide)
-  + T-S0-06. Rien de tout cela n'est encore dans `main`.
+- Rien. `main` contient T-S0-01 à T-S0-07 (fusion du 2026-12-02 : T-S0-05/06 depuis `claude/nice-davinci-pv0fqc`,
+  décisions de `claude/epic-cray-skhoxc` reprises par cherry-pick, T-S0-07). Les autres branches `claude/*` sont
+  dépassées et peuvent être supprimées.
 
 ## Décisions prises (utilisateur, 2026-12-02)
 - Protection de `main` non appliquée : GitHub l'exige payante (Pro) pour un dépôt privé. Repoussée ; en
@@ -136,6 +146,15 @@
 - (T-S0-06) RS2008 (suivi des versions des règles) désactivé dans `Tools.Analyzers` : utile pour un paquet publié seulement.
 - (T-S0-06) Branche de travail partie de `main` sans T-S0-05 : `claude/practical-johnson-g5ngd8` fusionnée en avance rapide.
 
+- (T-S0-07) La source n'était pas dans le dépôt : fournie en pièce jointe ; elle n'est pas versionnée à la racine,
+  `00-prompt-source.md` en est la seule copie. « Convertir » = copie à l'identique (elle était déjà en Markdown).
+- (T-S0-07) Section 9 (livrables, consigne au modèle) et « Sources » restent dans le seul `00` : pas de chapitre
+  prévu par le ticket ; l'INDEX le signale.
+- (T-S0-07) Chapitres = extraits figés, vérifiés octet par octet contre `00` : toute précision va dans une spec
+  par système ou un ADR, jamais dans `01`…`08`. Le glossaire, lui, est vivant.
+- (T-S0-07) Taille : ~950 lignes neuves (dont ~770 recopiées de la source), 13 fichiers créés, 4 modifiés
+  (`HANDOFF.md`, `CLAUDE.md`, `ci.yml`, `tools/check`). Au-delà des 800 lignes : inhérent au ticket (copie + découpage).
+
 ## Pièges rencontrés
 - (T-S0-06) BannedApiAnalyzers ignore en silence une ligne dont l'identifiant ne se résout pas (faute de frappe,
   préfixe non pris en charge) : chaque ligne de `BannedSymbols.txt` doit avoir son cas dans `tools/test-analyseurs.sh`.
@@ -158,7 +177,6 @@
 ## Dette connue
 - Protection de `main` (repoussée, voir « Décisions prises ») : contrôles requis `dotnet`, `donnees`, `unity`, à la main sur GitHub (PR obligatoire, 1 approbation, CI verte,
   historique linéaire, ni force-push ni suppression, administrateurs inclus).
-- `prompt-source.md` absent (T-S0-07) ; `docs/design/INDEX.md` absent.
 
 ## Mesures
 - `tools/check` en local (paquets NuGet en cache) : 22 s (formatage 10 s, build 6 s, tests 3 s, déterminisme 2 s).
@@ -170,7 +188,7 @@
   que le pull d'image domine ; marge restante ≈ 3 min 30 sous le plafond de 10 min.
 
 ## Commandes utiles
-- `tools/check` (tout, 22 s) ; `tools/test-check.sh` (test du script, ~50 s) ; `tools/test-analyseurs.sh` (~12 s).
+- `tools/check` (tout, ~57 s dans le conteneur cloud) ; `tools/check-design-docs.sh <source>` (copie conforme) ; `tools/test-check.sh` (test du script, ~50 s) ; `tools/test-analyseurs.sh` (~12 s).
 - `dotnet build sim/Sim.sln -warnaserror` puis `dotnet test sim/Sim.sln --no-build`.
 
 ## Prochain ticket recommandé
