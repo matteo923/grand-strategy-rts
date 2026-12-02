@@ -89,7 +89,7 @@
   (T-S0-05) devra remplacer les étapes du job `donnees`. La ligne de licence des assets reste à T-S0-10.
 - (T-S0-04) Déclencheurs `push` limités à `main`, `claude/**`, `ticket/**` (+ toute PR, + manuel).
 
-- (T-S0-05) Test de déterminisme sans simulation (harnais de hash : T-S1-12) : deux builds `--no-incremental`
+- (T-S0-05) Test de déterminisme sans simulation (harnais de hash : T-S1-12) : deux recompilations `--no-incremental`
   des 10 assemblies de `sim/` doivent donner des DLL identiques (SHA-256). Vérifié : `-p:Deterministic=false`
   change l'empreinte. À remplacer ou compléter par `Headless hash` (graines fixes) dès S1.
 - (T-S0-05) « Test de performance rapide » sans banc : l'étape `perf` vérifie le budget de durée de
