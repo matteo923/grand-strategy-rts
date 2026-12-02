@@ -32,7 +32,8 @@ Toutes depuis la racine du dépôt. Celles marquées (à venir) arrivent avec le
 - Tests d'acceptation de S0 : `tools/check-tree.sh`, `tools/check-claude-md.sh`, `tools/check-ci.sh`,
   `tools/test-check.sh` (lance `tools/check` sur des copies sabotées du dépôt, ~1 min),
   `tools/check-design-docs.sh` (T-S0-07), `tools/check-adr.sh` (T-S0-08), `tools/check-modeles.sh` (T-S0-09),
-  `tools/check-licences.py` (registre `docs/assets-licences.csv`, T-S0-10 ; test `tools/test-licences.sh`).
+  `tools/check-licences.py` (registre `docs/assets-licences.csv`, T-S0-10 ; test `tools/test-licences.sh`),
+  `tools/test-capture.sh` (T-S0-11 ; captures PNG : `tools/check-png.py`, méthode batch dans `unity/CLAUDE.md`).
 
 ## Architecture
 - Détail : chapitre 3 de la [roadmap](docs/design/roadmap.md#3-architecture-technique). Trois

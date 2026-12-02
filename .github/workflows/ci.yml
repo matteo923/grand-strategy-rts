@@ -66,6 +66,9 @@ jobs:
         run: |
           tools/check-licences.py
           tools/test-licences.sh
+      # T-S0-11 : validateur de captures PNG et branchement de la capture dans le job unity.
+      - name: Capture automatique (test d'acceptation)
+        run: tools/test-capture.sh
 
   unity:
     name: Build Unity (batch) et lancement
@@ -102,7 +105,9 @@ jobs:
           projectPath: unity
           targetPlatform: StandaloneLinux64
           customImage: unityci/editor:ubuntu-6000.3.29f1-base-4
-          buildMethod: Game.Presentation.EditorTools.CiBuild.BuildLinux
+          # T-S0-11 : capture de la scène Bootstrap puis build, dans le même lancement d'éditeur.
+          buildMethod: Game.Presentation.EditorTools.Capture.CaptureThenBuildLinux
+          customParameters: -captureScene Assets/Scenes/Bootstrap.unity -captureOut ../build/Captures/Bootstrap.png
           buildName: Game
           buildsPath: build
           allowDirtyBuild: true
@@ -113,3 +118,10 @@ jobs:
           chmod +x "$bin"
           timeout 60 "$bin" -batchmode -nographics -ci-smoke -logFile - | tee smoke.log
           grep -q "CI-SMOKE OK" smoke.log
+      - name: Capture Bootstrap (PNG valide, non uniforme)
+        run: tools/check-png.py build/Captures/Bootstrap.png --min-size 1280x720
+      - uses: actions/upload-artifact@v4
+        with:
+          name: captures
+          path: build/Captures/Bootstrap.png
+          if-no-files-found: error
