@@ -31,7 +31,7 @@ Toutes depuis la racine du dépôt. Celles marquées (à venir) arrivent avec le
 - CI : `.github/workflows/ci.yml`, jobs `dotnet`, `donnees`, `unity` (10 min au plus chacun).
 - Tests d'acceptation de S0 : `tools/check-tree.sh`, `tools/check-claude-md.sh`, `tools/check-ci.sh`,
   `tools/test-check.sh` (lance `tools/check` sur des copies sabotées du dépôt, ~1 min),
-  `tools/check-design-docs.sh` (T-S0-07).
+  `tools/check-design-docs.sh` (T-S0-07), `tools/check-adr.sh` (T-S0-08).
 
 ## Architecture
 - Détail : chapitre 3 de la [roadmap](docs/design/roadmap.md#3-architecture-technique). Trois
@@ -118,7 +118,7 @@ Ajoutés au fil des sprints ; une ligne par piège, avec le sprint d'origine.
   .NET de `sim/` et `tests/` sont séparés et versionnés.
 - (S0) Fins de ligne : `.gitattributes` impose LF (CRLF pour `.ps1/.cmd/.bat`) ; ne pas le contourner.
 - (S0) Git LFS pour `*.fbx *.png *.wav *.psd` : surveiller le quota avant d'ajouter des binaires.
-- (S0) Le cadre de test est fixé par l'ADR : ne pas en proposer un autre.
+- (S0) Le cadre de test est fixé par l'ADR-001 : ne pas en proposer un autre.
 - (S0) NUnit 3 (API d'Unity Test Framework), pas NUnit 4 ; donc FsCheck.NUnit 2.x. Écrire
   `[FsCheck.NUnit.Property]` en entier (conflit avec `NUnit.Framework.Property`) dans un `[TestFixture]`.
 - (S0) Assembly de simulation = `sim/X/X.asmdef` + `sim/X/X.csproj` : mêmes `.cs`, mêmes références

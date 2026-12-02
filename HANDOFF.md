@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-02, sprint S0 (dernier ticket : T-S0-07)
+# HANDOFF : état au 2026-12-02, sprint S0 (dernier ticket : T-S0-08)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -64,8 +64,17 @@
     de `00`, ≤ 600 lignes, liens de l'INDEX, glossaire complet et sans doublon. Branché dans `tools/check`
     (étape `depot`), dans le job CI `donnees` et listé dans `CLAUDE.md`. Contrôles négatifs rouges comme attendu.
 
+- T-S0-08 ADR fondateurs :
+  - `docs/adr/001` à `006` (une page chacun, ≤ 36 lignes : statut, date, Contexte, Décision, Conséquences) :
+    Unity et simulation pure (+ montage asmdef/csproj, cadre de test NUnit 3 + FsCheck 2) ; point fixe Q32.32
+    (+ PCG32, BannedApiAnalyzers 3.3.4 + `Tools.Analyzers`) ; lockstep ; JSON avec schéma ; tableaux maison
+    plutôt qu'ECS (déterminisme, tests sans éditeur, mods) ; politique de licences. Index `docs/adr/README.md`.
+  - Test d'acceptation `tools/check-adr.sh` (présence, nom, en-tête, sections dans l'ordre, ≤ 60 lignes,
+    mots-clés de chaque décision, index, liens). Branché dans `tools/check` (étape `depot`), job CI `donnees`,
+    `CLAUDE.md`. Contrôles négatifs (section retirée, mot-clé changé, lien cassé) rouges comme attendu.
+
 ## En cours
-- Rien. `main` contient T-S0-01 à T-S0-07 (fusion du 2026-12-02 : T-S0-05/06 depuis `claude/nice-davinci-pv0fqc`,
+- Rien. T-S0-08 sur `claude/eager-feynman-wbior7`, à fusionner après CI verte. `main` contient T-S0-01 à T-S0-07 (fusion du 2026-12-02 : T-S0-05/06 depuis `claude/nice-davinci-pv0fqc`,
   décisions de `claude/epic-cray-skhoxc` reprises par cherry-pick, T-S0-07). Les autres branches `claude/*` sont
   dépassées et peuvent être supprimées.
 
@@ -155,6 +164,15 @@
 - (T-S0-07) Taille : ~950 lignes neuves (dont ~770 recopiées de la source), 13 fichiers créés, 4 modifiés
   (`HANDOFF.md`, `CLAUDE.md`, `ci.yml`, `tools/check`). Au-delà des 800 lignes : inhérent au ticket (copie + découpage).
 
+- (T-S0-08) Le cadre de test (NUnit 3 + FsCheck 2) et le montage asmdef/csproj sont actés dans ADR-001 (pas d'ADR
+  dédié : le ticket en liste six) ; le couple BannedApiAnalyzers + `Tools.Analyzers` dans ADR-002.
+- (T-S0-08) Registre unique des licences : `docs/assets-licences.csv` (T-S0-10) remplace le `ASSETS.md` du ch. 14 de
+  la roadmap ; les mentions tierces (S42) en seront générées. Licences refusées par défaut : non commerciales et
+  partage à l'identique (CC BY-SA, GPL) pour assets et code embarqué ; liste à confirmer par l'humain.
+- (T-S0-08) Version de JSON Schema et bibliothèque JSON laissées à l'ADR de T-S1-07 ; les ADR sont tous « accepté »
+  (validés par la roadmap) ; « une page » mesurée à 60 lignes au plus.
+- (T-S0-08) Fichiers `docs/adr/NNN-titre.md` (3 chiffres, `CLAUDE.md`) et non `00NN` (exemple de l'annexe A).
+
 ## Pièges rencontrés
 - (T-S0-07) Sur une PR, la CI teste le commit de fusion synthétique de GitHub (« Merge <sha> into <sha> ») :
   `check-tree.sh` le rejetait. Les commits de fusion sont désormais exclus du contrôle de format (`--no-merges`).
@@ -190,9 +208,9 @@
   que le pull d'image domine ; marge restante ≈ 3 min 30 sous le plafond de 10 min.
 
 ## Commandes utiles
-- `tools/check` (tout, ~57 s dans le conteneur cloud) ; `tools/check-design-docs.sh <source>` (copie conforme) ; `tools/test-check.sh` (test du script, ~50 s) ; `tools/test-analyseurs.sh` (~12 s).
+- `tools/check` (tout, ~57 s dans le conteneur cloud) ; `tools/check-adr.sh` (ADR, < 1 s) ; `tools/check-design-docs.sh <source>` (copie conforme) ; `tools/test-check.sh` (test du script, ~50 s) ; `tools/test-analyseurs.sh` (~12 s).
 - `dotnet build sim/Sim.sln -warnaserror` puis `dotnet test sim/Sim.sln --no-build`.
 
 ## Prochain ticket recommandé
-Vérifier sur GitHub que le job `dotnet` (`tools/check` + `tools/test-analyseurs.sh`) est vert, puis T-S0-08 ADR
-fondateurs (y acter NUnit 3/FsCheck 2 et le couple BannedApiAnalyzers + `Tools.Analyzers`), ou T-S0-10 registre de licences.
+Fusionner T-S0-08 après CI verte, puis T-S0-10 registre de licences (`docs/assets-licences.csv` selon ADR-006),
+puis T-S0-09 gabarits.
