@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-02, sprint S1 (dernier ticket : T-S1-01)
+# HANDOFF : état au 2026-12-02, sprint S1 (dernier ticket : T-S1-02)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -131,9 +131,21 @@
     écart avec `double` < 2^-20 pour `+ - * /`, `Sqrt`, `Sin`, `Cos`, `Atan2`, monotonie sin/cos/atan). Verts.
     Sabotages vérifiés : arrondi de `*` ou de `/`, détection de dépassement, table perturbée, racine décalée → rouges.
 
+- T-S1-02 Vecteurs et géométrie (branche `claude/intelligent-cannon-feysf4`, partie de T-S1-01) :
+  - `sim/Core.Math/FVec2.cs`, `FVec3.cs` : structs immuables sur `Fix` (opérateurs, `Dot`, `Cross`, `LengthSquared`,
+    `Length`, `DistanceSquared`, `Normalized`, `ToString` invariant). `FBounds2.cs` : boîte alignée, bords inclus
+    (`FromPoints`, `Union`, `Contains`, `Intersects`, `Encapsulate`, `Size`).
+  - `sim/Core.Math/Geometry.cs` : `SegmentSegment` (paramètre du premier contact, cas colinéaires et dégénérés),
+    `SegmentCircle` (paramètre d'entrée, par projection, sans discriminant qui déborderait), `PointInPolygon`
+    (pair-impair sur `ReadOnlySpan<FVec2>`, bord dedans). `GridTraversal.cs` : DDA d'Amanatides-Woo sans division ni
+    allocation (comparaison de produits, nombre de pas fixé d'avance), `CellOf` exact.
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/FVecTests.cs` (8), `tests/unit/GeometryTests.cs`
+    (14), `tests/property/GeometryPropertyTests.cs` (3 propriétés x 1 000 : symétrie segment-segment, parcours contigu
+    de la cellule de départ à celle d'arrivée, rectangle-polygone = boîte). Verts. 7 sabotages → rouges.
+
 ## En cours
 - Sprint S0 entièrement dans `main` (clôture : `d8464bb`, PR 7). T-S1-01 fait sur `claude/awesome-wozniak-6skwb4`
-  (PR à ouvrir) ; T-S1-02 à suivre. Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
+  (PR à ouvrir) ; T-S1-02 fait sur `claude/intelligent-cannon-feysf4`, qui contient T-S1-01 (à fusionner après lui). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
 
 ## Décisions prises (utilisateur, 2026-12-02)
 - Protection de `main` non appliquée : GitHub l'exige payante (Pro) pour un dépôt privé. Repoussée ; en
@@ -286,6 +298,11 @@
 - (T-S1-01) Entrées invalides : `Sqrt` d'un négatif → `ArgumentOutOfRangeException`, division par zéro →
   `DivideByZeroException`, dans tous les builds ; `Atan2(0, 0) = 0`.
 - (T-S1-01) Division 128 / 64 en deux chiffres de 32 bits : coût à mesurer par le banc T-S1-13 (budgets ch. 12).
+- (T-S1-02) Boîtes englobantes en 2D seulement (`FBounds2`) ; `FBounds3` à ajouter quand la balistique 3D en aura besoin.
+- (T-S1-02) Parcours de grille en 2D seulement, coordonnées du monde et taille de cellule (`GridTraversal(from, to, c)`) ;
+  passage exact par un coin : un pas en x d'abord (cellule latérale visitée, prudent pour la ligne de vue).
+- (T-S1-02) Point sur le bord d'un polygone : dedans. Segments fermés ; contact colinéaire : début du recouvrement côté a.
+- (T-S1-02) Domaine conseillé : coordonnées et différences sous 2^15 (32 km en mètres) ; au-delà, dépassement de `Fix`.
 
 ## Pièges rencontrés et règles ajoutées à CLAUDE.md
 - (Clôture S0) Les artefacts GitHub Actions (stockage blob Azure) sont bloqués par le proxy du conteneur ; les
@@ -337,6 +354,8 @@
   historique linéaire, ni force-push ni suppression, administrateurs inclus).
 
 ## Mesures
+- T-S1-02 : `tools/check` 28 s ; 69 NUnit + 10 FsCheck. 691 lignes neuves (8 fichiers), 3 fichiers existants modifiés
+  (`HANDOFF.md`, `docs/sprints/S1.md`, `sim/Core.Math/CLAUDE.md`).
 - T-S1-01 (conteneur cloud, SDK 8.0.134 installé par apt) : `tools/check` 23 s ; 47 NUnit + 7 FsCheck. 682 lignes de
   code et tests neuves (5 fichiers), 4 fichiers existants modifiés (dont `HANDOFF.md`).
 - Clôture S0 (conteneur cloud, SDK 8.0.134) : `tools/check` 58 s à froid (restauration NuGet), 31 s à chaud
@@ -359,5 +378,5 @@
 - `dotnet build sim/Sim.sln -warnaserror` puis `dotnet test sim/Sim.sln --no-build`.
 
 ## Prochain ticket recommandé
-T-S1-02 Vecteurs et géométrie (`FVec2`, `FVec3` sur `Fix`), d'après `docs/sprints/S1.md`. Une note de session par
+T-S1-03 RNG PCG32 (flux nommés, tirage sans biais, `NextFix`, Fisher-Yates, état sauvegardable), d'après `docs/sprints/S1.md`. Une note de session par
 ticket dans `docs/journal/` (`docs/modeles/note-de-session.md`).
