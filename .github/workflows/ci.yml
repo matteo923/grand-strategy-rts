@@ -61,6 +61,11 @@ jobs:
           tools/check-design-docs.sh
           tools/check-adr.sh
           tools/check-modeles.sh
+      # T-S0-10 : un asset sans ligne dans docs/assets-licences.csv fait échouer la CI.
+      - name: Registre de licences
+        run: |
+          tools/check-licences.py
+          tools/test-licences.sh
 
   unity:
     name: Build Unity (batch) et lancement

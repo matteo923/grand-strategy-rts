@@ -62,7 +62,8 @@ if not re.search(r'dotnet test "\$sln"', b): ko("tools/check : dotnet test absen
 
 # Job données : validateur + contrôles du dépôt.
 r = runs("donnees")
-for cmd in ("tools/validate-data.py data", "tools/check-ci.sh", "tools/check-claude-md.sh"):
+for cmd in ("tools/validate-data.py data", "tools/check-ci.sh", "tools/check-claude-md.sh",
+            "tools/check-licences.py", "tools/test-licences.sh"):
     if cmd not in r: ko(f"job donnees : `{cmd}` absent")
 
 # Job Unity : GameCI, version = ProjectVersion.txt, build Linux lancé en mode fumée.
