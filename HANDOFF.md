@@ -37,6 +37,12 @@
 - Rien. Branche `claude/epic-cray-skhoxc` = `claude/quirky-fermi-idifzn` (T-S0-02, T-S0-03, avance rapide)
   + T-S0-04. Rien de tout cela n'est encore dans `main`.
 
+## Bloquant (action humaine)
+- Job `unity` rouge : activation Unity refusée, `api/login` → HTTP 401 « check your username or password »
+  (run 46799710811). Vérifier les secrets `UNITY_EMAIL` / `UNITY_PASSWORD` : compte avec mot de passe Unity
+  (pas connexion Google/Apple/SSO), sans 2FA, et `UNITY_LICENSE` = contenu complet du `.ulf` personnel.
+  Puis relancer la CI (Actions → CI → Re-run). Jobs `dotnet` et `donnees` : verts sur GitHub.
+
 ## Décisions à valider
 - (T-S0-01) Le test du ticket est un script bash, pas un test .NET : le cadre C# est fixé par l'ADR (T-S0-08).
 - (T-S0-01) Types de commit autorisés : `feat fix chore docs test refactor perf build ci data` ; système en `[a-z0-9.-]`.
@@ -101,7 +107,8 @@
 ## Mesures
 - `tools/check-claude-md.sh` : < 1 s.
 - Build + tests .NET depuis zéro (paquets en cache) : 8 s ; 36 tests.
-- `tools/check-ci.sh` : < 1 s. Durées réelles des jobs GitHub : à relever au premier passage.
+- `tools/check-ci.sh` : < 1 s. Sur GitHub : `dotnet` 27 s, `donnees` 4 s ; `unity` : nettoyage disque 1 min 30,
+  pull de l'image `base` 3 min, build non mesuré (licence). Budget 10 min serré : surveiller au premier vert.
 
 ## Commandes utiles
 - `dotnet build sim/Sim.sln -warnaserror` puis `dotnet test sim/Sim.sln --no-build`.
