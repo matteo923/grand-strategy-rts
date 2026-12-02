@@ -41,10 +41,9 @@
 - Protection de `main` non appliquée : GitHub l'exige payante (Pro) pour un dépôt privé. Repoussée ; en
   attendant, discipline manuelle : jamais de push direct sur `main`, une branche et une PR par ticket,
   fusion (« Rebase and merge ») seulement avec les trois contrôles de CI verts.
-- Diffusion : pas de commercialisation prévue, partage éventuel entre amis. Impacts à reprendre dans les
-  tickets concernés : hypothèse « Steam » de la roadmap (ch. 1), politique de licences (ADR-006, T-S0-08)
-  et colonne « usage commercial » du registre (T-S0-10) : les licences non commerciales deviennent
-  acceptables, mais la redistribution à des tiers (amis) reste à vérifier licence par licence.
+- Diffusion : d'abord un partage entre amis, publication sur Steam toujours possible plus tard. On garde
+  donc l'hypothèse Steam de la roadmap et l'exigence d'usage commercial des assets (ADR-006, T-S0-08 ;
+  registre T-S0-10) : un asset sous licence non commerciale bloquerait une sortie Steam.
 
 ## Décisions à valider
 - (T-S0-01) Le test du ticket est un script bash, pas un test .NET : le cadre C# est fixé par l'ADR (T-S0-08).
