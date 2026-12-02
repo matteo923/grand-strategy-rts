@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-02, sprint S0 (dernier ticket : T-S0-09)
+# HANDOFF : état au 2026-12-02, sprint S0 (dernier ticket : T-S0-10)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -81,11 +81,17 @@
     du journal conformes : nom daté, titre, sections dans l'ordre). Branché dans `tools/check` (étape `depot`), job CI
     `donnees`, `CLAUDE.md` (commandes, méthode, où chercher). 7 sabotages rouges comme attendu.
 
+- T-S0-10 Registre de licences :
+  - `docs/assets-licences.csv` : en-tête `chemin,source,licence,auteur,date,usage_commercial`, aucune ligne (aucun asset).
+  - `tools/check-licences.py` : rouge si un asset n'a pas de ligne (fichiers suivis et ajoutés non ignorés), ligne
+    orpheline, en-tête ou champ invalide, date non ISO, doublon, usage commercial ≠ `oui`, licence refusée par l'ADR-006.
+    Une ligne `dossier/` couvre un pack ou un jeu de données entier.
+  - Test d'acceptation `tools/test-licences.sh` (16 cas sur dépôts temporaires). Branchés : étape `depot` de
+    `tools/check` (contrôle), job CI `donnees` (contrôle + test, exigés par `check-ci.sh`), `CLAUDE.md`.
+
 ## En cours
-- Rien. T-S0-08 (`claude/eager-feynman-wbior7`) et T-S0-09 (`claude/eloquent-galileo-s31izz`, qui contient T-S0-08)
-  à fusionner après CI verte. `main` contient T-S0-01 à T-S0-07 (fusion du 2026-12-02 : T-S0-05/06 depuis `claude/nice-davinci-pv0fqc`,
-  décisions de `claude/epic-cray-skhoxc` reprises par cherry-pick, T-S0-07). Les autres branches `claude/*` sont
-  dépassées et peuvent être supprimées.
+- Rien. T-S0-10 sur `claude/practical-cerf-a1gtpy` (partie de `main` = T-S0-01 à T-S0-09), à fusionner après CI
+  verte. Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
 
 ## Décisions prises (utilisateur, 2026-12-02)
 - Protection de `main` non appliquée : GitHub l'exige payante (Pro) pour un dépôt privé. Repoussée ; en
@@ -194,7 +200,20 @@
 - (T-S0-09) Branche partie de `main` puis avancée en avance rapide sur T-S0-08 (non fusionné) pour éviter des conflits
   sur `HANDOFF.md`, `CLAUDE.md`, `tools/check` et `ci.yml`. Fusionner T-S0-08 d'abord.
 
+- (T-S0-10) « Asset » = fichier suivi ou ajouté non ignoré, sous `unity/Assets/` hors `.cs .asmdef .asmref .meta .unity .rsp`,
+  ou ailleurs d'extension image, modèle 3D, audio/vidéo, police, archive ou géodonnée (liste dans `tools/check-licences.py`).
+  Les données JSON de `data/` (sources citées par fichier, ch. 13) et le code ne sont pas des assets.
+- (T-S0-10) Les assets internes (faits par l'équipe) ont aussi leur ligne : source `interne`, licence `propriétaire (projet)`.
+  La CI ne peut pas distinguer interne et externe ; le registre devient l'inventaire complet.
+- (T-S0-10) `usage_commercial` n'admet que `oui` : une ligne `non` fait échouer la CI (ADR-006 refuse ces licences) ;
+  un asset en attente de vérification reste hors du dépôt. Colonne écrite `usage_commercial` (identifiant CSV sans espace).
+- (T-S0-10) Licences refusées détectées par motif (`NC`, `SA`, `GPL`, « non commercial », « usage personnel ») : simple
+  garde-fou, la vérification humaine de l'ADR-006 reste requise. Pas de liste fermée de licences acceptées.
+- (T-S0-10) Le registre ne contient aucune ligne : aucun asset dans le dépôt (scène vide générée par `CiBuild`, non versionnée).
+  Les paquets NuGet/Unity (ADR-006) ne sont pas contrôlés par ce script.
+
 ## Pièges rencontrés et règles ajoutées à CLAUDE.md
+- (T-S0-10) `apt-get install dotnet-sdk-8.0` échoue (« Unable to locate package ») tant que `apt-get update` n'a pas tourné.
 - (T-S0-09) Le gabarit de `HANDOFF.md` contient lui-même des titres `## ` : pour extraire une annexe, s'arrêter au
   `### ` suivant ou à un `## N.` de chapitre, pas au premier `## `.
 - (T-S0-07) Sur une PR, la CI teste le commit de fusion synthétique de GitHub (« Merge <sha> into <sha> ») :
@@ -231,9 +250,9 @@
   que le pull d'image domine ; marge restante ≈ 3 min 30 sous le plafond de 10 min.
 
 ## Commandes utiles
-- `tools/check` (tout, ~57 s dans le conteneur cloud) ; `tools/check-adr.sh` (ADR, < 1 s) ; `tools/check-modeles.sh` (gabarits, < 1 s) ; `tools/check-design-docs.sh <source>` (copie conforme) ; `tools/test-check.sh` (test du script, ~50 s) ; `tools/test-analyseurs.sh` (~12 s).
+- `tools/check` (tout, ~57 s dans le conteneur cloud) ; `tools/check-adr.sh` (ADR, < 1 s) ; `tools/check-modeles.sh` (gabarits, < 1 s) ; `tools/check-licences.py` (registre, < 1 s) ; `tools/test-licences.sh` (~1 s) ; `tools/check-design-docs.sh <source>` (copie conforme) ; `tools/test-check.sh` (test du script, ~50 s) ; `tools/test-analyseurs.sh` (~12 s).
 - `dotnet build sim/Sim.sln -warnaserror` puis `dotnet test sim/Sim.sln --no-build`.
 
 ## Prochain ticket recommandé
-Fusionner T-S0-08 puis T-S0-09 après CI verte, puis T-S0-10 registre de licences (`docs/assets-licences.csv`
-selon ADR-006) ; à chaque ticket, une note de session dans `docs/journal/` d'après `docs/modeles/note-de-session.md`.
+Fusionner T-S0-10 après CI verte, puis T-S0-11 capture automatique ; tout asset ajouté a sa ligne dans
+`docs/assets-licences.csv` ; à chaque ticket, une note de session dans `docs/journal/` d'après `docs/modeles/note-de-session.md`.
