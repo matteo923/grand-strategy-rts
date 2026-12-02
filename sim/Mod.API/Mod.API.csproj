@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Core.Data/Core.Data.csproj" />
+    <ProjectReference Include="../Core.Math/Core.Math.csproj" />
+  </ItemGroup>
+</Project>

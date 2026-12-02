@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests par propriétés : NUnit + FsCheck (tests/property). -->
+  <ItemGroup>
+    <!-- FsCheck.NUnit 2.x : la 3.x exige NUnit 4, alors qu'Unity Test Framework embarque NUnit 3. -->
+    <PackageReference Include="FsCheck.NUnit" Version="2.16.6" />
+  </ItemGroup>
+</Project>

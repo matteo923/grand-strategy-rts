@@ -53,3 +53,6 @@ TestResults/
 # --- Système ---
 .DS_Store
 Thumbs.db
+
+# --- Sorties .NET (Directory.Build.props, ArtifactsPath) ---
+/artifacts/

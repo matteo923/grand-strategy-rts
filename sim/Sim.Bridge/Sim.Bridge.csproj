@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Core.Data/Core.Data.csproj" />
+    <ProjectReference Include="../Core.Math/Core.Math.csproj" />
+    <ProjectReference Include="../Core.Sim/Core.Sim.csproj" />
+    <ProjectReference Include="../Sim.Strategic/Sim.Strategic.csproj" />
+    <ProjectReference Include="../Sim.Tactical/Sim.Tactical.csproj" />
+  </ItemGroup>
+</Project>

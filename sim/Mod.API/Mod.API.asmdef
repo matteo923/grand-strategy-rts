@@ -1,0 +1,14 @@
+{
+    "name": "Mod.API",
+    "rootNamespace": "Mod.API",
+    "references": ["Core.Data", "Core.Math"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

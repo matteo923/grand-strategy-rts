@@ -1,0 +1,13 @@
+<Project>
+  <!-- T-S0-03 : réglages communs à tous les projets .NET du dépôt (sim, tests, outils). -->
+  <PropertyGroup>
+    <RepoRoot>$(MSBuildThisFileDirectory)</RepoRoot>
+    <!-- Sorties hors de sim/ : Unity importerait obj/*.cs comme sources du package. -->
+    <ArtifactsPath>$(RepoRoot)artifacts</ArtifactsPath>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+</Project>

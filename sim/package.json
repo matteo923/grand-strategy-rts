@@ -1,0 +1,7 @@
+{
+  "name": "com.grandstrategyrts.sim",
+  "displayName": "Simulation (C# pur)",
+  "version": "0.1.0",
+  "unity": "6000.0",
+  "description": "Assemblies de simulation déterministes sans référence au moteur (noEngineReferences). Compilées aussi hors Unity par sim/Sim.sln."
+}
