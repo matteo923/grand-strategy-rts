@@ -102,8 +102,8 @@
     la preuve réelle est le premier passage du job `unity`.
 
 - Clôture du sprint S0 (branche `claude/peaceful-gauss-94vrst`, avance rapide sur T-S0-11) :
-  - Bilan des tickets : T-S0-01 à T-S0-09 dans `main` (PR 1 à 4) ; T-S0-10 et T-S0-11 terminés, CI verte (run
-    46923663847, trois jobs), pas encore fusionnés. Seul reste ouvert : la protection de `main` de T-S0-01
+  - Bilan des tickets : T-S0-01 à T-S0-09 dans `main` (PR 1 à 4) ; T-S0-10 (`6f1f815`) et T-S0-11 (`7f6bc7b`, PR 6)
+    fusionnés après CI verte (run 46923663847 puis CI de la PR, trois jobs). Seul reste ouvert : la protection de `main` de T-S0-01
     (repoussée par l'utilisateur, voir « Décisions prises »).
   - Test d'acceptation du sprint, manquant jusque-là : `tools/test-sprint-s0.sh` (les 4 critères, sur copies du dépôt).
     Vert : `tools/check` en 30 s ; float dans `Core.Sim` → GSR0001 ; asset `.tga` sans ligne → `check-licences.py`
@@ -117,8 +117,8 @@
     5) sabotage en direct : `float` dans `sim/Core.Sim/X.cs`, `tools/check` rouge à l'étape `build` (GSR0001), retrait.
 
 ## En cours
-- Rien. À fusionner dans l'ordre, chacun après CI verte : T-S0-10 (`claude/practical-cerf-a1gtpy`), T-S0-11
-  (`claude/intelligent-babbage-fegw11`), puis la clôture (`claude/peaceful-gauss-94vrst`, qui contient les deux).
+- Rien. T-S0-10 et T-S0-11 sont dans `main` (fusions rebase puis squash, donc sous de nouveaux SHA) ; `main` a été
+  fusionnée dans `claude/peaceful-gauss-94vrst`, dont seule la clôture reste à fusionner après CI verte.
   Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
 
 ## Décisions prises (utilisateur, 2026-12-02)
@@ -296,6 +296,8 @@
   fusionner dans l'ordre des tickets. »
 - Piège (S0) : « Unity est absent du conteneur cloud : toute preuve Unity vient du job CI `unity` ; lire ses journaux
   par `gh api …/actions/jobs/<id>/logs` (artefacts bloqués par le proxy). »
+- Piège (S0) : « Une fusion rebase ou squash recrée les commits sous d'autres SHA : une branche partie de la branche
+  fusionnée entre en conflit avec `main` ; y fusionner `main` en gardant son propre contenu avant la PR. »
 - Piège (S0), à fusionner avec la ligne existante sur le SDK : « `apt-get update` avant `apt-get install -y dotnet-sdk-8.0`. »
 
 ## Dette connue
@@ -330,7 +332,7 @@
 - `dotnet build sim/Sim.sln -warnaserror` puis `dotnet test sim/Sim.sln --no-build`.
 
 ## Prochain ticket recommandé
-Fusionner T-S0-10, T-S0-11 puis la clôture (CI verte à chaque fois) ; ouvrir l'artefact `captures` (`Bootstrap.png`)
+Fusionner la clôture (CI verte) ; ouvrir l'artefact `captures` (`Bootstrap.png`)
 et, sur un poste avec Unity, versionner `.meta`, `ProjectSettings` et les scènes. Puis sprint S1 : écrire
 `docs/sprints/S1.md`, commencer par T-S1-01. Tout asset ajouté a sa ligne dans
 `docs/assets-licences.csv` ; à chaque ticket, une note de session dans `docs/journal/` d'après `docs/modeles/note-de-session.md`.
