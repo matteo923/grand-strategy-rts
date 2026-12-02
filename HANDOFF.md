@@ -25,7 +25,7 @@
 - T-S0-04 Intégration continue :
   - `.github/workflows/ci.yml` : jobs parallèles `dotnet` (SDK 8, `build -warnaserror`, `test`, cache NuGet),
     `donnees` (`tools/validate-data.py`, `tools/check-ci.sh`, `tools/check-claude-md.sh`), `unity`
-    (GameCI `unity-builder@v4`, image `ubuntu-6000.3.29f1-linux-il2cpp-4`, build Linux 64, cache `Library`,
+    (GameCI `unity-builder@v4`, image `ubuntu-6000.3.29f1-base-4`, build Linux 64, cache `Library`,
     lancement du binaire avec `-ci-smoke`). Chaque job coupé à 10 min au plus ; concurrence annulée par ref.
   - `tools/validate-data.py` : JSON strict, UTF-8 sans BOM, clés dupliquées refusées, `fichier:ligne`.
   - Projet Unity minimal : `ProjectVersion.txt`, `Packages/manifest.json` (→ `file:../../sim`), asmdef
@@ -80,6 +80,8 @@
 - (T-S0-04) Déclencheurs `push` limités à `main`, `claude/**`, `ticket/**` (+ toute PR, + manuel).
 
 ## Pièges rencontrés
+- (T-S0-04) Runner GitHub : « No space left on device » au pull de l'image `linux-il2cpp`. Image `base`
+  (joueur Linux Mono inclus) + suppression de SDK inutiles avant le pull.
 - (T-S0-04) La position d'erreur d'une virgule finale JSON dépend de la version de Python (ligne de la
   virgule en 3.13, ligne suivante avant) : le test accepte les deux.
 - (T-S0-03) Sans `ArtifactsPath`, `dotnet build` crée `obj/*.AssemblyAttributes.cs` sous `sim/X/`,
