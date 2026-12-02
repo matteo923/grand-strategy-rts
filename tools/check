@@ -24,7 +24,7 @@ etape() { # etape <nom> <commande…> : lance une étape, s'arrête à la premi�
 }
 
 depot() {
-  tools/check-tree.sh && tools/check-claude-md.sh && tools/check-ci.sh && tools/check-design-docs.sh
+  tools/check-tree.sh && tools/check-claude-md.sh && tools/check-ci.sh && tools/check-design-docs.sh && tools/check-adr.sh
 }
 
 donnees() {
