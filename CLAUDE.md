@@ -35,6 +35,7 @@ Toutes depuis la racine du dépôt. Celles marquées (à venir) arrivent avec le
   `tools/check-design-docs.sh` (T-S0-07), `tools/check-adr.sh` (T-S0-08), `tools/check-modeles.sh` (T-S0-09),
   `tools/check-licences.py` (registre `docs/assets-licences.csv`, T-S0-10 ; test `tools/test-licences.sh`),
   `tools/test-capture.sh` (T-S0-11 ; captures PNG : `tools/check-png.py`, méthode batch dans `unity/CLAUDE.md`).
+- Briefs de sprint : `tools/check-sprints.sh` (copie conforme de la roadmap, sections, tableau de statut).
 
 ## Architecture
 - Détail : chapitre 3 de la [roadmap](docs/design/roadmap.md#3-architecture-technique). Trois
