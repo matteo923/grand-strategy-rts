@@ -74,6 +74,11 @@ jobs:
             echo "::error::Secrets UNITY_LICENSE (ou UNITY_SERIAL), UNITY_EMAIL et UNITY_PASSWORD absents : voir unity/CLAUDE.md"
             exit 1
           fi
+      - name: Libération d'espace disque (image Unity de plusieurs Go)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo docker image prune --all --force >/dev/null
+          df -h /
       - uses: actions/cache@v4
         with:
           path: unity/Library
@@ -88,7 +93,7 @@ jobs:
         with:
           projectPath: unity
           targetPlatform: StandaloneLinux64
-          customImage: unityci/editor:ubuntu-6000.3.29f1-linux-il2cpp-4
+          customImage: unityci/editor:ubuntu-6000.3.29f1-base-4
           buildMethod: Game.Presentation.EditorTools.CiBuild.BuildLinux
           buildName: Game
           buildsPath: build
