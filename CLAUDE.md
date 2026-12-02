@@ -20,8 +20,8 @@ Au début de chaque session : lire ce fichier, [HANDOFF.md](HANDOFF.md), le brie
 
 ## Commandes
 Toutes depuis la racine du dépôt. Celles marquées (à venir) arrivent avec le ticket indiqué.
-- `tools/check` : vérification complète avant commit (formatage, analyseurs, build, tests,
-  validation des données, déterminisme, perf rapide). Code non nul au premier échec. (T-S0-05)
+- `tools/check` : vérification complète avant commit (données, dépôt, formatage, build, tests,
+  déterminisme, perf rapide ; analyseurs avec T-S0-06). Code non nul au premier échec, < 3 min.
 - `dotnet build sim/Sim.sln -warnaserror` : build de la simulation hors Unity (sorties dans `artifacts/`).
 - `dotnet test sim/Sim.sln` : tests NUnit (`tests/unit`) et FsCheck (`tests/property`).
 - `dotnet run --project tools/Headless -- <verbe>` : `Tools.Headless` en ligne de commande,
@@ -29,7 +29,8 @@ Toutes depuis la racine du dépôt. Celles marquées (à venir) arrivent avec le
 - Build Unity en mode batch : voir `unity/CLAUDE.md` (projet `unity/`, Unity 6000.3 LTS).
 - `tools/validate-data.py data` : JSON strict, UTF-8, clés uniques (en attendant `validate-data`, S1).
 - CI : `.github/workflows/ci.yml`, jobs `dotnet`, `donnees`, `unity` (10 min au plus chacun).
-- Tests d'acceptation de S0 : `tools/check-tree.sh`, `tools/check-claude-md.sh`, `tools/check-ci.sh`.
+- Tests d'acceptation de S0 : `tools/check-tree.sh`, `tools/check-claude-md.sh`, `tools/check-ci.sh`,
+  `tools/test-check.sh` (lance `tools/check` sur des copies sabotées du dépôt, ~1 min).
 
 ## Architecture
 - Détail : chapitre 3 de la [roadmap](docs/design/roadmap.md#3-architecture-technique). Trois

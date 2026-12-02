@@ -33,9 +33,19 @@
   - Test d'acceptation `tools/check-ci.sh` (structure, budget, épinglage des actions, version Unity cohérente,
     cas du validateur). Vert en local. Build .NET + 36 tests verts.
 
+- T-S0-05 Script `tools/check` :
+  - `tools/check` : 7 étapes, des plus rapides aux plus lentes, arrêt au premier échec (`== <étape>`,
+    puis `tools/check : ÉCHEC à l'étape <étape>`, code 1) : `donnees` (validate-data), `depot`
+    (check-tree, check-claude-md, check-ci), `formatage` (`dotnet format --verify-no-changes`), `build`
+    (`-warnaserror`), `tests` (NUnit + FsCheck), `determinisme`, `perf`. 22 s en local.
+  - Test d'acceptation `tools/test-check.sh` : dépôt propre vert en < 180 s avec les étapes dans l'ordre ;
+    JSON cassé, C# mal indenté, test NUnit rouge → code non nul, arrêt à la bonne étape. Vert (~50 s).
+  - `tools/check-tree.sh` assoupli : `main` doit exister (locale ou `origin/main`), plus être courante.
+  - CI : le job `dotnet` lance `tools/check` (checkout `fetch-depth: 0`) à la place de build + test ;
+    `check-ci.sh` vérifie `tools/check` dans ce job et build/test dans le script.
+
 ## En cours
-- Rien. Branche `claude/epic-cray-skhoxc` = `claude/quirky-fermi-idifzn` (T-S0-02, T-S0-03, avance rapide)
-  + T-S0-04. Rien de tout cela n'est encore dans `main`.
+- Rien. Branche `claude/practical-johnson-g5ngd8` (T-S0-01 à T-S0-05), pas encore dans `main`.
 
 ## Décisions à valider
 - (T-S0-01) Le test du ticket est un script bash, pas un test .NET : le cadre C# est fixé par l'ADR (T-S0-08).
@@ -79,7 +89,22 @@
   (T-S0-05) devra remplacer les étapes du job `donnees`. La ligne de licence des assets reste à T-S0-10.
 - (T-S0-04) Déclencheurs `push` limités à `main`, `claude/**`, `ticket/**` (+ toute PR, + manuel).
 
+- (T-S0-05) Test de déterminisme sans simulation (harnais de hash : T-S1-12) : deux builds `--no-incremental`
+  des 10 assemblies de `sim/` doivent donner des DLL identiques (SHA-256). Vérifié : `-p:Deterministic=false`
+  change l'empreinte. À remplacer ou compléter par `Headless hash` (graines fixes) dès S1.
+- (T-S0-05) « Test de performance rapide » sans banc : l'étape `perf` vérifie le budget de durée de
+  `tools/check` lui-même (180 s, tests d'acceptation de S0). Le ch. 16 dit « moins de 2 min » pour
+  `tools/check` : budget du sprint retenu ; à réconcilier. Le verbe `bench` (S1) remplacera l'étape.
+- (T-S0-05) Ordre des étapes : données avant dépôt car `check-ci.sh` revalide `data/` ; sinon une donnée
+  cassée serait signalée à l'étape `depot`. Les analyseurs Roslyn (T-S0-06) passeront par `build`.
+- (T-S0-05) `tools/test-check.sh` n'est pas appelé par `tools/check` (récursion) ni par la CI (~50 s, et
+  redondant avec le job `dotnet`) ; à lancer quand on modifie `tools/check`.
+- (T-S0-05) Le job `donnees` reste tel quel (redondant avec l'étape `depot` de `tools/check`, mais sans .NET, 7 s).
+
 ## Pièges rencontrés
+- (T-S0-05) Le conteneur cloud repart sans SDK .NET : `apt-get install -y dotnet-sdk-8.0` (~1 min).
+- (T-S0-05) `dotnet format` affiche « Warnings were encountered while loading the workspace » sans échouer :
+  bruit connu, sans effet sur le code de sortie.
 - (T-S0-04) Secrets Unity : un secret mal nommé arrive vide sans erreur GitHub (`--env UNITY_EMAIL` sans
   valeur dans la commande docker) ; l'activation renvoie alors HTTP 400, contre 401 pour un mauvais mot de passe.
 - (T-S0-04) Runner GitHub : « No space left on device » au pull de l'image `linux-il2cpp`. Image `base`
@@ -90,17 +115,14 @@
   qu'Unity compilerait avec le package. Le test `SortiesDeBuild_HorsDuPackage…` le surveille.
 - (T-S0-03) FsCheck.NUnit 2.x : sans `[TestFixture]`, l'adaptateur NUnit trouve 0 test et `dotnet test`
   reste vert en silence ; `[Property]` est ambigu avec `NUnit.Framework.PropertyAttribute`.
-- `tools/check-tree.sh` exige la branche `main` : il échoue sur les branches de travail
-  (`claude/…`, et plus tard les branches de ticket). À assouplir dans T-S0-05 (vérifier seulement
-  l'existence de `main`), sinon `tools/check` sera rouge hors de `main`.
 
 ## Dette connue
 - Protection de `main` (contrôles requis : jobs `dotnet`, `donnees`, `unity`) à configurer à la main sur GitHub (PR obligatoire, 1 approbation, CI verte,
   historique linéaire, ni force-push ni suppression, administrateurs inclus).
 - `prompt-source.md` absent (T-S0-07) ; `docs/design/INDEX.md` absent.
-- `tools/check-tree.sh` et `tools/check-claude-md.sh` à brancher dans `tools/check` (T-S0-05).
 
 ## Mesures
+- `tools/check` en local (paquets NuGet en cache) : 22 s (formatage 10 s, build 6 s, tests 3 s, déterminisme 2 s).
 - `tools/check-claude-md.sh` : < 1 s.
 - Build + tests .NET depuis zéro (paquets en cache) : 8 s ; 36 tests.
 - `tools/check-ci.sh` : < 1 s. CI verte sur GitHub (run 46801084224, tentative 3) : `dotnet` 21 s, `donnees` 7 s, `unity` 6 min 22
@@ -109,8 +131,9 @@
   que le pull d'image domine ; marge restante ≈ 3 min 30 sous le plafond de 10 min.
 
 ## Commandes utiles
+- `tools/check` (tout, 22 s) ; `tools/test-check.sh` (test du script, ~50 s).
 - `dotnet build sim/Sim.sln -warnaserror` puis `dotnet test sim/Sim.sln --no-build`.
 
 ## Prochain ticket recommandé
-Rendre les jobs `dotnet`, `donnees`, `unity` obligatoires dans la protection de `main`, puis T-S0-05 `tools/check` (y brancher
-`check-tree.sh` assoupli, `check-claude-md.sh`, `check-ci.sh`, `validate-data.py`).
+Vérifier sur GitHub que le job `dotnet` (désormais `tools/check`) est vert, puis T-S0-06 Analyseurs Roslyn
+(un `float` dans `Core.Sim` doit faire échouer l'étape `build` de `tools/check`).

@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# T-S0-05 : point d'entrée unique de vérification avant commit (et en CI).
+# Étapes, des plus rapides aux plus lentes : données, dépôt, formatage, build, tests,
+# déterminisme, performance. S'arrête au premier échec avec un code de sortie non nul.
+# Usage : tools/check            Test d'acceptation : tools/test-check.sh
+set -u -o pipefail
+cd "$(git rev-parse --show-toplevel)" || exit 1
+export DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
+
+# Budget de durée de tools/check : 3 minutes (tests d'acceptation du sprint S0).
+budget_s=180
+sln=sim/Sim.sln
+debut=$SECONDS
+
+etape() { # etape <nom> <commande…> : lance une étape, s'arrête à la première erreur.
+  local nom=$1 t0=$SECONDS
+  shift
+  echo "== $nom"
+  if ! "$@"; then
+    echo "tools/check : ÉCHEC à l'étape $nom"
+    exit 1
+  fi
+  echo "   $nom : OK ($((SECONDS - t0)) s)"
+}
+
+depot() {
+  tools/check-tree.sh && tools/check-claude-md.sh && tools/check-ci.sh
+}
+
+donnees() {
+  tools/validate-data.py data
+}
+
+formatage() {
+  dotnet restore "$sln" -v quiet && dotnet format "$sln" --verify-no-changes --no-restore
+}
+
+build() {
+  dotnet build "$sln" -warnaserror --no-restore -v quiet -nologo
+}
+
+tests() {
+  dotnet test "$sln" --no-build -v quiet -nologo
+}
+
+# Déterminisme : tant qu'il n'y a pas de simulation (harnais de hash : T-S1-12), on vérifie
+# que la compilation des assemblies de simulation est reproductible octet par octet.
+empreintes() {
+  local f n=0
+  for f in sim/*/*.csproj; do
+    f="$(basename "$f" .csproj)"
+    sha256sum "artifacts/bin/$f/debug/$f.dll" || return 1
+    n=$((n + 1))
+  done
+  [ $n -gt 0 ] || { echo "aucune assembly de simulation trouvée"; return 1; }
+}
+determinisme() {
+  local avant apres
+  avant="$(empreintes)" || return 1
+  dotnet build "$sln" -warnaserror --no-restore --no-incremental -v quiet -nologo >/dev/null || return 1
+  apres="$(empreintes)" || return 1
+  if [ "$avant" != "$apres" ]; then
+    echo "assemblies différentes d'un build à l'autre :"
+    diff <(echo "$avant") <(echo "$apres")
+    return 1
+  fi
+  echo "   $(echo "$apres" | wc -l) assemblies identiques sur deux builds"
+}
+
+# Performance rapide : en attendant le banc `bench` (S1), le budget de tools/check lui-même.
+perf() {
+  local duree=$((SECONDS - debut))
+  echo "   durée de tools/check : $duree s (budget : $budget_s s)"
+  [ $duree -lt $budget_s ]
+}
+
+etape donnees donnees
+etape depot depot
+etape formatage formatage
+etape build build
+etape tests tests
+etape determinisme determinisme
+etape perf perf
+echo "tools/check : OK ($((SECONDS - debut)) s)"

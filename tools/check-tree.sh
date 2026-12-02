@@ -38,7 +38,9 @@ done
 [ "$(git check-attr eol -- sim/x.cs | awk '{print $NF}')" = lf ] || ko "eol=lf absent pour *.cs"
 
 # 5. Branche main et format des commits : type(système): résumé
-[ "$(git symbolic-ref --short HEAD 2>/dev/null)" = main ] || ko "branche courante différente de main"
+# La branche main doit exister (locale ou distante) ; on peut travailler sur une branche de ticket.
+git rev-parse -q --verify refs/heads/main >/dev/null || git rev-parse -q --verify refs/remotes/origin/main >/dev/null \
+  || ko "branche main absente"
 if git rev-parse -q --verify HEAD >/dev/null; then
   re='^(feat|fix|chore|docs|test|refactor|perf|build|ci|data)\([a-z0-9.-]+\): .+'
   while IFS= read -r s; do
