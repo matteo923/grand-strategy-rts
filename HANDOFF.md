@@ -37,12 +37,6 @@
 - Rien. Branche `claude/epic-cray-skhoxc` = `claude/quirky-fermi-idifzn` (T-S0-02, T-S0-03, avance rapide)
   + T-S0-04. Rien de tout cela n'est encore dans `main`.
 
-## Bloquant (action humaine)
-- Job `unity` rouge : activation Unity refusée, `api/login` → HTTP 401 « check your username or password »
-  (run 46799710811). Vérifier les secrets `UNITY_EMAIL` / `UNITY_PASSWORD` : compte avec mot de passe Unity
-  (pas connexion Google/Apple/SSO), sans 2FA, et `UNITY_LICENSE` = contenu complet du `.ulf` personnel.
-  Puis relancer la CI (Actions → CI → Re-run). Jobs `dotnet` et `donnees` : verts sur GitHub.
-
 ## Décisions à valider
 - (T-S0-01) Le test du ticket est un script bash, pas un test .NET : le cadre C# est fixé par l'ADR (T-S0-08).
 - (T-S0-01) Types de commit autorisés : `feat fix chore docs test refactor perf build ci data` ; système en `[a-z0-9.-]`.
@@ -86,6 +80,8 @@
 - (T-S0-04) Déclencheurs `push` limités à `main`, `claude/**`, `ticket/**` (+ toute PR, + manuel).
 
 ## Pièges rencontrés
+- (T-S0-04) Secrets Unity : un secret mal nommé arrive vide sans erreur GitHub (`--env UNITY_EMAIL` sans
+  valeur dans la commande docker) ; l'activation renvoie alors HTTP 400, contre 401 pour un mauvais mot de passe.
 - (T-S0-04) Runner GitHub : « No space left on device » au pull de l'image `linux-il2cpp`. Image `base`
   (joueur Linux Mono inclus) + suppression de SDK inutiles avant le pull.
 - (T-S0-04) La position d'erreur d'une virgule finale JSON dépend de la version de Python (ligne de la
@@ -107,12 +103,14 @@
 ## Mesures
 - `tools/check-claude-md.sh` : < 1 s.
 - Build + tests .NET depuis zéro (paquets en cache) : 8 s ; 36 tests.
-- `tools/check-ci.sh` : < 1 s. Sur GitHub : `dotnet` 27 s, `donnees` 4 s ; `unity` : nettoyage disque 1 min 30,
-  pull de l'image `base` 3 min, build non mesuré (licence). Budget 10 min serré : surveiller au premier vert.
+- `tools/check-ci.sh` : < 1 s. CI verte sur GitHub (run 46801084224, tentative 3) : `dotnet` 21 s, `donnees` 7 s, `unity` 6 min 22
+  (nettoyage disque 1 min 49, pull image 2 min 47, activation licence 44 s, build 48 s, fumée 1 s :
+  « CI-SMOKE OK : scène « Empty » chargée »). Binaire Linux de 85 Mo. Le cache `Library` n'aide pas tant
+  que le pull d'image domine ; marge restante ≈ 3 min 30 sous le plafond de 10 min.
 
 ## Commandes utiles
 - `dotnet build sim/Sim.sln -warnaserror` puis `dotnet test sim/Sim.sln --no-build`.
 
 ## Prochain ticket recommandé
-Configurer les secrets Unity, vérifier la CI sur GitHub, puis T-S0-05 `tools/check` (y brancher
+Rendre les jobs `dotnet`, `donnees`, `unity` obligatoires dans la protection de `main`, puis T-S0-05 `tools/check` (y brancher
 `check-tree.sh` assoupli, `check-claude-md.sh`, `check-ci.sh`, `validate-data.py`).
