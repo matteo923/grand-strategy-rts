@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-02, sprint S0 (clôture ; dernier ticket : T-S0-11)
+# HANDOFF : état au 2026-12-02, sprint S1 (brief écrit ; dernier ticket : T-S0-11)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -117,9 +117,8 @@
     5) sabotage en direct : `float` dans `sim/Core.Sim/X.cs`, `tools/check` rouge à l'étape `build` (GSR0001), retrait.
 
 ## En cours
-- Rien. T-S0-10 et T-S0-11 sont dans `main` (fusions rebase puis squash, donc sous de nouveaux SHA) ; `main` a été
-  fusionnée dans `claude/peaceful-gauss-94vrst`, dont seule la clôture reste à fusionner après CI verte.
-  Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
+- Sprint S0 entièrement dans `main` (clôture : `d8464bb`, PR 7). Brief de S1 `docs/sprints/S1.md` en PR ; aucun ticket
+  de S1 commencé. Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
 
 ## Décisions prises (utilisateur, 2026-12-02)
 - Protection de `main` non appliquée : GitHub l'exige payante (Pro) pour un dépôt privé. Repoussée ; en
@@ -332,7 +331,6 @@
 - `dotnet build sim/Sim.sln -warnaserror` puis `dotnet test sim/Sim.sln --no-build`.
 
 ## Prochain ticket recommandé
-Fusionner la clôture (CI verte) ; ouvrir l'artefact `captures` (`Bootstrap.png`)
-et, sur un poste avec Unity, versionner `.meta`, `ProjectSettings` et les scènes. Puis sprint S1 : écrire
-`docs/sprints/S1.md`, commencer par T-S1-01. Tout asset ajouté a sa ligne dans
+T-S1-01 `Fix` Q32.32, d'après le brief `docs/sprints/S1.md` (copie conforme du ch. 5, héritage de S0, questions à
+trancher, statut des tickets à tenir à jour ; contrôlé par `tools/check-sprints.sh`). Tout asset ajouté a sa ligne dans
 `docs/assets-licences.csv` ; à chaque ticket, une note de session dans `docs/journal/` d'après `docs/modeles/note-de-session.md`.
