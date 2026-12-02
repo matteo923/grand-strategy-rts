@@ -16,7 +16,10 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
 - `Fix` (T-S1-01) : Q32.32, champ `Raw` ; `*` et `/` arrondis au plus proche ; conversions explicites seulement
   (`(Fix)int`, `(int)fix` tronque vers zéro, `FromRatio`, `FromRaw`). `FixMath` : `Sqrt`, `Sin`, `Cos`, `Atan2`.
 - `UInt128Ops` (interne) : produit 64 x 64 et division 128 / 64 (netstandard2.1 n'a pas `UInt128`).
-- (à compléter : vecteurs, PCG32, hachage)
+- Vecteurs et géométrie (T-S1-02) : `FVec2`, `FVec3` (opérateurs, `Dot`, `Cross`, `Length`, `Normalized`),
+  `FBounds2` (boîte alignée, bords inclus), `Geometry` (`SegmentSegment`, `SegmentCircle`, `PointInPolygon`, bord
+  dedans), `GridTraversal` (DDA d'Amanatides-Woo, struct sans allocation, coin traversé : x avant y).
+- (à compléter : PCG32, hachage)
 
 ## Pièges connus
 - Multiplication et division de `Fix` : protéger contre le dépassement ; sinus, cosinus, racines par tables ou algorithmes entiers.
@@ -24,6 +27,10 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
 - (S1) Dans `Core.Math`, `Math` désigne cet espace de noms, pas `System.Math` (interdit ici de toute façon).
 - (S1) Tables trigonométriques calculées au chargement en entiers (Q2.62) : ne jamais les remplacer par des
   valeurs tirées de `double`.
+- (S1) Domaine de la géométrie : coordonnées et différences sous 2^15 (produits sous 2^31). Au-delà, `Fix` déborde
+  (exception en Debug). Ne pas écrire de discriminant b^2 - 4ac : projeter sur la droite (voir `SegmentCircle`).
+- (S1) Décisions géométriques par signes de produits vectoriels, pas par division : la division arrondit au plus proche
+  (ex. `GridTraversal.CellOf` corrige `Floor(v / c)`).
 
 ## Tests
 - Unitaires NUnit dans `tests/unit/` ; propriétés FsCheck (associativité, bornes, aller-retour) dans `tests/property/`.
