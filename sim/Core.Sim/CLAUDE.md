@@ -21,11 +21,21 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
   Aucune horloge lue dans `sim/`. `StartRecording`/`StopRecording` (depuis le tick 0) et `Verify` (premier écart).
 - `Replay` : `"GSRP"`, format 1, en-tête (version, hash des données, graine, intervalle), tick de fin, commandes, points de
   contrôle (tous les N ticks + fin), little-endian à largeur fixe ; lecture stricte (`InvalidDataException`).
+- Snapshots (T-S1-06) : `SnapshotWriter(flux, version)` écrit `"GSRS"`, format du conteneur 1, version de la simulation
+  (≥ 1), puis les champs un par un par méthodes typées (`WriteInt64`, `WriteFix`, `WriteString`, `WritePcg32`, `WriteCount`…),
+  et `Complete()` ajoute la somme xxHash64 (graine 0) de tous les octets. `SnapshotReader` relit dans le même ordre et
+  `ReadEnd()` vérifie somme et fin du flux. Aucune réflexion, aucune sérialisation automatique.
+- Migrations : `ISnapshotMigration` (étape v → v + 1, lit l'ancien format et écrit le nouveau) ; `SnapshotMigrator(version
+  courante, étapes…)`, `Open(flux)` rend un lecteur à la version courante. Version future ou étape manquante : refusées.
 
 ## Pièges connus
 - Hash 64 bits par système tous les 100 ticks ; sauvegarder puis charger à tout tick donne le même hash au tick suivant.
 - (S1) Format de `Replay` et de `Command` figé : le changer exige d'incrémenter `Replay.FormatVersion` (les vieux replays
-  sont alors refusés, pas de migration avant T-S1-06).
+  sont alors refusés ; le replay n'a pas de chaîne de migrations, seuls les snapshots en ont une).
+- (S1) Changer l'ordre ou le type d'un champ de snapshot exige d'incrémenter la version de la simulation et d'ajouter
+  l'étape `ISnapshotMigration` correspondante. Une migration doit lire tous les champs source (sinon `Open` lève).
+- (S1) `ReadCount(taille)` borne le nombre par la taille restante du flux (s'il est positionnable) : passer la taille
+  minimale d'un élément, sinon un fichier hostile fait allouer un tableau géant.
 - (S1) `ISimulation.Tick` doit faire avancer `CurrentTick` d'exactement 1, sinon `SimRunner.Step` lève.
 
 ## Tests

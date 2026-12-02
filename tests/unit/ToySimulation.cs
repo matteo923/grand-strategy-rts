@@ -1,7 +1,6 @@
 // T-S1-05 : petite simulation de test qui implémente ISimulation. N entités sur une droite, un pas aléatoire
 // par tick (flux PCG32 « deplacement ») ; commande de type 1 = déplacer l'entité A de B.
 using System;
-using System.Buffers.Binary;
 using System.IO;
 using Core.Math;
 using Core.Sim;
@@ -11,6 +10,11 @@ namespace Tests.Unit
     internal sealed class ToySimulation : ISimulation
     {
         public const int MoveCommand = 1;
+
+        // T-S1-06 : format du snapshot, version 1, sans migration.
+        public const int SnapshotVersion = 1;
+
+        private static readonly SnapshotMigrator Migrations = new SnapshotMigrator(SnapshotVersion);
 
         private readonly long[] _positions;
         private readonly Pcg32 _rng;
@@ -57,40 +61,33 @@ namespace Tests.Unit
 
         public void Save(Stream output)
         {
-            var s = _rng.Save();
-            WriteLong(output, _tick);
-            WriteLong(output, (long)s.State);
-            WriteLong(output, (long)s.Increment);
+            var w = new SnapshotWriter(output, SnapshotVersion);
+            w.WriteInt64(_tick);
+            w.WritePcg32(_rng.Save());
+            w.WriteCount(_positions.Length);
             foreach (long p in _positions)
             {
-                WriteLong(output, p);
+                w.WriteInt64(p);
             }
+            w.Complete();
         }
 
         public void Load(Stream input)
         {
-            _tick = ReadLong(input);
-            ulong state = (ulong)ReadLong(input);
-            ulong increment = (ulong)ReadLong(input);
-            _rng.Restore(new Pcg32State(state, increment));
+            SnapshotReader r = Migrations.Open(input);
+            long tick = r.ReadInt64();
+            Pcg32State rng = r.ReadPcg32();
+            if (r.ReadCount(8) != _positions.Length)
+            {
+                throw new InvalidDataException("nombre d'entités différent");
+            }
             for (int i = 0; i < _positions.Length; i++)
             {
-                _positions[i] = ReadLong(input);
+                _positions[i] = r.ReadInt64();
             }
-        }
-
-        private static void WriteLong(Stream s, long v)
-        {
-            Span<byte> b = stackalloc byte[8];
-            BinaryPrimitives.WriteInt64LittleEndian(b, v);
-            s.Write(b);
-        }
-
-        private static long ReadLong(Stream s)
-        {
-            Span<byte> b = stackalloc byte[8];
-            s.ReadExactly(b);
-            return BinaryPrimitives.ReadInt64LittleEndian(b);
+            r.ReadEnd();
+            _tick = tick;
+            _rng.Restore(rng);
         }
     }
 }
