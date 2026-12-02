@@ -30,7 +30,8 @@ Toutes depuis la racine du dépôt. Celles marquées (à venir) arrivent avec le
 - `tools/validate-data.py data` : JSON strict, UTF-8, clés uniques (en attendant `validate-data`, S1).
 - CI : `.github/workflows/ci.yml`, jobs `dotnet`, `donnees`, `unity` (10 min au plus chacun).
 - Tests d'acceptation de S0 : `tools/check-tree.sh`, `tools/check-claude-md.sh`, `tools/check-ci.sh`,
-  `tools/test-check.sh` (lance `tools/check` sur des copies sabotées du dépôt, ~1 min).
+  `tools/test-check.sh` (lance `tools/check` sur des copies sabotées du dépôt, ~1 min),
+  `tools/check-design-docs.sh` (T-S0-07).
 
 ## Architecture
 - Détail : chapitre 3 de la [roadmap](docs/design/roadmap.md#3-architecture-technique). Trois
