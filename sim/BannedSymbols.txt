@@ -1,0 +1,24 @@
+// T-S0-06 : API interdites dans les assemblies de simulation (CLAUDE.md racine, interdits 1 à 4).
+// Lu par Microsoft.CodeAnalysis.BannedApiAnalyzers (diagnostic RS0030, erreur via -warnaserror).
+// Format : <préfixe>:<identifiant de documentation>;<message>. Un identifiant introuvable est ignoré
+// en silence : tools/test-analyseurs.sh vérifie que chaque ligne mord.
+// float et double : la version 3.3.4 ne signale que les membres (float.Parse, double.MaxValue…),
+// ni les déclarations ni les littéraux : Tools.Analyzers (GSR0001) s'en charge.
+T:System.Single;Virgule flottante interdite : utiliser Fix (Q32.32) ou des entiers
+T:System.Double;Virgule flottante interdite : utiliser Fix (Q32.32) ou des entiers
+T:System.MathF;Virgule flottante interdite : utiliser les fonctions de Core.Math
+T:System.Random;Hasard non déterministe : utiliser un flux PCG32 nommé (Core.Math)
+P:System.DateTime.Now;Horloge réelle interdite : le temps de la simulation est le tick
+P:System.DateTime.UtcNow;Horloge réelle interdite : le temps de la simulation est le tick
+P:System.DateTime.Today;Horloge réelle interdite : le temps de la simulation est le tick
+P:System.DateTimeOffset.Now;Horloge réelle interdite : le temps de la simulation est le tick
+P:System.DateTimeOffset.UtcNow;Horloge réelle interdite : le temps de la simulation est le tick
+P:System.Environment.TickCount;Horloge réelle interdite : le temps de la simulation est le tick
+T:System.Diagnostics.Stopwatch;Horloge réelle interdite : le temps de la simulation est le tick
+M:System.Guid.NewGuid;Identifiant aléatoire interdit : identifiants stables issus des données
+M:System.String.GetHashCode;Hash de chaîne variable d'un processus à l'autre : utiliser le hachage de Core.Math
+M:System.String.GetHashCode(System.StringComparison);Hash de chaîne variable d'un processus à l'autre : utiliser le hachage de Core.Math
+// UnityEngine.* et UnityEditor.* : la version 3.3.4 ne lit pas le préfixe N: (espace de noms) ;
+// Tools.Analyzers (GSR0002) s'en charge. Lignes gardées pour une future version 4.x.
+N:UnityEngine;La simulation ne dépend jamais d'Unity
+N:UnityEditor;La simulation ne dépend jamais d'Unity

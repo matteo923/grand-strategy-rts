@@ -50,7 +50,8 @@ Toutes depuis la racine du dépôt. Celles marquées (à venir) arrivent avec le
 - Une commande est horodatée au tick ; replay = graine + commandes ; hash 64 bits / 100 ticks.
 
 ## Interdits
-Chapitre 2 de la roadmap. Les analyseurs Roslyn (T-S0-06) en bloquent une partie au build.
+Chapitre 2 de la roadmap. Les analyseurs Roslyn (T-S0-06) bloquent 1 à 4 au build : `RS0030`
+(`sim/BannedSymbols.txt`), `GSR0001` flottants et `GSR0002` Unity (`tools/Analyzers`).
 Dans `sim/` (toutes les assemblies de simulation, IA, réseau, mods) :
 1. Aucun `float` ni `double` : point fixe `Fix` (Q32.32 dans un `long`) ou entiers.
 2. Aucun `System.Random` : un flux PCG32 nommé par système, graine et état dans le snapshot.
@@ -121,6 +122,8 @@ Ajoutés au fil des sprints ; une ligne par piège, avec le sprint d'origine.
   `[FsCheck.NUnit.Property]` en entier (conflit avec `NUnit.Framework.Property`) dans un `[TestFixture]`.
 - (S0) Assembly de simulation = `sim/X/X.asmdef` + `sim/X/X.csproj` : mêmes `.cs`, mêmes références
   (fermeture complète, Unity n'est pas transitif). Jamais de `bin/` ni `obj/` sous `sim/`.
+- (S0) BannedApiAnalyzers 3.3.4 ne voit ni `float`/`double` ni `N:` (espace de noms) : `tools/Analyzers` complète.
+  Une ligne de `BannedSymbols.txt` mal écrite est ignorée en silence : l'ajouter à `tools/test-analyseurs.sh`.
 
 ## Où chercher
 - Roadmap complète : [docs/design/roadmap.md](docs/design/roadmap.md).

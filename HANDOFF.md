@@ -44,8 +44,20 @@
   - CI : le job `dotnet` lance `tools/check` (checkout `fetch-depth: 0`) à la place de build + test ;
     `check-ci.sh` vérifie `tools/check` dans ce job et build/test dans le script.
 
+- T-S0-06 Analyseurs Roslyn :
+  - `sim/Directory.Build.props` : `Microsoft.CodeAnalysis.BannedApiAnalyzers` 3.3.4 + `sim/BannedSymbols.txt`
+    (RS0030 : `System.Random`, `DateTime.Now`, `Guid.NewGuid`, `string.GetHashCode`, `float`/`double`/`MathF` en membres,
+    horloges réelles) ; RS0030 et CS8032 (analyseur non chargé) forcés en erreur, en plus de `-warnaserror`.
+  - `tools/Analyzers` (`Tools.Analyzers`, netstandard2.0, Roslyn 3.8) : ce que BannedApi 3.3.4 ne voit pas.
+    GSR0001 : `float`/`double` (mot-clé, `System.Single`, littéral `1.5f` via `var`, `Math.Sqrt`, conversions) ;
+    GSR0002 : `UnityEngine.*`/`UnityEditor.*`. Erreurs par défaut. Ajouté à `sim/Sim.sln` (formatage).
+  - Test d'acceptation `tools/test-analyseurs.sh` (copie du dépôt) : un `float` dans `Core.Sim` fait échouer le build ;
+    18 interdits injectés → 18 erreurs à la bonne ligne avec le bon code ; `sim/` propre et `double` dans `tests/` compilent.
+    Lancé en CI (job `dotnet`, après `tools/check`). Vert (~12 s).
+
 ## En cours
-- Rien. Branche `claude/practical-johnson-g5ngd8` (T-S0-01 à T-S0-05), pas encore dans `main`.
+- Rien. Branche `claude/nice-davinci-pv0fqc` = `claude/practical-johnson-g5ngd8` (T-S0-01 à T-S0-05, avance rapide)
+  + T-S0-06. Rien de tout cela n'est encore dans `main`.
 
 ## Décisions à valider
 - (T-S0-01) Le test du ticket est un script bash, pas un test .NET : le cadre C# est fixé par l'ADR (T-S0-08).
@@ -101,7 +113,26 @@
   redondant avec le job `dotnet`) ; à lancer quand on modifie `tools/check`.
 - (T-S0-05) Le job `donnees` reste tel quel (redondant avec l'étape `depot` de `tools/check`, mais sans .NET, 7 s).
 
+- (T-S0-06) Le ticket demande BannedApiAnalyzers seul, mais la 3.3.4 ne signale ni les déclarations ni les littéraux
+  `float`/`double` (seulement leurs membres) ni le préfixe `N:` ; la 4.x (4.14) exige Roslyn ≥ 4.14 (absent du SDK 8
+  et d'Unity 6). D'où l'analyseur maison `tools/Analyzers` (GSR0001, GSR0002), sans lequel le test d'acceptation du
+  sprint (« un float dans Core.Sim fait échouer le build ») ne passe pas. Lignes `N:` gardées pour une future 4.x.
+- (T-S0-06) Interdits ajoutés au-delà de la liste du ticket, d'après l'interdit 3 du `CLAUDE.md` (« ni horloge réelle ») :
+  `DateTime.UtcNow`/`Today`, `DateTimeOffset.Now`/`UtcNow`, `Environment.TickCount`, `Stopwatch` ; et `MathF`,
+  surcharge `string.GetHashCode(StringComparison)`.
+- (T-S0-06) Les analyseurs ne tournent que dans le build .NET (`tools/check`, CI), pas dans l'éditeur Unity : il faudrait
+  y déposer les DLL étiquetées `RoslynAnalyzer` (+ `BannedSymbols.txt` en fichier additionnel). Unity bloque déjà
+  `UnityEngine` par `noEngineReferences: true`. Les tests (`tests/`) et outils hors `sim/` ne sont pas soumis aux analyseurs.
+- (T-S0-06) `tools/test-analyseurs.sh` n'est pas une étape de `tools/check` (cela changerait la liste figée par
+  `tools/test-check.sh`) : il tourne en étape séparée du job `dotnet`.
+- (T-S0-06) RS2008 (suivi des versions des règles) désactivé dans `Tools.Analyzers` : utile pour un paquet publié seulement.
+- (T-S0-06) Branche de travail partie de `main` sans T-S0-05 : `claude/practical-johnson-g5ngd8` fusionnée en avance rapide.
+
 ## Pièges rencontrés
+- (T-S0-06) BannedApiAnalyzers ignore en silence une ligne dont l'identifiant ne se résout pas (faute de frappe,
+  préfixe non pris en charge) : chaque ligne de `BannedSymbols.txt` doit avoir son cas dans `tools/test-analyseurs.sh`.
+- (T-S0-06) Une version d'analyseur trop récente pour le compilateur produit CS8032 (avertissement) et l'analyseur ne
+  tourne pas : CS8032 est forcé en erreur dans `sim/`. NuGet résout « 3.11.0 » vers 4.14.0 (pas de 3.11 publiée).
 - (T-S0-05) Le conteneur cloud repart sans SDK .NET : `apt-get install -y dotnet-sdk-8.0` (~1 min).
 - (T-S0-05) `dotnet format` affiche « Warnings were encountered while loading the workspace » sans échouer :
   bruit connu, sans effet sur le code de sortie.
@@ -131,9 +162,9 @@
   que le pull d'image domine ; marge restante ≈ 3 min 30 sous le plafond de 10 min.
 
 ## Commandes utiles
-- `tools/check` (tout, 22 s) ; `tools/test-check.sh` (test du script, ~50 s).
+- `tools/check` (tout, 22 s) ; `tools/test-check.sh` (test du script, ~50 s) ; `tools/test-analyseurs.sh` (~12 s).
 - `dotnet build sim/Sim.sln -warnaserror` puis `dotnet test sim/Sim.sln --no-build`.
 
 ## Prochain ticket recommandé
-Vérifier sur GitHub que le job `dotnet` (désormais `tools/check`) est vert, puis T-S0-06 Analyseurs Roslyn
-(un `float` dans `Core.Sim` doit faire échouer l'étape `build` de `tools/check`).
+Vérifier sur GitHub que le job `dotnet` (`tools/check` + `tools/test-analyseurs.sh`) est vert, puis T-S0-08 ADR
+fondateurs (y acter NUnit 3/FsCheck 2 et le couple BannedApiAnalyzers + `Tools.Analyzers`), ou T-S0-10 registre de licences.

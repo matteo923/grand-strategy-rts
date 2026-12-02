@@ -40,6 +40,9 @@ jobs:
       # T-S0-05 : données, dépôt, formatage, build -warnaserror, tests, déterminisme, perf.
       - name: tools/check (point d'entrée unique)
         run: tools/check
+      # T-S0-06 : chaque interdit injecté dans Core.Sim fait échouer le build.
+      - name: Analyseurs Roslyn (test d'acceptation)
+        run: tools/test-analyseurs.sh
 
   donnees:
     name: Validation des données et du dépôt
