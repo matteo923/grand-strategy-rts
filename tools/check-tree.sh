@@ -38,6 +38,7 @@ done
 [ "$(git check-attr eol -- sim/x.cs | awk '{print $NF}')" = lf ] || ko "eol=lf absent pour *.cs"
 
 # 5. Branche main et format des commits : type(système): résumé
+# (hors commits de fusion, dont le message est imposé par GitHub ou git)
 # La branche main doit exister (locale ou distante) ; on peut travailler sur une branche de ticket.
 git rev-parse -q --verify refs/heads/main >/dev/null || git rev-parse -q --verify refs/remotes/origin/main >/dev/null \
   || ko "branche main absente"
@@ -45,7 +46,7 @@ if git rev-parse -q --verify HEAD >/dev/null; then
   re='^(feat|fix|chore|docs|test|refactor|perf|build|ci|data)\([a-z0-9.-]+\): .+'
   while IFS= read -r s; do
     [[ "$s" =~ $re ]] || ko "commit hors format : $s"
-  done < <(git log --format=%s)
+  done < <(git log --no-merges --format=%s)   # fusions exclues : GitHub en synthétise une par PR
 fi
 
 [ $fail -eq 0 ] && echo "check-tree : OK"
