@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-02, sprint S1 (dernier ticket : T-S1-03)
+# HANDOFF : état au 2026-12-02, sprint S1 (dernier ticket : T-S1-04)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -155,11 +155,22 @@
     valeur figée de `ForStream`) ; `tests/property/Pcg32PropertyTests.cs` (5 propriétés x 1 000). Verts.
     6 sabotages (sans rejet, Sattolo, `GetHashCode` → refusé au build par RS0030, sans SplitMix, `Restore` sans
     contrôle, `NextFix` sur 16 bits) → rouges.
+- T-S1-04 Hachage (branche `claude/jolly-wright-bfo4hs`, avance rapide sur T-S1-03) :
+  - `sim/Core.Math/XxHash64.cs` : `XxHash64.Hash(ReadOnlySpan<byte>, graine)`, identique à `XXH64` de xxhash.c,
+    lectures little-endian explicites (`BinaryPrimitives`), sans allocation.
+  - `sim/Core.Math/StateHasher.cs` : classe, xxHash64 en flux ; `Write(byte|bool|int|uint|long|ulong|Fix|string|span)`
+    en little-endian à largeur fixe (chaîne = longueur `int` + unités UTF-16) ; `Digest()` non destructif ; `Reset`.
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/HashTests.cs` (26 : 10 vecteurs de
+    `xsum_sanity_check` longueurs 0/1/14/222/2 367, graines 0 et PRIME32 ; 4 textes ASCII ; vecteur `StateHasher` à
+    deux graines ; ordre, largeur fixe, chaînes, non-destruction, flux long) ; `tests/property/HashPropertyTests.cs`
+    (2 propriétés x 500 : découpage quelconque = un bloc ; entiers = octets little-endian). Verts. Sabotage
+    big-endian → 3 rouges. Vecteurs recalculés avec le paquet Python `xxhash` (liaison de la bibliothèque C).
 
 ## En cours
 - Sprint S0 entièrement dans `main` (clôture : `d8464bb`, PR 7). T-S1-01 fait sur `claude/awesome-wozniak-6skwb4`
   (PR à ouvrir) ; T-S1-02 fait sur `claude/intelligent-cannon-feysf4`, qui contient T-S1-01 (à fusionner après lui) ; T-S1-03 fait sur
-  `claude/wonderful-goldberg-d98fd4`, qui contient T-S1-02 (à fusionner après lui). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
+  `claude/wonderful-goldberg-d98fd4`, qui contient T-S1-02 (à fusionner après lui) ; T-S1-04 fait sur
+  `claude/jolly-wright-bfo4hs`, qui contient T-S1-03 (à fusionner après lui). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
 
 ## Décisions prises (utilisateur, 2026-12-02)
 - Protection de `main` non appliquée : GitHub l'exige payante (Pro) pour un dépôt privé. Repoussée ; en
@@ -327,6 +338,14 @@
   transcription Python de l'algorithme C) ; l'ordre des 52 cartes n'est confirmé sur la sortie publiée que pour les
   4 premières (nommage « A23…K » de la démo) : il trace surtout l'ordre des échanges de la référence C.
 - (T-S1-03) Seuils du χ² au risque p = 0,001 sur graines fixes : tests déterministes, jamais instables.
+- (T-S1-04) « Ordre canonique » lu comme : little-endian à largeur fixe pour chaque valeur (indépendant de la machine),
+  l'ordre des champs restant à la charge de l'appelant (tableaux triés par identifiant). Pas d'`ISnapshot`/`IHashable` :
+  l'interface `ISimulation.Hash` arrive avec T-S1-05.
+- (T-S1-04) Chaîne hachée = longueur (`int`) + unités UTF-16 (pas d'UTF-8 : aucun encodage, aucune allocation) ;
+  `bool` = un octet 0/1 ; `Fix` = `Raw` sur 8 octets. Format figé dès qu'un golden existe.
+- (T-S1-04) `Pcg32.ForStream` garde FNV-1a (valeur figée en T-S1-03), pas réécrit avec xxHash64.
+- (T-S1-04) `StateHasher` en classe (comme `Pcg32`) : un struct copié dupliquerait l'état. Une allocation de 32 octets
+  à la construction ; `Reset` pour le réutiliser tous les 100 ticks sans allouer.
 
 ## Pièges rencontrés et règles ajoutées à CLAUDE.md
 - (Clôture S0) Les artefacts GitHub Actions (stockage blob Azure) sont bloqués par le proxy du conteneur ; les
@@ -378,6 +397,9 @@
   historique linéaire, ni force-push ni suppression, administrateurs inclus).
 
 ## Mesures
+- T-S1-04 : `tools/check` 28 s ; 112 NUnit + 17 FsCheck. 496 lignes neuves (4 fichiers de code et tests), 3 fichiers
+  existants modifiés (`HANDOFF.md`, `docs/sprints/S1.md`, `sim/Core.Math/CLAUDE.md`) + note de session. Débit de
+  `StateHasher` non mesuré (banc T-S1-13).
 - T-S1-03 : `tools/check` 32 s ; 86 NUnit + 15 FsCheck. 523 lignes neuves (4 fichiers de code et tests), 3 fichiers
   existants modifiés (`HANDOFF.md`, `docs/sprints/S1.md`, `sim/Core.Math/CLAUDE.md`) + note de session.
 - T-S1-02 : `tools/check` 28 s ; 69 NUnit + 10 FsCheck. 691 lignes neuves (8 fichiers), 3 fichiers existants modifiés
@@ -404,6 +426,5 @@
 - `dotnet build sim/Sim.sln -warnaserror` puis `dotnet test sim/Sim.sln --no-build`.
 
 ## Prochain ticket recommandé
-T-S1-04 Hachage (xxHash64, `StateHasher` à ordre canonique, vecteurs connus), d'après `docs/sprints/S1.md`. Ne pas
-remplacer le FNV-1a de `Pcg32.ForStream` par xxHash64 (valeur figée). Une note de session par ticket dans
-`docs/journal/` (`docs/modeles/note-de-session.md`).
+T-S1-05 Boucle, commandes, replays (`ISimulation.Hash` s'appuie sur `StateHasher`), d'après `docs/sprints/S1.md`.
+Fusionner d'abord T-S1-01 à T-S1-04 (branches empilées). Une note de session par ticket dans `docs/journal/`.
