@@ -179,12 +179,24 @@
     `tests/property/SimRunnerPropertyTests.cs` (2 x 500 : ordre d'arrivée sans effet, découpage du temps sans effet). Verts.
     6 sabotages (tri, plafond, point final, `Verify` aveugle, ordre à la lecture, cadence arrondie) → rouges.
 
+- T-S1-06 Snapshots (branche `claude/admiring-dijkstra-73ztjd`, avance rapide sur T-S1-05) :
+  - `sim/Core.Sim/SnapshotWriter.cs` : en-tête `"GSRS"`, format du conteneur 1, version de la simulation ; méthodes typées
+    explicites (octet, bool, int, uint, long, ulong, `Fix`, chaîne UTF-16, `Pcg32State`, nombre) ; `Complete()` = somme xxHash64.
+    `SnapshotReader.cs` : lecture stricte (`InvalidDataException`), `ReadCount(taille)` borné par le reste du flux, `ReadEnd()`
+    (somme, champs non lus, octets en trop). `ISnapshotMigration.cs`, `SnapshotMigrator.cs` : chaîne v → v + 1 en mémoire.
+  - `tests/unit/ToySimulation.cs` : `Save`/`Load` passent par le snapshot (version 1).
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/SnapshotTests.cs` (13 : aller-retour de tous les
+    types, octets figés, troncature à chaque octet, altération de chaque octet, octets en trop, champ non lu, booléen invalide,
+    nombre hostile, chaîne de migrations 1 → 2 → 3, version future, étape manquante, chaîne mal formée, migration incomplète,
+    `ToySimulation`) ; `tests/property/SnapshotPropertyTests.cs` (1 propriété x 500). Verts. 5 sabotages → rouges.
+
 ## En cours
 - Sprint S0 entièrement dans `main` (clôture : `d8464bb`, PR 7). T-S1-01 fait sur `claude/awesome-wozniak-6skwb4`
   (PR à ouvrir) ; T-S1-02 fait sur `claude/intelligent-cannon-feysf4`, qui contient T-S1-01 (à fusionner après lui) ; T-S1-03 fait sur
   `claude/wonderful-goldberg-d98fd4`, qui contient T-S1-02 (à fusionner après lui) ; T-S1-04 fait sur
   `claude/jolly-wright-bfo4hs`, qui contient T-S1-03 (à fusionner après lui) ; T-S1-05 fait sur
-  `claude/friendly-galileo-7a90le`, qui contient T-S1-04 (à fusionner après lui). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
+  `claude/friendly-galileo-7a90le`, qui contient T-S1-04 (à fusionner après lui) ; T-S1-06 fait sur
+  `claude/admiring-dijkstra-73ztjd`, qui contient T-S1-05 (à fusionner après lui). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
 
 ## Décisions prises (utilisateur, 2026-12-02)
 - Protection de `main` non appliquée : GitHub l'exige payante (Pro) pour un dépôt privé. Repoussée ; en
@@ -376,7 +388,17 @@
 - (T-S1-05) La simulation jouet du ticket est une simulation de test (16 à 64 entités) ; la « simulation jouet » de 100 000
   entités du sprint reste à écrire (T-S1-11/T-S1-12).
 
+- (T-S1-06) Version du snapshot portée par chaque simulation (constante dans son code, ex. `ToySimulation.SnapshotVersion`),
+  distincte de la version du conteneur (`SnapshotWriter.FormatVersion`), qui n'a pas de migration (changement = refus).
+- (T-S1-06) Pas d'identifiant du type de simulation dans l'en-tête : un snapshot tactique lu comme stratégique échoue au premier
+  champ incohérent ou à la somme. À ajouter si un même fichier doit en contenir plusieurs (sauvegarde de campagne, S9).
+- (T-S1-06) Somme xxHash64 en fin de fichier (non demandée par le ticket) : détecte altération et champ non lu ; pas de compression.
+- (T-S1-06) Migrations appliquées en mémoire (`MemoryStream` par étape) : suffisant pour la simulation jouet ; à revoir si une
+  sauvegarde dépasse quelques centaines de Mo.
+
 ## Pièges rencontrés et règles ajoutées à CLAUDE.md
+- (T-S1-06) Sabotage par copie `.bak` puis `mv` : la date d'origine revient, la compilation incrémentale garde le binaire
+  saboté. Restaurer puis `touch` les sources (ou `--no-incremental`) avant `tools/check`.
 - (Clôture S0) Les artefacts GitHub Actions (stockage blob Azure) sont bloqués par le proxy du conteneur ; les
   journaux de job passent : `gh api repos/<dépôt>/actions/jobs/<id>/logs | grep "CAPTURE OK"`.
 - (T-S0-10) `apt-get install dotnet-sdk-8.0` échoue (« Unable to locate package ») tant que `apt-get update` n'a pas tourné.
@@ -426,6 +448,8 @@
   historique linéaire, ni force-push ni suppression, administrateurs inclus).
 
 ## Mesures
+- T-S1-06 : `tools/check` 28 s ; 149 NUnit + 20 FsCheck. 753 lignes neuves (6 fichiers), 4 fichiers existants modifiés
+  (`HANDOFF.md`, `docs/sprints/S1.md`, `sim/Core.Sim/CLAUDE.md`, `tests/unit/ToySimulation.cs`).
 - T-S1-05 : `tools/check` 25 s ; 136 NUnit + 19 FsCheck. Replay d'un million de ticks (16 entités, 10 000 points de
   contrôle) : enregistrement + écriture + lecture + vérification en 0,6 s. 1 188 lignes neuves (14 fichiers), 4 fichiers
   existants modifiés (`HANDOFF.md`, `docs/sprints/S1.md`, `sim/Core.Sim/CLAUDE.md`, `tests/property/Tests.Property.csproj`).
@@ -458,5 +482,5 @@
 - `dotnet build sim/Sim.sln -warnaserror` puis `dotnet test sim/Sim.sln --no-build`.
 
 ## Prochain ticket recommandé
-T-S1-06 Snapshots (lecteur et écrivain binaires versionnés pour `ISimulation.Save`/`Load`), d'après `docs/sprints/S1.md`.
-Fusionner d'abord T-S1-01 à T-S1-05 (branches empilées). Une note de session par ticket dans `docs/journal/`.
+T-S1-07 Registre de données, d'après `docs/sprints/S1.md`.
+Fusionner d'abord T-S1-01 à T-S1-06 (branches empilées). Une note de session par ticket dans `docs/journal/`.
