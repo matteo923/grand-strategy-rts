@@ -19,7 +19,10 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
 - Vecteurs et géométrie (T-S1-02) : `FVec2`, `FVec3` (opérateurs, `Dot`, `Cross`, `Length`, `Normalized`),
   `FBounds2` (boîte alignée, bords inclus), `Geometry` (`SegmentSegment`, `SegmentCircle`, `PointInPolygon`, bord
   dedans), `GridTraversal` (DDA d'Amanatides-Woo, struct sans allocation, coin traversé : x avant y).
-- (à compléter : PCG32, hachage)
+- `Pcg32` (T-S1-03) : classe (jamais de copie de flux), identique à pcg-c-basic ; `ForStream(graine, nom)` pour chaque
+  système, `NextUInt(borne)` par rejet, `NextInt`, `NextFix` [0, 1), `Shuffle` (Fisher-Yates), `Save`/`Restore`
+  (`Pcg32State`, incrément impair).
+- (à compléter : hachage)
 
 ## Pièges connus
 - Multiplication et division de `Fix` : protéger contre le dépassement ; sinus, cosinus, racines par tables ou algorithmes entiers.
@@ -31,6 +34,8 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
   (exception en Debug). Ne pas écrire de discriminant b^2 - 4ac : projeter sur la droite (voir `SegmentCircle`).
 - (S1) Décisions géométriques par signes de produits vectoriels, pas par division : la division arrondit au plus proche
   (ex. `GridTraversal.CellOf` corrige `Floor(v / c)`).
+- (S1) Dérivation de `Pcg32.ForStream` (FNV-1a 64 du nom, SplitMix64) figée : la modifier change toutes les parties
+  et tous les replays. Ne jamais utiliser `string.GetHashCode` (RS0030) ni `%` sans rejet pour un tirage borné.
 
 ## Tests
 - Unitaires NUnit dans `tests/unit/` ; propriétés FsCheck (associativité, bornes, aller-retour) dans `tests/property/`.
