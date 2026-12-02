@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-02, sprint S1 (dernier ticket : T-S1-04)
+# HANDOFF : état au 2026-12-02, sprint S1 (dernier ticket : T-S1-05)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -79,7 +79,7 @@
   - Première note : `docs/journal/2026-12-02-t-s0-09.md`. Titres de `HANDOFF.md` alignés sur l'annexe C.
   - Test d'acceptation `tools/check-modeles.sh` (copie conforme des annexes, gabarit de note, `HANDOFF.md` et notes
     du journal conformes : nom daté, titre, sections dans l'ordre). Branché dans `tools/check` (étape `depot`), job CI
-    `donnees`, `CLAUDE.md` (commandes, méthode, où chercher). 7 sabotages rouges comme attendu.
+    `donnees`, `CLAUDE.md` (commandes, méthode, où chercher). 6 sabotages rouges comme attendu.
 
 - T-S0-10 Registre de licences :
   - `docs/assets-licences.csv` : en-tête `chemin,source,licence,auteur,date,usage_commercial`, aucune ligne (aucun asset).
@@ -141,7 +141,7 @@
     allocation (comparaison de produits, nombre de pas fixé d'avance), `CellOf` exact.
   - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/FVecTests.cs` (8), `tests/unit/GeometryTests.cs`
     (14), `tests/property/GeometryPropertyTests.cs` (3 propriétés x 1 000 : symétrie segment-segment, parcours contigu
-    de la cellule de départ à celle d'arrivée, rectangle-polygone = boîte). Verts. 7 sabotages → rouges.
+    de la cellule de départ à celle d'arrivée, rectangle-polygone = boîte). Verts. 6 sabotages → rouges.
 
 - T-S1-03 RNG PCG32 (branche `claude/wonderful-goldberg-d98fd4`, avance rapide sur T-S1-02) :
   - `sim/Core.Math/Pcg32.cs` : classe `Pcg32` (PCG-XSH-RR 64/32, identique bit à bit à pcg-c-basic) ; `NextUInt()`,
@@ -166,11 +166,25 @@
     (2 propriétés x 500 : découpage quelconque = un bloc ; entiers = octets little-endian). Verts. Sabotage
     big-endian → 3 rouges. Vecteurs recalculés avec le paquet Python `xxhash` (liaison de la bibliothèque C).
 
+- T-S1-05 Boucle, commandes, replays (branche `claude/friendly-galileo-7a90le`, avance rapide sur T-S1-04 ; deux commits) :
+  - Partie a : `sim/Core.Sim/Command.cs` (struct, clé tick/joueur/séquence, `Type`, `A..D`), `CommandQueue.cs` (triée par
+    insertion dichotomique, doublon → `ArgumentException`, tick déjà joué → `ArgumentOutOfRangeException`, commande sautée →
+    `InvalidOperationException`), `ISimulation.cs`, `SimRunner.cs` (`Step`, `RunUntil`, `Advance(µs, maxTicks)`).
+  - Partie b : `Replay.cs` (format binaire `GSRP` v1, lecture stricte), `ReplayHeader.cs`, `HashCheckpoint.cs`, `ReplayVerdict.cs`,
+    `ReplayStatus.cs` ; `SimRunner.StartRecording`/`StopRecording`/`Verify`.
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/CommandQueueTests.cs` (6), `SimRunnerTests.cs` (8 :
+    100 exécutions même hash, pas fixe 20/s, cadence 3/s sans perte, plafond, Save/Load à 6 ticks de coupure), `ReplayTests.cs`
+    (10 : aller-retour, en-tête figé, fichiers abîmés, commande altérée → divergence au point de contrôle suivant, autre graine,
+    version et données, **replay d'un million de ticks validé**, 0,6 s) ; simulation de test `tests/unit/ToySimulation.cs` ;
+    `tests/property/SimRunnerPropertyTests.cs` (2 x 500 : ordre d'arrivée sans effet, découpage du temps sans effet). Verts.
+    6 sabotages (tri, plafond, point final, `Verify` aveugle, ordre à la lecture, cadence arrondie) → rouges.
+
 ## En cours
 - Sprint S0 entièrement dans `main` (clôture : `d8464bb`, PR 7). T-S1-01 fait sur `claude/awesome-wozniak-6skwb4`
   (PR à ouvrir) ; T-S1-02 fait sur `claude/intelligent-cannon-feysf4`, qui contient T-S1-01 (à fusionner après lui) ; T-S1-03 fait sur
   `claude/wonderful-goldberg-d98fd4`, qui contient T-S1-02 (à fusionner après lui) ; T-S1-04 fait sur
-  `claude/jolly-wright-bfo4hs`, qui contient T-S1-03 (à fusionner après lui). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
+  `claude/jolly-wright-bfo4hs`, qui contient T-S1-03 (à fusionner après lui) ; T-S1-05 fait sur
+  `claude/friendly-galileo-7a90le`, qui contient T-S1-04 (à fusionner après lui). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
 
 ## Décisions prises (utilisateur, 2026-12-02)
 - Protection de `main` non appliquée : GitHub l'exige payante (Pro) pour un dépôt privé. Repoussée ; en
@@ -347,6 +361,21 @@
 - (T-S1-04) `StateHasher` en classe (comme `Pcg32`) : un struct copié dupliquerait l'état. Une allocation de 32 octets
   à la construction ; `Reset` pour le réutiliser tous les 100 ticks sans allouer.
 
+- (T-S1-05) Taille : 1 188 lignes neuves (664 hors accolades et commentaires), au-delà des 800. Découpage proposé et appliqué
+  en deux commits sous 800 lignes chacun : a) boucle et commandes (669), b) replays (~520 + docs). Une PR unique, ou deux PR
+  (la b partant de la a) si l'humain préfère.
+- (T-S1-05) Commande à taille fixe (type + 4 arguments `long`) plutôt qu'une charge utile en octets : sans allocation, sérialisable
+  telle quelle. Une commande plus riche demandera un nouveau format (`Replay.FormatVersion`).
+- (T-S1-05) `Save`/`Load` prennent un `Stream` : l'écrivain binaire versionné arrive avec T-S1-06. Un seul `Hash()` par
+  simulation (pas encore un hash par système, ch. 3).
+- (T-S1-05) Cadence (`ticksPerSecond`) et intervalle des points de contrôle passés par l'appelant, sans valeur par défaut
+  dans le code (20 ticks/s et 100 ticks viendront de `data/` ou de l'outil). Plafond de rattrapage : paramètre de `Advance`.
+- (T-S1-05) Le replay s'enregistre depuis le tick 0 seulement (pas de replay partant d'un snapshot) ; dernier point de contrôle
+  à la fin. `Verify` ne contrôle pas la graine : l'appelant crée la simulation avec `Header.Seed`. Version et hash des données
+  fournis par l'appelant (registre : T-S1-07 ; version du jeu : à définir).
+- (T-S1-05) La simulation jouet du ticket est une simulation de test (16 à 64 entités) ; la « simulation jouet » de 100 000
+  entités du sprint reste à écrire (T-S1-11/T-S1-12).
+
 ## Pièges rencontrés et règles ajoutées à CLAUDE.md
 - (Clôture S0) Les artefacts GitHub Actions (stockage blob Azure) sont bloqués par le proxy du conteneur ; les
   journaux de job passent : `gh api repos/<dépôt>/actions/jobs/<id>/logs | grep "CAPTURE OK"`.
@@ -397,6 +426,9 @@
   historique linéaire, ni force-push ni suppression, administrateurs inclus).
 
 ## Mesures
+- T-S1-05 : `tools/check` 25 s ; 136 NUnit + 19 FsCheck. Replay d'un million de ticks (16 entités, 10 000 points de
+  contrôle) : enregistrement + écriture + lecture + vérification en 0,6 s. 1 188 lignes neuves (14 fichiers), 4 fichiers
+  existants modifiés (`HANDOFF.md`, `docs/sprints/S1.md`, `sim/Core.Sim/CLAUDE.md`, `tests/property/Tests.Property.csproj`).
 - T-S1-04 : `tools/check` 28 s ; 112 NUnit + 17 FsCheck. 496 lignes neuves (4 fichiers de code et tests), 3 fichiers
   existants modifiés (`HANDOFF.md`, `docs/sprints/S1.md`, `sim/Core.Math/CLAUDE.md`) + note de session. Débit de
   `StateHasher` non mesuré (banc T-S1-13).
@@ -426,5 +458,5 @@
 - `dotnet build sim/Sim.sln -warnaserror` puis `dotnet test sim/Sim.sln --no-build`.
 
 ## Prochain ticket recommandé
-T-S1-05 Boucle, commandes, replays (`ISimulation.Hash` s'appuie sur `StateHasher`), d'après `docs/sprints/S1.md`.
-Fusionner d'abord T-S1-01 à T-S1-04 (branches empilées). Une note de session par ticket dans `docs/journal/`.
+T-S1-06 Snapshots (lecteur et écrivain binaires versionnés pour `ISimulation.Save`/`Load`), d'après `docs/sprints/S1.md`.
+Fusionner d'abord T-S1-01 à T-S1-05 (branches empilées). Une note de session par ticket dans `docs/journal/`.

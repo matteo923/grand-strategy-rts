@@ -6,7 +6,7 @@ namespace Core.Sim
     /// Fait avancer une <see cref="ISimulation"/> en lui donnant, à chaque tick, les commandes de la
     /// <see cref="CommandQueue"/> horodatées à ce tick. Deux modes : à pas fixe pour Unity
     /// (<see cref="Advance"/>, temps réel écoulé fourni par l'appelant, en microsecondes entières) et le plus vite
-    /// possible pour la ligne de commande (<see cref="RunUntil"/>).
+    /// possible pour la ligne de commande (<see cref="RunUntil"/>). Peut enregistrer un <see cref="Replay"/>.
     /// Aucune horloge lue ici : le temps vient de l'appelant, la simulation reste déterministe.
     /// </summary>
     public sealed class SimRunner
@@ -20,6 +20,7 @@ namespace Core.Sim
         // Temps accumulé, en microsecondes x ticks par seconde : un tick coûte exactement 1 000 000 unités,
         // quelle que soit la cadence (aucun arrondi, aucun temps perdu).
         private long _accumulated;
+        private Replay _recording;
 
         public SimRunner(ISimulation simulation, CommandQueue queue, int ticksPerSecond)
         {
@@ -41,10 +42,21 @@ namespace Core.Sim
         {
             long tick = _simulation.CurrentTick;
             var due = _queue.TakeTick(tick);
+            if (_recording != null)
+            {
+                foreach (var command in due)
+                {
+                    _recording.Commands.Add(command);
+                }
+            }
             _simulation.Tick(due);
             if (_simulation.CurrentTick != tick + 1)
             {
                 throw new InvalidOperationException($"la simulation n'est pas passée du tick {tick} au tick {tick + 1}");
+            }
+            if (_recording != null && (tick + 1) % _recording.Header.CheckpointInterval == 0)
+            {
+                _recording.Checkpoints.Add(new HashCheckpoint(tick + 1, _simulation.Hash()));
             }
         }
 
@@ -81,6 +93,81 @@ namespace Core.Sim
                 _accumulated %= MicrosecondsPerSecond;
             }
             return played;
+        }
+
+        /// <summary>
+        /// Enregistre dans <paramref name="replay"/> (vide) les commandes jouées et un point de contrôle de hash tous les
+        /// <see cref="ReplayHeader.CheckpointInterval"/> ticks. La simulation doit être au tick 0.
+        /// </summary>
+        public void StartRecording(Replay replay)
+        {
+            if (replay == null)
+            {
+                throw new ArgumentNullException(nameof(replay));
+            }
+            if (_simulation.CurrentTick != 0 || replay.Commands.Count != 0 || replay.Checkpoints.Count != 0)
+            {
+                throw new InvalidOperationException("un replay s'enregistre depuis le tick 0, dans un replay vide");
+            }
+            _recording = replay;
+        }
+
+        /// <summary>Clôt l'enregistrement : fin du replay au tick courant, avec un dernier point de contrôle.</summary>
+        public void StopRecording()
+        {
+            if (_recording == null)
+            {
+                throw new InvalidOperationException("aucun enregistrement en cours");
+            }
+            long tick = _simulation.CurrentTick;
+            var checkpoints = _recording.Checkpoints;
+            if (checkpoints.Count == 0 || checkpoints[checkpoints.Count - 1].Tick != tick)
+            {
+                checkpoints.Add(new HashCheckpoint(tick, _simulation.Hash()));
+            }
+            _recording.EndTick = tick;
+            _recording = null;
+        }
+
+        /// <summary>
+        /// Rejoue <paramref name="replay"/> sur <paramref name="simulation"/> (au tick 0, créée par l'appelant avec la
+        /// graine de l'en-tête) au plus vite, et compare chaque point de contrôle. Rend le premier écart.
+        /// </summary>
+        public static ReplayVerdict Verify(Replay replay, ISimulation simulation, int version, ulong dataHash)
+        {
+            if (replay == null || simulation == null)
+            {
+                throw new ArgumentNullException(replay == null ? nameof(replay) : nameof(simulation));
+            }
+            if (replay.Header.Version != version)
+            {
+                return new ReplayVerdict(ReplayStatus.VersionMismatch, 0, 0, 0);
+            }
+            if (replay.Header.DataHash != dataHash)
+            {
+                return new ReplayVerdict(ReplayStatus.DataHashMismatch, 0, 0, 0);
+            }
+            if (simulation.CurrentTick != 0)
+            {
+                throw new ArgumentException("la simulation doit être au tick 0", nameof(simulation));
+            }
+            var queue = new CommandQueue(replay.Commands.Count + 1);
+            foreach (var command in replay.Commands)
+            {
+                queue.Enqueue(command);
+            }
+            var runner = new SimRunner(simulation, queue, 1);
+            foreach (var checkpoint in replay.Checkpoints)
+            {
+                runner.RunUntil(checkpoint.Tick);
+                ulong actual = simulation.Hash();
+                if (actual != checkpoint.Hash)
+                {
+                    return new ReplayVerdict(ReplayStatus.HashMismatch, checkpoint.Tick, checkpoint.Hash, actual);
+                }
+            }
+            runner.RunUntil(replay.EndTick);
+            return new ReplayVerdict(ReplayStatus.Ok, replay.EndTick, 0, 0);
         }
     }
 }
