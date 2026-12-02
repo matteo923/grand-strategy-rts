@@ -10,4 +10,17 @@
     <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
     <RootNamespace>$(MSBuildProjectName)</RootNamespace>
   </PropertyGroup>
+  <!-- T-S0-06 : analyseurs des interdits de déterminisme ; tout diagnostic fait échouer le build. -->
+  <ItemGroup>
+    <!-- 3.3.4 : la 4.x exige un compilateur Roslyn >= 4.14 (absent du SDK 8 et d'Unity 6) et se désactive
+         alors avec un simple avertissement CS8032. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="3.3.4" PrivateAssets="all" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../tools/Analyzers/Tools.Analyzers.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+  <PropertyGroup>
+    <!-- RS0030 (BannedApiAnalyzers) est un avertissement : on le force en erreur même sans -warnaserror. -->
+    <WarningsAsErrors>$(WarningsAsErrors);RS0030;CS8032</WarningsAsErrors>
+  </PropertyGroup>
 </Project>

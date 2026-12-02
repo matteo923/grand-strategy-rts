@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- T-S0-06 : analyseur Roslyn des assemblies de simulation, complément de BannedApiAnalyzers
+       (qui ne voit ni les types float/double ni les espaces de noms). Branché par sim/Directory.Build.props. -->
+  <PropertyGroup>
+    <!-- Les analyseurs Roslyn ciblent netstandard2.0 ; Microsoft.CodeAnalysis 3.8 : version prise en charge par Unity. -->
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <RootNamespace>Tools.Analyzers</RootNamespace>
+    <!-- RS2008 : suivi des versions des règles (AnalyzerReleases.*.md), utile pour un paquet publié seulement. -->
+    <NoWarn>$(NoWarn);RS2008</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="3.8.0" PrivateAssets="all" />
+  </ItemGroup>
+</Project>
