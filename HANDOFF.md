@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-02, sprint S0 (dernier ticket : T-S0-11)
+# HANDOFF : état au 2026-12-02, sprint S0 (clôture ; dernier ticket : T-S0-11)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -101,9 +101,25 @@
     `unity`). Branché : étape `depot` de `tools/check`, job CI `donnees`. Non vérifié dans Unity (absent du conteneur) :
     la preuve réelle est le premier passage du job `unity`.
 
+- Clôture du sprint S0 (branche `claude/peaceful-gauss-94vrst`, avance rapide sur T-S0-11) :
+  - Bilan des tickets : T-S0-01 à T-S0-09 dans `main` (PR 1 à 4) ; T-S0-10 et T-S0-11 terminés, CI verte (run
+    46923663847, trois jobs), pas encore fusionnés. Seul reste ouvert : la protection de `main` de T-S0-01
+    (repoussée par l'utilisateur, voir « Décisions prises »).
+  - Test d'acceptation du sprint, manquant jusque-là : `tools/test-sprint-s0.sh` (les 4 critères, sur copies du dépôt).
+    Vert : `tools/check` en 30 s ; float dans `Core.Sim` → GSR0001 ; asset `.tga` sans ligne → `check-licences.py`
+    rouge et branché en CI ; build Unity vide lancé par le job `unity` (« CI-SMOKE OK » exigé). Écart signalé,
+    non bloquant : `tools/check` ne lance aucune simulation vide (pas de `Tools.Headless` avant S1).
+  - Preuve Unity (journaux du run 46923663847) : `CAPTURE OK : Assets/Scenes/Bootstrap.unity -> ../build/Captures/Bootstrap.png
+    (1280x720, 164153 octets)` puis `CI-SMOKE OK : scène « Empty » chargée`.
+  - Démo (< 3 min) : 1) `tools/check` (7 étapes vertes, ~30 s) ; 2) `tools/test-sprint-s0.sh` (4 critères OK + écart
+    signalé) ; 3) sur GitHub, Actions → run 46923663847 : trois jobs verts, étape « Lancement du build vide », artefact
+    `captures` (`Bootstrap.png`) ; 4) `CLAUDE.md` (140 lignes) et `docs/adr/README.md` (ADR 001 à 006) ;
+    5) sabotage en direct : `float` dans `sim/Core.Sim/X.cs`, `tools/check` rouge à l'étape `build` (GSR0001), retrait.
+
 ## En cours
-- Rien. T-S0-11 sur `claude/intelligent-babbage-fegw11`, avancée en avance rapide sur T-S0-10
-  (`claude/practical-cerf-a1gtpy`, non fusionné) : fusionner T-S0-10, puis T-S0-11 après CI verte (job `unity` compris). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
+- Rien. À fusionner dans l'ordre, chacun après CI verte : T-S0-10 (`claude/practical-cerf-a1gtpy`), T-S0-11
+  (`claude/intelligent-babbage-fegw11`), puis la clôture (`claude/peaceful-gauss-94vrst`, qui contient les deux).
+  Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
 
 ## Décisions prises (utilisateur, 2026-12-02)
 - Protection de `main` non appliquée : GitHub l'exige payante (Pro) pour un dépôt privé. Repoussée ; en
@@ -237,7 +253,18 @@
   référence (écart de pixels, ch. 15) : arrivera avec les tests d'interface.
 - (T-S0-11) Les captures restent hors du dépôt (`unity/Build/`, `build/` en CI) : ni LFS ni ligne de licence.
 
+- (Clôture S0) La clôture n'est pas un ticket : sa note de journal prend le nom du dernier ticket avec un suffixe
+  (`2026-12-02-t-s0-11-cloture.md`), seul format admis par `check-modeles.sh`.
+- (Clôture S0) `tools/test-sprint-s0.sh` n'est ni une étape de `tools/check` (il le lance : récursion) ni un job CI
+  (il refait `tools/check`, ~30 s de plus) : à lancer à la clôture et après une modification de `tools/check` ou de la CI.
+- (Clôture S0) « Budget : 10 minutes au total » (T-S0-04) : tenu même lu comme somme des jobs (run 46923663847 :
+  1 min 12 + 9 s + 5 min 40 ≈ 7 min), durée murale 5 min 40.
+- (Clôture S0) Pas de `docs/sprints/S0.md` : le brief était dans la consigne de chaque session. Proposé : écrire
+  `docs/sprints/S1.md` avant le premier ticket de S1.
+
 ## Pièges rencontrés et règles ajoutées à CLAUDE.md
+- (Clôture S0) Les artefacts GitHub Actions (stockage blob Azure) sont bloqués par le proxy du conteneur ; les
+  journaux de job passent : `gh api repos/<dépôt>/actions/jobs/<id>/logs | grep "CAPTURE OK"`.
 - (T-S0-10) `apt-get install dotnet-sdk-8.0` échoue (« Unable to locate package ») tant que `apt-get update` n'a pas tourné.
 - (T-S0-09) Le gabarit de `HANDOFF.md` contient lui-même des titres `## ` : pour extraire une annexe, s'arrêter au
   `### ` suivant ou à un `## N.` de chapitre, pas au premier `## `.
@@ -261,12 +288,35 @@
 - (T-S0-03) FsCheck.NUnit 2.x : sans `[TestFixture]`, l'adaptateur NUnit trouve 0 test et `dotnet test`
   reste vert en silence ; `[Property]` est ambigu avec `NUnit.Framework.PropertyAttribute`.
 
+## Règles proposées pour CLAUDE.md (à valider, non appliquées)
+- Méthode : « Clôture de sprint : `tools/test-sprint-sxx.sh` reprend mot pour mot les tests d'acceptation du sprint ;
+  il est vert, ou chaque écart est nommé dans `HANDOFF.md` sous « Dette connue ». »
+- Méthode : « Un brief `docs/sprints/Sxx.md` existe avant le premier ticket du sprint. »
+- Méthode : « Ticket suivant commencé avant la fusion du précédent : partir de sa branche en avance rapide et
+  fusionner dans l'ordre des tickets. »
+- Piège (S0) : « Unity est absent du conteneur cloud : toute preuve Unity vient du job CI `unity` ; lire ses journaux
+  par `gh api …/actions/jobs/<id>/logs` (artefacts bloqués par le proxy). »
+- Piège (S0), à fusionner avec la ligne existante sur le SDK : « `apt-get update` avant `apt-get install -y dotnet-sdk-8.0`. »
+
 ## Dette connue
+- (Clôture S0) Objectif du sprint non tenu : `tools/check` ne lance aucune simulation vide ; à brancher avec
+  `Tools.Headless` (`simulate`, `hash`) et le harnais de hash T-S1-12, puis rendre bloquant le cas « + » de
+  `tools/test-sprint-s0.sh`. Aucun banc (`bench`, S1) : l'étape `perf` ne mesure que la durée de `tools/check`.
+- (Clôture S0) Côté Unity, non versionnés : `.meta`, `ProjectSettings` complets, scènes `Empty` et `Bootstrap`
+  (générées par l'éditeur en CI). Pas de build Windows 64 (cible du jeu) ; analyseurs Roslyn absents de l'éditeur ;
+  tests `tests/` non exécutés dans Unity Test Framework.
 - (T-S0-11) Capture jamais exécutée hors CI : aucun Unity dans le conteneur cloud.
 - Protection de `main` (repoussée, voir « Décisions prises ») : contrôles requis `dotnet`, `donnees`, `unity`, à la main sur GitHub (PR obligatoire, 1 approbation, CI verte,
   historique linéaire, ni force-push ni suppression, administrateurs inclus).
 
 ## Mesures
+- Clôture S0 (conteneur cloud, SDK 8.0.134) : `tools/check` 58 s à froid (restauration NuGet), 31 s à chaud
+  (données 0 s, dépôt 2 s, formatage 13 s, build 3 s, tests 3 s — 35 NUnit + 1 FsCheck —, déterminisme 10 s,
+  10 assemblies identiques). `tools/test-sprint-s0.sh` 33 s ; `tools/test-check.sh` 67 s ; `tools/test-analyseurs.sh`
+  8 s ; `tools/test-licences.sh`, `tools/test-capture.sh`, `check-*.sh` ≤ 1 s chacun. Aucun benchmark ni simulation
+  à mesurer (S1).
+- CI, run 46923663847 (T-S0-11, vert) : `dotnet` 1 min 12 (`tools/check` 51 s, analyseurs 7 s), `donnees` 9 s,
+  `unity` 5 min 40 (nettoyage disque 2 min 23, `unity-builder` capture + build 3 min 06, fumée < 1 s, PNG < 1 s).
 - `tools/check` en local (paquets NuGet en cache) : 22 s (formatage 10 s, build 6 s, tests 3 s, déterminisme 2 s).
 - `tools/check-claude-md.sh` : < 1 s.
 - Build + tests .NET depuis zéro (paquets en cache) : 8 s ; 36 tests.
@@ -276,10 +326,11 @@
   que le pull d'image domine ; marge restante ≈ 3 min 30 sous le plafond de 10 min.
 
 ## Commandes utiles
-- `tools/check` (tout, ~57 s dans le conteneur cloud) ; `tools/check-adr.sh` (ADR, < 1 s) ; `tools/check-modeles.sh` (gabarits, < 1 s) ; `tools/check-licences.py` (registre, < 1 s) ; `tools/test-licences.sh` (~1 s) ; `tools/test-capture.sh` (~1 s) ; `tools/check-png.py <png>` ; `tools/check-design-docs.sh <source>` (copie conforme) ; `tools/test-check.sh` (test du script, ~50 s) ; `tools/test-analyseurs.sh` (~12 s).
+- `tools/check` (tout, ~30 s à chaud dans le conteneur cloud) ; `tools/test-sprint-s0.sh` (critères du sprint, ~35 s) ; `tools/check-adr.sh` (ADR, < 1 s) ; `tools/check-modeles.sh` (gabarits, < 1 s) ; `tools/check-licences.py` (registre, < 1 s) ; `tools/test-licences.sh` (~1 s) ; `tools/test-capture.sh` (~1 s) ; `tools/check-png.py <png>` ; `tools/check-design-docs.sh <source>` (copie conforme) ; `tools/test-check.sh` (test du script, ~50 s) ; `tools/test-analyseurs.sh` (~12 s).
 - `dotnet build sim/Sim.sln -warnaserror` puis `dotnet test sim/Sim.sln --no-build`.
 
 ## Prochain ticket recommandé
-Fusionner T-S0-10 puis T-S0-11 après CI verte ; lire l'artefact `captures` du job `unity` ; puis sprint S1
-(brief `docs/sprints/S1.md` à écrire). Tout asset ajouté a sa ligne dans
+Fusionner T-S0-10, T-S0-11 puis la clôture (CI verte à chaque fois) ; ouvrir l'artefact `captures` (`Bootstrap.png`)
+et, sur un poste avec Unity, versionner `.meta`, `ProjectSettings` et les scènes. Puis sprint S1 : écrire
+`docs/sprints/S1.md`, commencer par T-S1-01. Tout asset ajouté a sa ligne dans
 `docs/assets-licences.csv` ; à chaque ticket, une note de session dans `docs/journal/` d'après `docs/modeles/note-de-session.md`.
