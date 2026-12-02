@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-02, sprint S0 (dernier ticket : T-S0-10)
+# HANDOFF : état au 2026-12-02, sprint S0 (dernier ticket : T-S0-11)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -89,9 +89,21 @@
   - Test d'acceptation `tools/test-licences.sh` (16 cas sur dépôts temporaires). Branchés : étape `depot` de
     `tools/check` (contrôle), job CI `donnees` (contrôle + test, exigés par `check-ci.sh`), `CLAUDE.md`.
 
+- T-S0-11 Capture automatique :
+  - `unity/Assets/Game.Presentation/Editor/Capture.cs` : `Capture.Run` (batch) charge `-captureScene` (défaut
+    `Assets/Scenes/Bootstrap.unity`), rend la caméra principale dans une texture, écrit `-captureOut` (défaut
+    `Build/Captures/<scène>.png`, ignoré par Git), `-captureWidth/-captureHeight` (1280x720), ligne `CAPTURE OK`, code 0/1.
+    Refuse `-nographics`. Scène `Bootstrap` (caméra, lumière, cube repère) créée si absente.
+  - CI, job `unity` : `buildMethod` = `Capture.CaptureThenBuildLinux` (capture puis build, une seule activation de
+    licence) ; PNG validé par `tools/check-png.py --min-size 1280x720` et publié en artefact `captures`.
+  - `tools/check-png.py` : signature, CRC, IHDR, IDAT défiltré (filtres 0 à 4), taille minimale, image non uniforme.
+  - Test d'acceptation `tools/test-capture.sh` (20 cas PNG fabriqués + contrôle statique de `Capture.cs` et du job
+    `unity`). Branché : étape `depot` de `tools/check`, job CI `donnees`. Non vérifié dans Unity (absent du conteneur) :
+    la preuve réelle est le premier passage du job `unity`.
+
 ## En cours
-- Rien. T-S0-10 sur `claude/practical-cerf-a1gtpy` (partie de `main` = T-S0-01 à T-S0-09), à fusionner après CI
-  verte. Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
+- Rien. T-S0-11 sur `claude/intelligent-babbage-fegw11`, avancée en avance rapide sur T-S0-10
+  (`claude/practical-cerf-a1gtpy`, non fusionné) : fusionner T-S0-10, puis T-S0-11 après CI verte (job `unity` compris). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
 
 ## Décisions prises (utilisateur, 2026-12-02)
 - Protection de `main` non appliquée : GitHub l'exige payante (Pro) pour un dépôt privé. Repoussée ; en
@@ -212,6 +224,19 @@
 - (T-S0-10) Le registre ne contient aucune ligne : aucun asset dans le dépôt (scène vide générée par `CiBuild`, non versionnée).
   Les paquets NuGet/Unity (ADR-006) ne sont pas contrôlés par ce script.
 
+- (T-S0-11) La scène `Bootstrap` est générée par `Capture` si absente, comme `Empty` par `CiBuild` : pas de YAML de scène
+  écrit à la main sans éditeur pour le vérifier. À versionner (avec les `.meta`) après la première ouverture locale.
+- (T-S0-11) Le build CI embarque toujours `Empty` (aucune modification de `CiBuild`, hors périmètre) ; faire de `Bootstrap`
+  la scène d'entrée du jeu est laissé à un ticket ultérieur.
+- (T-S0-11) Capture dans le même lancement d'éditeur que le build (`CaptureThenBuildLinux`) plutôt qu'un second lancement :
+  une seconde activation de licence + démarrage coûterait ~1 à 2 min sur une marge de ~3 min 30. Suppose que l'éditeur
+  GameCI tourne sous `xvfb-run` sans `-nographics` (cas de `unity-editor` dans les images `unityci/editor`) ; sinon la
+  capture échoue explicitement (« aucun périphérique graphique »).
+- (T-S0-11) Rendu par `Camera.Render` (pipeline intégré, pas d'URP encore) ; à revoir quand URP arrivera.
+- (T-S0-11) « Capture réussie » = PNG valide, à la taille demandée, non uniforme. Pas de comparaison à une image de
+  référence (écart de pixels, ch. 15) : arrivera avec les tests d'interface.
+- (T-S0-11) Les captures restent hors du dépôt (`unity/Build/`, `build/` en CI) : ni LFS ni ligne de licence.
+
 ## Pièges rencontrés et règles ajoutées à CLAUDE.md
 - (T-S0-10) `apt-get install dotnet-sdk-8.0` échoue (« Unable to locate package ») tant que `apt-get update` n'a pas tourné.
 - (T-S0-09) Le gabarit de `HANDOFF.md` contient lui-même des titres `## ` : pour extraire une annexe, s'arrêter au
@@ -237,6 +262,7 @@
   reste vert en silence ; `[Property]` est ambigu avec `NUnit.Framework.PropertyAttribute`.
 
 ## Dette connue
+- (T-S0-11) Capture jamais exécutée hors CI : aucun Unity dans le conteneur cloud.
 - Protection de `main` (repoussée, voir « Décisions prises ») : contrôles requis `dotnet`, `donnees`, `unity`, à la main sur GitHub (PR obligatoire, 1 approbation, CI verte,
   historique linéaire, ni force-push ni suppression, administrateurs inclus).
 
@@ -250,9 +276,10 @@
   que le pull d'image domine ; marge restante ≈ 3 min 30 sous le plafond de 10 min.
 
 ## Commandes utiles
-- `tools/check` (tout, ~57 s dans le conteneur cloud) ; `tools/check-adr.sh` (ADR, < 1 s) ; `tools/check-modeles.sh` (gabarits, < 1 s) ; `tools/check-licences.py` (registre, < 1 s) ; `tools/test-licences.sh` (~1 s) ; `tools/check-design-docs.sh <source>` (copie conforme) ; `tools/test-check.sh` (test du script, ~50 s) ; `tools/test-analyseurs.sh` (~12 s).
+- `tools/check` (tout, ~57 s dans le conteneur cloud) ; `tools/check-adr.sh` (ADR, < 1 s) ; `tools/check-modeles.sh` (gabarits, < 1 s) ; `tools/check-licences.py` (registre, < 1 s) ; `tools/test-licences.sh` (~1 s) ; `tools/test-capture.sh` (~1 s) ; `tools/check-png.py <png>` ; `tools/check-design-docs.sh <source>` (copie conforme) ; `tools/test-check.sh` (test du script, ~50 s) ; `tools/test-analyseurs.sh` (~12 s).
 - `dotnet build sim/Sim.sln -warnaserror` puis `dotnet test sim/Sim.sln --no-build`.
 
 ## Prochain ticket recommandé
-Fusionner T-S0-10 après CI verte, puis T-S0-11 capture automatique ; tout asset ajouté a sa ligne dans
+Fusionner T-S0-10 puis T-S0-11 après CI verte ; lire l'artefact `captures` du job `unity` ; puis sprint S1
+(brief `docs/sprints/S1.md` à écrire). Tout asset ajouté a sa ligne dans
 `docs/assets-licences.csv` ; à chaque ticket, une note de session dans `docs/journal/` d'après `docs/modeles/note-de-session.md`.

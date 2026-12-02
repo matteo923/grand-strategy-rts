@@ -27,5 +27,13 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
 - CI : secrets GitHub `UNITY_LICENSE` (contenu du `.ulf`) ou `UNITY_SERIAL`, plus `UNITY_EMAIL`
   et `UNITY_PASSWORD` (Settings → Secrets and variables → Actions). Sans eux, le job `unity` échoue.
 
+## Capture automatique (T-S0-11)
+- `Unity -batchmode -quit -projectPath unity -executeMethod Game.Presentation.EditorTools.Capture.Run
+  [-captureScene Assets/Scenes/Bootstrap.unity] [-captureOut Build/Captures/Bootstrap.png]
+  [-captureWidth 1280 -captureHeight 720]` : écrit `CAPTURE OK` et le PNG, code 0 (1 en cas d'échec).
+- Jamais `-nographics` (aucun rendu) ; sous Linux sans écran : `xvfb-run`. Vérifier : `tools/check-png.py <png>`.
+- La scène `Bootstrap` (caméra, lumière, cube repère) est créée si absente. En CI, `CaptureThenBuildLinux`
+  capture puis construit ; PNG publié en artefact `captures`.
+
 ## Tests
-- Unity Test Framework (mode lecture) ; captures automatiques en mode batch (T-S0-11).
+- Unity Test Framework (mode lecture) ; captures automatiques en mode batch (voir ci-dessus).
