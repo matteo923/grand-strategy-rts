@@ -60,6 +60,7 @@ jobs:
           tools/check-claude-md.sh
           tools/check-design-docs.sh
           tools/check-adr.sh
+          tools/check-modeles.sh
 
   unity:
     name: Build Unity (batch) et lancement

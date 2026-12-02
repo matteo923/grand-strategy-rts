@@ -31,7 +31,7 @@ Toutes depuis la racine du dépôt. Celles marquées (à venir) arrivent avec le
 - CI : `.github/workflows/ci.yml`, jobs `dotnet`, `donnees`, `unity` (10 min au plus chacun).
 - Tests d'acceptation de S0 : `tools/check-tree.sh`, `tools/check-claude-md.sh`, `tools/check-ci.sh`,
   `tools/test-check.sh` (lance `tools/check` sur des copies sabotées du dépôt, ~1 min),
-  `tools/check-design-docs.sh` (T-S0-07), `tools/check-adr.sh` (T-S0-08).
+  `tools/check-design-docs.sh` (T-S0-07), `tools/check-adr.sh` (T-S0-08), `tools/check-modeles.sh` (T-S0-09).
 
 ## Architecture
 - Détail : chapitre 3 de la [roadmap](docs/design/roadmap.md#3-architecture-technique). Trois
@@ -97,7 +97,8 @@ Chapitre 2 et annexe B de la roadmap.
 5. `tools/check` au vert (à défaut, les tests du ticket).
 6. Règle ambiguë : option la plus simple, notée dans `HANDOFF.md` sous « Décisions à valider »,
    sans bloquer.
-7. Fin : commit, `HANDOFF.md` à jour (modèle : annexe C), résumé de 10 lignes au plus.
+7. Fin : commit, `HANDOFF.md` à jour (`docs/modeles/handoff.md`), note de session dans `docs/journal/`
+   (`docs/modeles/note-de-session.md`), résumé de 10 lignes au plus.
 
 ## Définition de « fini »
 Annexe D de la roadmap. Un ticket est fini quand toutes les cases sont cochées :
@@ -131,6 +132,7 @@ Ajoutés au fil des sprints ; une ligne par piège, avec le sprint d'origine.
 - Specs par système : `docs/design/` (index `docs/design/INDEX.md`, T-S0-07).
 - Décisions d'architecture : `docs/adr/` (ADR fondateurs, T-S0-08).
 - Briefs de sprint : `docs/sprints/` ; notes de session : `docs/journal/`.
+- Gabarits (ticket, `HANDOFF.md`, note de session, définition de terminé, `CLAUDE.md`) : `docs/modeles/`.
 - Sources historiques : `docs/historical/` ; données : `data/base/`, `data/schemas/`, `data/loc/`.
 - État courant et décisions à valider : [HANDOFF.md](HANDOFF.md).
 - Règles locales : `CLAUDE.md` de chaque assembly (`sim/<Assembly>/`, `tools/Headless/`, `unity/`).
