@@ -1,0 +1,14 @@
+{
+    "name": "Sim.Tactical",
+    "rootNamespace": "Sim.Tactical",
+    "references": ["Core.Data", "Core.Math", "Core.Sim"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

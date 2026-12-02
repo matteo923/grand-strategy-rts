@@ -1,0 +1,14 @@
+{
+    "name": "Sim.Bridge",
+    "rootNamespace": "Sim.Bridge",
+    "references": ["Core.Data", "Core.Math", "Core.Sim", "Sim.Strategic", "Sim.Tactical"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

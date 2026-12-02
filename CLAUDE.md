@@ -22,8 +22,8 @@ Au début de chaque session : lire ce fichier, [HANDOFF.md](HANDOFF.md), le brie
 Toutes depuis la racine du dépôt. Celles marquées (à venir) arrivent avec le ticket indiqué.
 - `tools/check` : vérification complète avant commit (formatage, analyseurs, build, tests,
   validation des données, déterminisme, perf rapide). Code non nul au premier échec. (T-S0-05)
-- `dotnet build sim/Sim.sln -warnaserror` : build de la simulation hors Unity. (T-S0-03)
-- `dotnet test sim/Sim.sln` : tests NUnit et FsCheck de la simulation. (T-S0-03)
+- `dotnet build sim/Sim.sln -warnaserror` : build de la simulation hors Unity (sorties dans `artifacts/`).
+- `dotnet test sim/Sim.sln` : tests NUnit (`tests/unit`) et FsCheck (`tests/property`).
 - `dotnet run --project tools/Headless -- <verbe>` : `Tools.Headless` en ligne de commande,
   verbes `simulate | calibrate | validate-data | bake-map | replay | hash | bench`. (S1+)
 - Build Unity en mode batch : voir `unity/CLAUDE.md`. (T-S0-04, T-S0-11)
@@ -114,6 +114,10 @@ Ajoutés au fil des sprints ; une ligne par piège, avec le sprint d'origine.
 - (S0) Fins de ligne : `.gitattributes` impose LF (CRLF pour `.ps1/.cmd/.bat`) ; ne pas le contourner.
 - (S0) Git LFS pour `*.fbx *.png *.wav *.psd` : surveiller le quota avant d'ajouter des binaires.
 - (S0) Le cadre de test est fixé par l'ADR : ne pas en proposer un autre.
+- (S0) NUnit 3 (API d'Unity Test Framework), pas NUnit 4 ; donc FsCheck.NUnit 2.x. Écrire
+  `[FsCheck.NUnit.Property]` en entier (conflit avec `NUnit.Framework.Property`) dans un `[TestFixture]`.
+- (S0) Assembly de simulation = `sim/X/X.asmdef` + `sim/X/X.csproj` : mêmes `.cs`, mêmes références
+  (fermeture complète, Unity n'est pas transitif). Jamais de `bin/` ni `obj/` sous `sim/`.
 
 ## Où chercher
 - Roadmap complète : [docs/design/roadmap.md](docs/design/roadmap.md).

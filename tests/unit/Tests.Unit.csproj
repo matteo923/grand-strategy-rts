@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests unitaires NUnit de la simulation (tests/unit). -->
+  <ItemGroup>
+    <ProjectReference Include="../../sim/AI.Strategic/AI.Strategic.csproj" />
+    <ProjectReference Include="../../sim/AI.Tactical/AI.Tactical.csproj" />
+    <ProjectReference Include="../../sim/Core.Data/Core.Data.csproj" />
+    <ProjectReference Include="../../sim/Core.Math/Core.Math.csproj" />
+    <ProjectReference Include="../../sim/Core.Sim/Core.Sim.csproj" />
+    <ProjectReference Include="../../sim/Mod.API/Mod.API.csproj" />
+    <ProjectReference Include="../../sim/Net/Net.csproj" />
+    <ProjectReference Include="../../sim/Sim.Bridge/Sim.Bridge.csproj" />
+    <ProjectReference Include="../../sim/Sim.Strategic/Sim.Strategic.csproj" />
+    <ProjectReference Include="../../sim/Sim.Tactical/Sim.Tactical.csproj" />
+  </ItemGroup>
+</Project>

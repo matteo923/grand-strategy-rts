@@ -1,0 +1,14 @@
+{
+    "name": "AI.Strategic",
+    "rootNamespace": "AI.Strategic",
+    "references": ["Core.Data", "Core.Math", "Core.Sim", "Sim.Bridge", "Sim.Strategic", "Sim.Tactical"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

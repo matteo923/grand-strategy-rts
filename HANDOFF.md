@@ -13,8 +13,18 @@
   - Test d'acceptation `tools/check-claude-md.sh` (taille, sections, commandes, interdits, renvois
     aux ch. 2 et 3, liens relatifs valides, squelettes présents). Vert.
 
+- T-S0-03 Montage C# pur :
+  - Package UPM local `sim/package.json` (`com.grandstrategyrts.sim`, Unity 6000.0) ; 10 assemblies du
+    ch. 3 (`Core.Math` … `Mod.API`), chacune `sim/X/X.asmdef` (`noEngineReferences: true`) +
+    `sim/X/X.csproj` (netstandard2.1, C# 9) sur les mêmes sources. Aucun code de jeu.
+  - `Directory.Build.props` racine (sorties dans `/artifacts/`, avertissements = erreurs, déterministe),
+    `sim/Directory.Build.props`, `tests/Directory.Build.props` (net8.0, NUnit 3.14).
+  - `sim/Sim.sln` : 10 assemblies + `tests/unit/Tests.Unit.csproj` + `tests/property/Tests.Property.csproj`.
+  - Tests d'acceptation `tests/unit/MontageTests.cs` (35) + `tests/property/FsCheckBranchementTests.cs` (1). Verts.
+
 ## En cours
-- Rien. Branche de travail de la session : `claude/determined-pasteur-tlueds`.
+- Rien. Branche de travail de la session : `claude/quirky-fermi-idifzn` (contient T-S0-02, fusionné
+  en avance rapide depuis `claude/determined-pasteur-tlueds`, non encore dans `main`).
 
 ## Décisions à valider
 - (T-S0-01) Le test du ticket est un script bash, pas un test .NET : le cadre C# est fixé par l'ADR (T-S0-08).
@@ -31,7 +41,24 @@
 - (T-S0-02) Le CLAUDE.md racine renvoie à `docs/design/roadmap.md` (pas à `architecture.md` de
   l'annexe E, qui n'existe pas encore).
 
+- (T-S0-03) NUnit 3.14 (API embarquée par Unity Test Framework) plutôt que NUnit 4 ; en conséquence
+  FsCheck.NUnit 2.16.6 (FsCheck.NUnit 3.x exige NUnit 4). À acter dans l'ADR (T-S0-08).
+- (T-S0-03) Dépendances « Core.* » et « Sim.* » du ch. 3 lues littéralement (AI.* → Sim.Tactical,
+  Sim.Strategic, Sim.Bridge). asmdef et csproj listent la fermeture transitive complète, et
+  `DisableTransitiveProjectReferences` fait échouer `dotnet build` comme Unity sur une référence oubliée.
+- (T-S0-03) Le projet Unity (`unity/Packages/manifest.json`) n'existe pas encore : il devra référencer
+  `"com.grandstrategyrts.sim": "file:../../sim"` (T-S0-04/T-S0-11). Montage non vérifié dans l'éditeur
+  (pas d'Unity dans le conteneur). Les `.meta` générés par Unity dans `sim/` seront à versionner.
+- (T-S0-03) Les tests `tests/` ne sont pas encore exécutés dans Unity Test Framework (pas d'asmdef de
+  test côté Unity ; FsCheck n'y est pas installé) : `dotnet test` seulement pour l'instant.
+- (T-S0-03) Cible .NET 8 pour les tests (SDK disponible via apt dans le conteneur ; `dot.net` bloqué
+  par le proxy).
+
 ## Pièges rencontrés
+- (T-S0-03) Sans `ArtifactsPath`, `dotnet build` crée `obj/*.AssemblyAttributes.cs` sous `sim/X/`,
+  qu'Unity compilerait avec le package. Le test `SortiesDeBuild_HorsDuPackage…` le surveille.
+- (T-S0-03) FsCheck.NUnit 2.x : sans `[TestFixture]`, l'adaptateur NUnit trouve 0 test et `dotnet test`
+  reste vert en silence ; `[Property]` est ambigu avec `NUnit.Framework.PropertyAttribute`.
 - `tools/check-tree.sh` exige la branche `main` : il échoue sur les branches de travail
   (`claude/…`, et plus tard les branches de ticket). À assouplir dans T-S0-05 (vérifier seulement
   l'existence de `main`), sinon `tools/check` sera rouge hors de `main`.
@@ -44,6 +71,10 @@
 
 ## Mesures
 - `tools/check-claude-md.sh` : < 1 s.
+- Build + tests .NET depuis zéro (paquets en cache) : 8 s ; 36 tests.
+
+## Commandes utiles
+- `dotnet build sim/Sim.sln -warnaserror` puis `dotnet test sim/Sim.sln --no-build`.
 
 ## Prochain ticket recommandé
-T-S0-03 Montage C# pur (NUnit + FsCheck), en respectant la disposition `sim/<Assembly>/`.
+T-S0-04 Intégration continue (job .NET : SDK 8, les deux commandes ci-dessus).

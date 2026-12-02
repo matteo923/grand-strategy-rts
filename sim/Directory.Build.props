@@ -1,0 +1,13 @@
+<Project>
+  <!-- T-S0-03 : assemblies de simulation, mêmes sources pour Unity (asmdef) et .NET (csproj). -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <PropertyGroup>
+    <!-- Profil d'API et version du langage d'Unity 6. -->
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <!-- Unity ne rend pas les références d'asmdef transitives : chaque csproj liste la fermeture complète. -->
+    <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+    <RootNamespace>$(MSBuildProjectName)</RootNamespace>
+  </PropertyGroup>
+</Project>
