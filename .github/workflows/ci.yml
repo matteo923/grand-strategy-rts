@@ -21,11 +21,13 @@ env:
 
 jobs:
   dotnet:
-    name: Build et tests .NET
+    name: tools/check (build, tests, déterminisme)
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tools/check-tree.sh : branche main et format de tous les commits
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
@@ -33,16 +35,11 @@ jobs:
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Build.props') }}
-      - name: Build (avertissements = erreurs)
-        run: dotnet build sim/Sim.sln -warnaserror
-      - name: Tests NUnit et FsCheck
-        run: dotnet test sim/Sim.sln --no-build --logger "trx;LogFileName=tests.trx"
-      - if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: resultats-tests
-          path: artifacts/**/*.trx
-          if-no-files-found: ignore
+      - name: PyYAML (lecture du workflow par check-ci)
+        run: python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml
+      # T-S0-05 : données, dépôt, formatage, build -warnaserror, tests, déterminisme, perf.
+      - name: tools/check (point d'entrée unique)
+        run: tools/check
 
   donnees:
     name: Validation des données et du dépôt

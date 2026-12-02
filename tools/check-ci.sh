@@ -46,14 +46,19 @@ for name in jobs:
         if not re.fullmatch(r"[\w.-]+/[\w./-]+@(v\d+(\.\d+)*|[0-9a-f]{40})", u):
             ko(f"job {name} : action non épinglée à une version : {u}")
 
-# Job .NET : SDK 8, build sans avertissement, tests.
+# Job .NET : SDK 8, tools/check (T-S0-05 : build -warnaserror, tests, déterminisme…).
 r = runs("dotnet")
 if not any(s["uses"].startswith("actions/setup-dotnet@") and
            str((s.get("with") or {}).get("dotnet-version", "")).startswith("8.")
            for s in uses("dotnet")):
     ko("job dotnet : actions/setup-dotnet avec dotnet-version 8.x absent")
-if not re.search(r"dotnet build sim/Sim\.sln\b.*-warnaserror", r): ko("job dotnet : build -warnaserror absent")
-if not re.search(r"dotnet test sim/Sim\.sln", r): ko("job dotnet : dotnet test absent")
+if not re.search(r"^tools/check$", r, re.M): ko("job dotnet : `tools/check` absent")
+if not any(s["uses"].startswith("actions/checkout@") and (s.get("with") or {}).get("fetch-depth") == 0
+           for s in uses("dotnet")):
+    ko("job dotnet : checkout sans fetch-depth: 0 (check-tree a besoin de main et de l'historique)")
+b = open("tools/check", encoding="utf-8").read() if os.path.isfile("tools/check") else ""
+if not re.search(r'dotnet build "\$sln" -warnaserror', b): ko("tools/check : build -warnaserror absent")
+if not re.search(r'dotnet test "\$sln"', b): ko("tools/check : dotnet test absent")
 
 # Job données : validateur + contrôles du dépôt.
 r = runs("donnees")
