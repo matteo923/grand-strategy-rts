@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-02, sprint S0 (dernier ticket : T-S0-08)
+# HANDOFF : état au 2026-12-02, sprint S0 (dernier ticket : T-S0-09)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -73,8 +73,17 @@
     mots-clés de chaque décision, index, liens). Branché dans `tools/check` (étape `depot`), job CI `donnees`,
     `CLAUDE.md`. Contrôles négatifs (section retirée, mot-clé changé, lien cassé) rouges comme attendu.
 
+- T-S0-09 Gabarits :
+  - `docs/modeles/` : `ticket.md` (annexe A), `handoff.md` (C), `termine.md` (D), `claude-md.md` (E), recopiés à
+    l'identique avec une ligne d'usage ; `note-de-session.md` (gabarit des notes de `docs/journal/`, tiré de B et C).
+  - Première note : `docs/journal/2026-12-02-t-s0-09.md`. Titres de `HANDOFF.md` alignés sur l'annexe C.
+  - Test d'acceptation `tools/check-modeles.sh` (copie conforme des annexes, gabarit de note, `HANDOFF.md` et notes
+    du journal conformes : nom daté, titre, sections dans l'ordre). Branché dans `tools/check` (étape `depot`), job CI
+    `donnees`, `CLAUDE.md` (commandes, méthode, où chercher). 7 sabotages rouges comme attendu.
+
 ## En cours
-- Rien. T-S0-08 sur `claude/eager-feynman-wbior7`, à fusionner après CI verte. `main` contient T-S0-01 à T-S0-07 (fusion du 2026-12-02 : T-S0-05/06 depuis `claude/nice-davinci-pv0fqc`,
+- Rien. T-S0-08 (`claude/eager-feynman-wbior7`) et T-S0-09 (`claude/eloquent-galileo-s31izz`, qui contient T-S0-08)
+  à fusionner après CI verte. `main` contient T-S0-01 à T-S0-07 (fusion du 2026-12-02 : T-S0-05/06 depuis `claude/nice-davinci-pv0fqc`,
   décisions de `claude/epic-cray-skhoxc` reprises par cherry-pick, T-S0-07). Les autres branches `claude/*` sont
   dépassées et peuvent être supprimées.
 
@@ -86,7 +95,7 @@
   donc l'hypothèse Steam de la roadmap et l'exigence d'usage commercial des assets (ADR-006, T-S0-08 ;
   registre T-S0-10) : un asset sous licence non commerciale bloquerait une sortie Steam.
 
-## Décisions à valider
+## Décisions à valider par l'humain
 - (T-S0-01) Le test du ticket est un script bash, pas un test .NET : le cadre C# est fixé par l'ADR (T-S0-08).
 - (T-S0-01) Types de commit autorisés : `feat fix chore docs test refactor perf build ci data` ; système en `[a-z0-9.-]`.
 - (T-S0-01) Seuls fbx/png/wav/psd passent par LFS ; `.tga`, `.ogg`, `.exr`… à ajouter si besoin.
@@ -173,7 +182,21 @@
   (validés par la roadmap) ; « une page » mesurée à 60 lignes au plus.
 - (T-S0-08) Fichiers `docs/adr/NNN-titre.md` (3 chiffres, `CLAUDE.md`) et non `00NN` (exemple de l'annexe A).
 
-## Pièges rencontrés
+- (T-S0-09) Gabarits rangés dans `docs/modeles/` (emplacement donné par le ch. 18), pas dans `docs/journal/` : le
+  ticket ne fixe que l'emplacement des notes. Les annexes sont recopiées à l'identique, `00NN` et
+  `architecture.md` compris (écarts signalés dans la ligne d'usage) : on corrige la roadmap d'abord.
+- (T-S0-09) Aucune annexe pour la note de session : gabarit créé (Contexte, Plan, Fait, Décisions à valider, Pièges,
+  Mesures, Suite), nom `docs/journal/AAAA-MM-JJ-t-sxx-nn.md`. La note est une trace ; `HANDOFF.md` reste l'état courant.
+- (T-S0-09) `HANDOFF.md` est contrôlé : sections de l'annexe C présentes et dans l'ordre, autres sections permises
+  (« Décisions prises », « Commandes utiles »), complément permis après `sprint Sxx` dans le titre.
+- (T-S0-09) L'annexe B (consigne de session) n'est pas reprise en gabarit : la consigne du ticket ne la cite pas ;
+  elle est déjà résumée dans `CLAUDE.md` (« Méthode d'un ticket »).
+- (T-S0-09) Branche partie de `main` puis avancée en avance rapide sur T-S0-08 (non fusionné) pour éviter des conflits
+  sur `HANDOFF.md`, `CLAUDE.md`, `tools/check` et `ci.yml`. Fusionner T-S0-08 d'abord.
+
+## Pièges rencontrés et règles ajoutées à CLAUDE.md
+- (T-S0-09) Le gabarit de `HANDOFF.md` contient lui-même des titres `## ` : pour extraire une annexe, s'arrêter au
+  `### ` suivant ou à un `## N.` de chapitre, pas au premier `## `.
 - (T-S0-07) Sur une PR, la CI teste le commit de fusion synthétique de GitHub (« Merge <sha> into <sha> ») :
   `check-tree.sh` le rejetait. Les commits de fusion sont désormais exclus du contrôle de format (`--no-merges`).
 - (T-S0-06) BannedApiAnalyzers ignore en silence une ligne dont l'identifiant ne se résout pas (faute de frappe,
@@ -208,9 +231,9 @@
   que le pull d'image domine ; marge restante ≈ 3 min 30 sous le plafond de 10 min.
 
 ## Commandes utiles
-- `tools/check` (tout, ~57 s dans le conteneur cloud) ; `tools/check-adr.sh` (ADR, < 1 s) ; `tools/check-design-docs.sh <source>` (copie conforme) ; `tools/test-check.sh` (test du script, ~50 s) ; `tools/test-analyseurs.sh` (~12 s).
+- `tools/check` (tout, ~57 s dans le conteneur cloud) ; `tools/check-adr.sh` (ADR, < 1 s) ; `tools/check-modeles.sh` (gabarits, < 1 s) ; `tools/check-design-docs.sh <source>` (copie conforme) ; `tools/test-check.sh` (test du script, ~50 s) ; `tools/test-analyseurs.sh` (~12 s).
 - `dotnet build sim/Sim.sln -warnaserror` puis `dotnet test sim/Sim.sln --no-build`.
 
 ## Prochain ticket recommandé
-Fusionner T-S0-08 après CI verte, puis T-S0-10 registre de licences (`docs/assets-licences.csv` selon ADR-006),
-puis T-S0-09 gabarits.
+Fusionner T-S0-08 puis T-S0-09 après CI verte, puis T-S0-10 registre de licences (`docs/assets-licences.csv`
+selon ADR-006) ; à chaque ticket, une note de session dans `docs/journal/` d'après `docs/modeles/note-de-session.md`.
