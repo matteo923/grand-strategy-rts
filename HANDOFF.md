@@ -156,6 +156,8 @@
   (`HANDOFF.md`, `CLAUDE.md`, `ci.yml`, `tools/check`). Au-delà des 800 lignes : inhérent au ticket (copie + découpage).
 
 ## Pièges rencontrés
+- (T-S0-07) Sur une PR, la CI teste le commit de fusion synthétique de GitHub (« Merge <sha> into <sha> ») :
+  `check-tree.sh` le rejetait. Les commits de fusion sont désormais exclus du contrôle de format (`--no-merges`).
 - (T-S0-06) BannedApiAnalyzers ignore en silence une ligne dont l'identifiant ne se résout pas (faute de frappe,
   préfixe non pris en charge) : chaque ligne de `BannedSymbols.txt` doit avoir son cas dans `tools/test-analyseurs.sh`.
 - (T-S0-06) Une version d'analyseur trop récente pour le compilateur produit CS8032 (avertissement) et l'analyseur ne
