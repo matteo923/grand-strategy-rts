@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-02, sprint S1 (brief écrit ; dernier ticket : T-S0-11)
+# HANDOFF : état au 2026-12-02, sprint S1 (dernier ticket : T-S1-01)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -116,9 +116,24 @@
     `captures` (`Bootstrap.png`) ; 4) `CLAUDE.md` (140 lignes) et `docs/adr/README.md` (ADR 001 à 006) ;
     5) sabotage en direct : `float` dans `sim/Core.Sim/X.cs`, `tools/check` rouge à l'étape `build` (GSR0001), retrait.
 
+- T-S1-01 `Fix` Q32.32 :
+  - `sim/Core.Math/Fix.cs` : struct `Fix` (champ `Raw`), `+ - *` `/` et négation, comparaisons, `Abs`, `Min`, `Max`,
+    `Floor`, `Ceiling`, constantes (`Zero`, `One`, `Epsilon`, `Pi`, `HalfPi`, `TwoPi`…), conversions explicites
+    (`(Fix)int`, `(Fix)long` vérifié, `(int)`/`(long)` tronqués vers zéro, `FromRaw`, `FromRatio`), `ToString` invariant.
+    `*` et `/` exacts sur 128 bits, arrondis au plus proche ; dépassement → `OverflowException` sous `DEBUG`.
+  - `sim/Core.Math/FixMath.cs` : `Sqrt` (Newton entier sur 96 bits), `Sin`, `Cos` (table d'un quart de tour, 4 096
+    intervalles, réduction modulo 2 pi par multiplication par 1/(2 pi) en Q0.64), `Atan2` (table atan sur [0, 1],
+    4 096 intervalles, octants). Tables calculées au chargement en entiers : Taylor (sin) et Euler (atan) en Q2.62.
+  - `sim/Core.Math/UInt128Ops.cs` (interne) : produit 64 x 64 et division 128 / 64 (divlu de Hacker's Delight).
+  - Tests d'acceptation (écrits d'abord, rouges : type absent) : `tests/unit/FixTests.cs` (12 : mul et div contre
+    `BigInteger`, dépassements, racines exactes, sin/cos/atan2 < 1e-4, monotonie des 4 096 nœuds) ;
+    `tests/property/FixPropertyTests.cs` (6 propriétés FsCheck x 1 000 : `(a+b)-b = a`, aller-retour mul-div à 1 epsilon,
+    écart avec `double` < 2^-20 pour `+ - * /`, `Sqrt`, `Sin`, `Cos`, `Atan2`, monotonie sin/cos/atan). Verts.
+    Sabotages vérifiés : arrondi de `*` ou de `/`, détection de dépassement, table perturbée, racine décalée → rouges.
+
 ## En cours
-- Sprint S0 entièrement dans `main` (clôture : `d8464bb`, PR 7). Brief de S1 `docs/sprints/S1.md` en PR ; aucun ticket
-  de S1 commencé. Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
+- Sprint S0 entièrement dans `main` (clôture : `d8464bb`, PR 7). T-S1-01 fait sur `claude/awesome-wozniak-6skwb4`
+  (PR à ouvrir) ; T-S1-02 à suivre. Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
 
 ## Décisions prises (utilisateur, 2026-12-02)
 - Protection de `main` non appliquée : GitHub l'exige payante (Pro) pour un dépôt privé. Repoussée ; en
@@ -261,6 +276,17 @@
 - (Clôture S0) Pas de `docs/sprints/S0.md` : le brief était dans la consigne de chaque session. Proposé : écrire
   `docs/sprints/S1.md` avant le premier ticket de S1.
 
+- (T-S1-01) Dépassement de `Fix` détecté par `#if DEBUG` (builds de test .NET) ; en Release, bouclage en complément
+  à deux, déterministe. À vérifier : qu'Unity définit `DEBUG` dans l'éditeur (sinon ajouter un `define` à l'asmdef).
+- (T-S1-01) Arrondi au plus proche (moitié loin de zéro) pour `*` et `/` ; `Sqrt` rend la racine exacte arrondie
+  par défaut (erreur < 2^-32). `(int)fix` tronque vers zéro comme un transtypage C#.
+- (T-S1-01) « Table de 4 096 entrées » lu comme 4 096 intervalles (4 097 nœuds) : un quart de tour pour le sinus
+  (erreur théorique ~2e-8), [0, 1] pour l'arc tangente. Tables calculées au chargement plutôt que codées en dur
+  (4 097 constantes dépasseraient 800 lignes) ou mises dans `data/` (ce ne sont pas des valeurs de jeu).
+- (T-S1-01) Entrées invalides : `Sqrt` d'un négatif → `ArgumentOutOfRangeException`, division par zéro →
+  `DivideByZeroException`, dans tous les builds ; `Atan2(0, 0) = 0`.
+- (T-S1-01) Division 128 / 64 en deux chiffres de 32 bits : coût à mesurer par le banc T-S1-13 (budgets ch. 12).
+
 ## Pièges rencontrés et règles ajoutées à CLAUDE.md
 - (Clôture S0) Les artefacts GitHub Actions (stockage blob Azure) sont bloqués par le proxy du conteneur ; les
   journaux de job passent : `gh api repos/<dépôt>/actions/jobs/<id>/logs | grep "CAPTURE OK"`.
@@ -311,6 +337,8 @@
   historique linéaire, ni force-push ni suppression, administrateurs inclus).
 
 ## Mesures
+- T-S1-01 (conteneur cloud, SDK 8.0.134 installé par apt) : `tools/check` 23 s ; 47 NUnit + 7 FsCheck. 682 lignes de
+  code et tests neuves (5 fichiers), 4 fichiers existants modifiés (dont `HANDOFF.md`).
 - Clôture S0 (conteneur cloud, SDK 8.0.134) : `tools/check` 58 s à froid (restauration NuGet), 31 s à chaud
   (données 0 s, dépôt 2 s, formatage 13 s, build 3 s, tests 3 s — 35 NUnit + 1 FsCheck —, déterminisme 10 s,
   10 assemblies identiques). `tools/test-sprint-s0.sh` 33 s ; `tools/test-check.sh` 67 s ; `tools/test-analyseurs.sh`
@@ -331,6 +359,5 @@
 - `dotnet build sim/Sim.sln -warnaserror` puis `dotnet test sim/Sim.sln --no-build`.
 
 ## Prochain ticket recommandé
-T-S1-01 `Fix` Q32.32, d'après le brief `docs/sprints/S1.md` (copie conforme du ch. 5, héritage de S0, questions à
-trancher, statut des tickets à tenir à jour ; contrôlé par `tools/check-sprints.sh`). Tout asset ajouté a sa ligne dans
-`docs/assets-licences.csv` ; à chaque ticket, une note de session dans `docs/journal/` d'après `docs/modeles/note-de-session.md`.
+T-S1-02 Vecteurs et géométrie (`FVec2`, `FVec3` sur `Fix`), d'après `docs/sprints/S1.md`. Une note de session par
+ticket dans `docs/journal/` (`docs/modeles/note-de-session.md`).
