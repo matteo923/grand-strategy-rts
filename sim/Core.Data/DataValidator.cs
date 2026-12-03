@@ -11,6 +11,9 @@ namespace Core.Data
     /// l'unicité des identifiants (<c>entries[].id</c>, sur tout le dossier), les références croisées (<c>x-ref</c>),
     /// les bornes et la présence de chaque clé <c>x-loc</c> dans toutes les langues. Rend toutes les erreurs, triées
     /// par fichier, ligne, colonne : le résultat ne dépend pas de l'ordre des fichiers fournis.
+    /// Mods (T-S1-09) : <c>mods/&lt;id&gt;/&lt;domaine&gt;/&lt;nom&gt;.json</c> est superposé par <see cref="DataLayers"/> à
+    /// <c>base/&lt;domaine&gt;/&lt;nom&gt;.json</c> (ou ajouté s'il n'existe pas), mods pris dans l'ordre ordinal de leur
+    /// identifiant ; c'est le résultat fusionné qui est validé.
     /// </summary>
     public static class DataValidator
     {
@@ -29,6 +32,9 @@ namespace Core.Data
             var schemaDocs = new List<JsonValue>();
             var dataNames = new List<string>();
             var dataDocs = new List<JsonValue>();
+            var dataKeys = new List<string>();
+            var modKeys = new List<string>();
+            var modDocs = new List<JsonValue>();
             var locLangs = new List<string>();
             var locDocs = new List<JsonValue>();
 
@@ -46,10 +52,13 @@ namespace Core.Data
                 bool isSchema = parts.Length == 2 && parts[0] == "schemas" && parts[1].EndsWith(SchemaSuffix, StringComparison.Ordinal);
                 bool isData = parts.Length == 3 && parts[0] == "base" && parts[2].EndsWith(JsonSuffix, StringComparison.Ordinal);
                 bool isLoc = parts.Length == 3 && parts[0] == "loc" && parts[2].EndsWith(JsonSuffix, StringComparison.Ordinal);
-                if (!isSchema && !isData && !isLoc)
+                bool isMod = parts.Length == 4 && parts[0] == "mods" && DataRegistry<int>.IsValidId(parts[1])
+                    && parts[3].EndsWith(JsonSuffix, StringComparison.Ordinal);
+                if (!isSchema && !isData && !isLoc && !isMod)
                 {
                     errors.Add(new JsonDataException(source, 1, 1,
-                        "emplacement non prévu : attendu base/<domaine>/<nom>.json, schemas/<nom>.schema.json ou loc/<langue>/<nom>.json"));
+                        "emplacement non prévu : attendu base/<domaine>/<nom>.json, mods/<id>/<domaine>/<nom>.json, "
+                        + "schemas/<nom>.schema.json ou loc/<langue>/<nom>.json"));
                     continue;
                 }
                 JsonValue doc;
@@ -73,7 +82,13 @@ namespace Core.Data
                 else if (isData)
                 {
                     dataNames.Add(parts[2].Substring(0, parts[2].Length - JsonSuffix.Length));
+                    dataKeys.Add(parts[1] + "/" + parts[2]);
                     dataDocs.Add(doc);
+                }
+                else if (isMod)
+                {
+                    modKeys.Add(parts[2] + "/" + parts[3]);
+                    modDocs.Add(doc);
                 }
                 else
                 {
@@ -81,6 +96,8 @@ namespace Core.Data
                     locDocs.Add(doc);
                 }
             }
+
+            ApplyMods(modKeys, modDocs, dataKeys, dataNames, dataDocs, errors);
 
             string[] schemaArray = schemaNames.ToArray();
             int[] schemaOrder = StrictJsonReader.SortedIndices(schemaArray);
@@ -109,6 +126,38 @@ namespace Core.Data
                 return c != 0 ? c : string.CompareOrdinal(a.Detail, b.Detail);
             });
             return errors;
+        }
+
+        /// <summary>
+        /// Superpose chaque mod (dans l'ordre des chemins triés, donc de l'identifiant du mod) au document de base de même
+        /// <c>&lt;domaine&gt;/&lt;nom&gt;</c>, ou l'ajoute comme nouveau document. Un mod fautif est signalé et ignoré.
+        /// </summary>
+        private static void ApplyMods(List<string> modKeys, List<JsonValue> modDocs, List<string> dataKeys, List<string> dataNames,
+            List<JsonValue> dataDocs, List<JsonDataException> errors)
+        {
+            for (int m = 0; m < modDocs.Count; m++)
+            {
+                int d = dataKeys.IndexOf(modKeys[m]);
+                try
+                {
+                    JsonValue merged = DataLayers.Apply(d >= 0 ? dataDocs[d] : null, modDocs[m]);
+                    if (d >= 0)
+                    {
+                        dataDocs[d] = merged;
+                    }
+                    else
+                    {
+                        string file = modKeys[m].Substring(modKeys[m].IndexOf('/') + 1);
+                        dataKeys.Add(modKeys[m]);
+                        dataNames.Add(file.Substring(0, file.Length - JsonSuffix.Length));
+                        dataDocs.Add(merged);
+                    }
+                }
+                catch (JsonDataException e)
+                {
+                    errors.Add(e);
+                }
+            }
         }
 
         /// <summary>Identifiants <c>entries[].id</c> de tous les documents, forme vérifiée, doublons signalés.</summary>

@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-03, sprint S1 (dernier ticket : T-S1-08)
+# HANDOFF : état au 2026-12-03, sprint S1 (dernier ticket : T-S1-09)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -225,6 +225,18 @@
     `tools/test-validate-data.sh` (critère du sprint : référence cassée détectée avec `fichier:ligne` ; BOM, UTF-8 invalide,
     dossier absent, `data/` du dépôt).
 
+- T-S1-09 Identifiants et couches de mods (branche `claude/admiring-lamport-fexrnt`, avance rapide sur T-S1-08) :
+  - `sim/Core.Data/DataLayers.cs` : `Apply(base, mod)` fusionne par identifiant ; méta-clé `"$op"` (absente = ajout,
+    `replace`, `merge` profond, `remove`) ; résultat trié en ordre ordinal, autres clés racine de la base conservées, valeurs
+    gardant leur emplacement d'origine ; erreurs `fichier:ligne:colonne` dans le mod (cible absente, ajout d'un existant,
+    doublon, `$op` inconnu ou imbriqué, `remove` avec d'autres champs, racine de mod invalide).
+  - `DataValidator` : `mods/<id>/<domaine>/<nom>.json` superposé à `base/<domaine>/<nom>.json` (ou ajouté), mods en ordre
+    ordinal de leur identifiant, puis validation du résultat (schéma, identifiants, références) ; donc aussi `validate-data`.
+  - Chaîne stable → entier : rang ordinal dans `DataRegistry` (T-S1-07), vérifié après fusion quel que soit l'ordre.
+  - Tests d'acceptation (écrits d'abord, rouges : type absent) : `tests/unit/DataLayersTests.cs` (27 cas),
+    6 cas ajoutés à `tests/unit/DataValidatorTests.cs`, `tests/property/DataLayersPropertyTests.cs` (1 x 500). Verts.
+    6 sabotages (sans tri, fusion superficielle, `remove` ignoré, ajout sur existant, `$op` imbriqué, mods en ordre inverse) → rouges.
+
 ## En cours
 - Sprint S0 entièrement dans `main` (clôture : `d8464bb`, PR 7). T-S1-01 fait sur `claude/awesome-wozniak-6skwb4`
   (PR à ouvrir) ; T-S1-02 fait sur `claude/intelligent-cannon-feysf4`, qui contient T-S1-01 (à fusionner après lui) ; T-S1-03 fait sur
@@ -233,7 +245,8 @@
   `claude/friendly-galileo-7a90le`, qui contient T-S1-04 (à fusionner après lui) ; T-S1-06 fait sur
   `claude/admiring-dijkstra-73ztjd`, qui contient T-S1-05 (à fusionner après lui) ; T-S1-07 fait sur
   `claude/peaceful-tesla-8okxkf`, qui contient T-S1-06 (à fusionner après lui) ; T-S1-08 fait sur
-  `claude/sleepy-rubin-v11k4t`, qui contient T-S1-07 (à fusionner après lui). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
+  `claude/sleepy-rubin-v11k4t`, qui contient T-S1-07 (à fusionner après lui) ; T-S1-09 fait sur
+  `claude/admiring-lamport-fexrnt`, qui contient T-S1-08 (à fusionner après lui). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
 
 ## Décisions prises (utilisateur, 2026-12-02)
 - Protection de `main` non appliquée : GitHub l'exige payante (Pro) pour un dépôt privé. Repoussée ; en
@@ -458,6 +471,21 @@
   commit, le validateur et son verbe n'ont pas de sens séparés. `DataRegistry.IsValidId` passe de privé à interne (réutilisé).
 - (T-S1-08) Aucun schéma de jeu dans `data/schemas/` : pas encore de contenu (aucune donnée inventée) ; les schémas jouets
   sont dans les tests.
+- (T-S1-09) Méta-clé `"$op"` (et non `op`) : ne peut pas entrer en collision avec un champ de jeu `snake_case`.
+  Absente = ajout ; un identifiant déjà présent exige `replace` ou `merge` explicite (pas d'écrasement silencieux).
+- (T-S1-09) `merge` : objets fusionnés récursivement ; tableaux remplacés entiers (pas de fusion d'éléments) ; `null`
+  écrit la valeur `null`, ne supprime pas la clé. Supprimer un champ = `replace` de l'entrée.
+- (T-S1-09) Superposition par fichier (`<domaine>/<nom>.json` du mod sur le même chemin de base), pas sur tout l'ensemble :
+  un mod qui vise un identifiant défini dans un autre fichier de base échoue (« absent de la base ») ou crée un doublon.
+  Cohérent avec le schéma choisi par nom de fichier (T-S1-08).
+- (T-S1-09) Ordre des mods = ordre ordinal de leur identifiant, en attendant `mod.json` (ordre et dépendances, T-S36-01).
+  Les mods n'apportent ni schéma ni localisation (`mods/<id>/loc/` : T-S1-10 ou S36). `validate-data` valide le résultat
+  fusionné seulement : une erreur de base masquée par un `replace` n'est pas signalée.
+- (T-S1-09) Pas de table d'identifiants globale (tous types) : l'entier stable est le rang dans le `DataRegistry` du type,
+  recalculé à chaque chargement (un mod qui ajoute une entrée décale les rangs suivants : jamais d'entier persisté
+  hors snapshot de la même liste de mods). Code placé dans `Core.Data` (fabriques internes de `JsonValue`) ; `Mod.API`
+  reste vide jusqu'au chargeur de mods (S36).
+- (T-S1-09) Hash des données (en-tête de replay) toujours pas calculé : il dépendra de la liste de mods active (S36).
 
 ## Pièges rencontrés et règles ajoutées à CLAUDE.md
 - (T-S1-06) Sabotage par copie `.bak` puis `mv` : la date d'origine revient, la compilation incrémentale garde le binaire
@@ -513,6 +541,9 @@
   (T-S1-09) fixent l'ensemble chargé. Aucun fichier dans `data/base/` encore : `DataRegistry` n'est utilisé que par les tests.
 
 ## Mesures
+- T-S1-09 : `tools/check` 28 s ; 287 NUnit + 23 FsCheck. 591 lignes neuves (3 fichiers), 5 fichiers existants modifiés
+  (`HANDOFF.md`, `docs/sprints/S1.md`, `sim/Core.Data/CLAUDE.md`, `sim/Core.Data/DataValidator.cs`,
+  `tests/unit/DataValidatorTests.cs`) + note de session.
 - T-S1-08 : `tools/check` 45 s (donnees 3 s, tests 11 s dont `test-validate-data.sh` ~7 s) ; 256 NUnit + 22 FsCheck.
   897 lignes neuves (6 fichiers), 6 fichiers existants modifiés (`HANDOFF.md`, `sim/Sim.sln`, `tools/check`,
   `sim/Core.Data/DataRegistry.cs`, `sim/Core.Data/CLAUDE.md`, `docs/sprints/S1.md`) + note de session.
@@ -554,5 +585,5 @@
 - `dotnet run --project tools/Headless -- validate-data [dossier]` ; `tools/test-validate-data.sh` (~7 s).
 
 ## Prochain ticket recommandé
-T-S1-09 Identifiants et couches de mods, d'après `docs/sprints/S1.md` : `DataValidator` devra valider le résultat des
-couches fusionnées. Fusionner d'abord T-S1-01 à T-S1-08 (branches empilées). Une note de session par ticket dans `docs/journal/`.
+T-S1-10 Localisation, d'après `docs/sprints/S1.md` : fixer le format de `loc/` (aujourd'hui objet plat provisoire) et
+décider si un mod peut apporter ses clés. Fusionner d'abord T-S1-01 à T-S1-09 (branches empilées). Une note de session par ticket dans `docs/journal/`.
