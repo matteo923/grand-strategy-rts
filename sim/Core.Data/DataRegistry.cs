@@ -141,7 +141,7 @@ namespace Core.Data
         }
 
         /// <summary>Segments non vides de <c>[a-z0-9_]</c> séparés par des points.</summary>
-        private static bool IsValidId(string id)
+        internal static bool IsValidId(string id)
         {
             if (id.Length == 0 || id[0] == '.' || id[id.Length - 1] == '.')
             {

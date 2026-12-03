@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- T-S1-08 : ligne de commande hors Unity (verbe validate-data ; les autres verbes : T-S1-11). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>12.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Tools.Headless</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../sim/Core.Data/Core.Data.csproj" />
+    <ProjectReference Include="../../sim/Core.Math/Core.Math.csproj" />
+  </ItemGroup>
+</Project>

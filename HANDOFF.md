@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-03, sprint S1 (dernier ticket : T-S1-07)
+# HANDOFF : état au 2026-12-03, sprint S1 (dernier ticket : T-S1-08)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -207,6 +207,24 @@
     (2 propriétés x 1 000 contre une référence `BigInteger`). Verts. 6 sabotages (doublon ignoré, troncature, sans borne
     d'imbrication → plantage de l'hôte de test, tri non ordinal, identifiants non validés, zéro de tête) → rouges.
 
+- T-S1-08 Schémas et validateur (branche `claude/sleepy-rubin-v11k4t`, avance rapide sur T-S1-07) :
+  - `sim/Core.Data/DataValidator.cs` (public) : `Validate(reader, racine, chemins, textes)` → toutes les erreurs
+    `JsonDataException` triées (fichier, ligne, colonne). Arborescence : `schemas/<nom>.schema.json`,
+    `base/<domaine>/<nom>.json` (validé par le schéma de même `<nom>`), `loc/<langue>/<nom>.json` (objet clé → texte).
+    Vérifie : JSON strict, schéma, forme et unicité des identifiants `entries[].id` sur tout le dossier, références
+    `x-ref`, bornes, clés `x-loc` présentes dans chaque langue, emplacement des fichiers.
+  - `sim/Core.Data/SchemaValidator.cs` (interne) : sous-ensemble de JSON Schema 2020-12 (`type`, `properties`, `required`,
+    `additionalProperties` booléen, `items`, `enum` scalaire, `minimum`/`maximum` comparés en `Fix`, `minItems`, `minLength`,
+    annotations) + extensions `x-ref` (type d'identifiant) et `x-loc` ; tout autre mot-clé est une erreur du schéma.
+  - `tools/Headless/` (`Tools.Headless.csproj`, `Program.cs`, dans `sim/Sim.sln`) : verbe `validate-data [dossier]`
+    (défaut `data`), UTF-8 strict, sortie texte `fichier:ligne:colonne: message`, code 0/1 (2 : usage).
+  - `tools/check` : l'étape `donnees` lance `validate-data data` ; l'étape `tests` lance aussi `tools/test-validate-data.sh`.
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/DataValidatorTests.cs` (21 cas : arbre
+    valide/vide, référence cassée ou d'un autre type, doublon entre fichiers, identifiant mal formé, 8 écarts de schéma,
+    borne décimale exacte, clé de loc absente, fichier sans schéma, mot-clé inconnu, JSON mal formé, emplacement, ordre),
+    `tools/test-validate-data.sh` (critère du sprint : référence cassée détectée avec `fichier:ligne` ; BOM, UTF-8 invalide,
+    dossier absent, `data/` du dépôt).
+
 ## En cours
 - Sprint S0 entièrement dans `main` (clôture : `d8464bb`, PR 7). T-S1-01 fait sur `claude/awesome-wozniak-6skwb4`
   (PR à ouvrir) ; T-S1-02 fait sur `claude/intelligent-cannon-feysf4`, qui contient T-S1-01 (à fusionner après lui) ; T-S1-03 fait sur
@@ -214,7 +232,8 @@
   `claude/jolly-wright-bfo4hs`, qui contient T-S1-03 (à fusionner après lui) ; T-S1-05 fait sur
   `claude/friendly-galileo-7a90le`, qui contient T-S1-04 (à fusionner après lui) ; T-S1-06 fait sur
   `claude/admiring-dijkstra-73ztjd`, qui contient T-S1-05 (à fusionner après lui) ; T-S1-07 fait sur
-  `claude/peaceful-tesla-8okxkf`, qui contient T-S1-06 (à fusionner après lui). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
+  `claude/peaceful-tesla-8okxkf`, qui contient T-S1-06 (à fusionner après lui) ; T-S1-08 fait sur
+  `claude/sleepy-rubin-v11k4t`, qui contient T-S1-07 (à fusionner après lui). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
 
 ## Décisions prises (utilisateur, 2026-12-02)
 - Protection de `main` non appliquée : GitHub l'exige payante (Pro) pour un dépôt privé. Repoussée ; en
@@ -426,6 +445,19 @@
 - (T-S1-07) Le lecteur prend une `string` déjà décodée : la lecture des fichiers (UTF-8 strict, sans BOM) viendra avec
   `validate-data` (T-S1-08) et `Tools.Headless` (T-S1-11). Un BOM (U+FEFF) en tête du texte est refusé.
 - (T-S1-07) Échappements `\u` : les demi-paires de substitution isolées sont acceptées telles quelles (chaînes UTF-16).
+- (T-S1-08) Schéma choisi par le nom de fichier (`base/<domaine>/<nom>.json` → `schemas/<nom>.schema.json`, règle du
+  `CLAUDE.md`) : deux fichiers d'un même type doivent être dans deux domaines. Alternative : un champ `$schema` par fichier.
+- (T-S1-08) Sous-ensemble de JSON Schema (pas de `$ref`, `pattern`, `oneOf`, `type` multiple) : mot-clé inconnu refusé
+  plutôt qu'ignoré. `minLength` compte en unités UTF-16 (la norme : points de code). `enum` compare les nombres en `Fix`.
+- (T-S1-08) Extensions maison `x-ref: "<type>"` (identifiant existant commençant par `<type>.`) et `x-loc: true` (clé
+  présente dans chaque dossier de `loc/`). Format de `loc/` provisoire (objet plat) : T-S1-10 tranchera.
+- (T-S1-08) Identifiants uniques sur tout le dossier, tous types confondus (ils portent leur type en préfixe).
+- (T-S1-08) `validate-data` en sortie texte et seul verbe de `Tools.Headless` : sortie JSON, `--seed` et autres verbes
+  avec T-S1-11. `tools/validate-data.py` gardé dans le job CI `donnees` (pas de .NET) ; le job `dotnet` passe par `tools/check`.
+- (T-S1-08) Taille : 897 lignes neuves (542 hors accolades, commentaires et lignes vides), au-delà des 800 bruts : un seul
+  commit, le validateur et son verbe n'ont pas de sens séparés. `DataRegistry.IsValidId` passe de privé à interne (réutilisé).
+- (T-S1-08) Aucun schéma de jeu dans `data/schemas/` : pas encore de contenu (aucune donnée inventée) ; les schémas jouets
+  sont dans les tests.
 
 ## Pièges rencontrés et règles ajoutées à CLAUDE.md
 - (T-S1-06) Sabotage par copie `.bak` puis `mv` : la date d'origine revient, la compilation incrémentale garde le binaire
@@ -481,6 +513,9 @@
   (T-S1-09) fixent l'ensemble chargé. Aucun fichier dans `data/base/` encore : `DataRegistry` n'est utilisé que par les tests.
 
 ## Mesures
+- T-S1-08 : `tools/check` 45 s (donnees 3 s, tests 11 s dont `test-validate-data.sh` ~7 s) ; 256 NUnit + 22 FsCheck.
+  897 lignes neuves (6 fichiers), 6 fichiers existants modifiés (`HANDOFF.md`, `sim/Sim.sln`, `tools/check`,
+  `sim/Core.Data/DataRegistry.cs`, `sim/Core.Data/CLAUDE.md`, `docs/sprints/S1.md`) + note de session.
 - T-S1-07 : `tools/check` 33 s ; 235 NUnit + 22 FsCheck. 1 431 lignes neuves (11 fichiers), 6 fichiers existants modifiés
   (`HANDOFF.md`, `docs/sprints/S1.md`, `docs/adr/README.md`, `tools/check-adr.sh`, `sim/Core.Data/CLAUDE.md`,
   `tests/property/Tests.Property.csproj`). Vitesse de lecture non mesurée (banc T-S1-13).
@@ -516,7 +551,8 @@
 ## Commandes utiles
 - `tools/check` (tout, ~30 s à chaud dans le conteneur cloud) ; `tools/test-sprint-s0.sh` (critères du sprint, ~35 s) ; `tools/check-adr.sh` (ADR, < 1 s) ; `tools/check-modeles.sh` (gabarits, < 1 s) ; `tools/check-licences.py` (registre, < 1 s) ; `tools/test-licences.sh` (~1 s) ; `tools/test-capture.sh` (~1 s) ; `tools/check-png.py <png>` ; `tools/check-design-docs.sh <source>` (copie conforme) ; `tools/test-check.sh` (test du script, ~50 s) ; `tools/test-analyseurs.sh` (~12 s).
 - `dotnet build sim/Sim.sln -warnaserror` puis `dotnet test sim/Sim.sln --no-build`.
+- `dotnet run --project tools/Headless -- validate-data [dossier]` ; `tools/test-validate-data.sh` (~7 s).
 
 ## Prochain ticket recommandé
-T-S1-08 Schémas et validateur, d'après `docs/sprints/S1.md` : schémas JSON Schema 2020-12 (ADR-007), lus par `IJsonReader`.
-Fusionner d'abord T-S1-01 à T-S1-07 (branches empilées). Une note de session par ticket dans `docs/journal/`.
+T-S1-09 Identifiants et couches de mods, d'après `docs/sprints/S1.md` : `DataValidator` devra valider le résultat des
+couches fusionnées. Fusionner d'abord T-S1-01 à T-S1-08 (branches empilées). Une note de session par ticket dans `docs/journal/`.
