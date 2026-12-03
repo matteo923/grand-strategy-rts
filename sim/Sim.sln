@@ -31,6 +31,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{192B172A
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tools.Analyzers", "..\tools\Analyzers\Tools.Analyzers.csproj", "{4317D6F2-3CFB-4BBF-84D9-EBC25CA9A6B9}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tools.Headless", "..\tools\Headless\Tools.Headless.csproj", "{9DABDDFA-C015-4471-8611-C65D4BC985C4}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -92,8 +94,13 @@ Global
 		{4317D6F2-3CFB-4BBF-84D9-EBC25CA9A6B9}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{4317D6F2-3CFB-4BBF-84D9-EBC25CA9A6B9}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{4317D6F2-3CFB-4BBF-84D9-EBC25CA9A6B9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9DABDDFA-C015-4471-8611-C65D4BC985C4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9DABDDFA-C015-4471-8611-C65D4BC985C4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9DABDDFA-C015-4471-8611-C65D4BC985C4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9DABDDFA-C015-4471-8611-C65D4BC985C4}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{4317D6F2-3CFB-4BBF-84D9-EBC25CA9A6B9} = {192B172A-079C-4E77-B323-3F57B65970A2}
+		{9DABDDFA-C015-4471-8611-C65D4BC985C4} = {192B172A-079C-4E77-B323-3F57B65970A2}
 	EndGlobalSection
 EndGlobal

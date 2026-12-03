@@ -19,7 +19,11 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
   `AsFix` (arrondi au plus proche, algorithme entier de `DecimalText`). Erreurs : `JsonDataException` « fichier:ligne:colonne ».
 - `DataRegistry<T>` (T-S1-07) : documents `{"entries": [{"id": …}]}`, identifiants `[a-z0-9_]` à points triés en ordre
   ordinal (indice = rang, indépendant de l'ordre des fichiers) ; doublon signalé à la seconde occurrence.
-- (à compléter : schémas T-S1-08, identifiants et mods T-S1-09, localisation T-S1-10)
+- Validation (T-S1-08) : `DataValidator.Validate` sur un dossier `schemas/`, `base/<domaine>/<nom>.json`, `loc/<langue>/` ;
+  rend toutes les erreurs triées, jamais la première seule. Schémas : sous-ensemble de JSON Schema 2020-12 listé dans
+  `SchemaValidator` + `x-ref` (référence croisée) et `x-loc` (clé de localisation) ; un mot-clé hors liste est refusé.
+  Ajouter un mot-clé = l'implémenter, le tester dans `DataValidatorTests`, puis l'ajouter à `SchemaValidator.Keywords`.
+- (à compléter : identifiants et mods T-S1-09, localisation T-S1-10)
 
 ## Pièges connus
 - Aucun flottant au parsing : lire les nombres en `Fix` ou en entiers ; ordre de chargement stable.

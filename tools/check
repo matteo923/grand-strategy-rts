@@ -28,8 +28,10 @@ depot() {
     && tools/check-modeles.sh && tools/check-licences.py && tools/test-capture.sh && tools/check-sprints.sh
 }
 
+# T-S1-08 : verbe validate-data (schémas, identifiants, références, bornes, localisation) ; le script Python
+# provisoire tools/validate-data.py reste dans le job `donnees` de la CI, qui n'installe pas .NET.
 donnees() {
-  tools/validate-data.py data
+  dotnet run --project tools/Headless -v quiet -- validate-data data
 }
 
 formatage() {
@@ -41,7 +43,7 @@ build() {
 }
 
 tests() {
-  dotnet test "$sln" --no-build -v quiet -nologo
+  dotnet test "$sln" --no-build -v quiet -nologo && tools/test-validate-data.sh
 }
 
 # Déterminisme : tant qu'il n'y a pas de simulation (harnais de hash : T-S1-12), on vérifie
