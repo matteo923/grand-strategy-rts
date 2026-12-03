@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-02, sprint S1 (dernier ticket : T-S1-05)
+# HANDOFF : état au 2026-12-03, sprint S1 (dernier ticket : T-S1-07)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -190,13 +190,31 @@
     nombre hostile, chaîne de migrations 1 → 2 → 3, version future, étape manquante, chaîne mal formée, migration incomplète,
     `ToySimulation`) ; `tests/property/SnapshotPropertyTests.cs` (1 propriété x 500). Verts. 5 sabotages → rouges.
 
+- T-S1-07 Registre de données (branche `claude/peaceful-tesla-8okxkf`, avance rapide sur T-S1-06) :
+  - `docs/adr/007-lecteur-json.md` : lecteur JSON maison strict (ni `System.Text.Json` ni `Newtonsoft.Json`), JSON Schema
+    2020-12 pour T-S1-08 ; index `docs/adr/README.md`, cas ajouté à `tools/check-adr.sh`.
+  - `sim/Core.Data/` : `IJsonReader`, `StrictJsonReader` (seule implémentation ; RFC 8259 strict, BOM, commentaires, virgule
+    finale, zéro de tête et clés dupliquées refusés, imbrication ≤ 128), `JsonValue` (arbre immuable, ligne et colonne,
+    dichotomie ordinale), `JsonKind`, `JsonDataException` (« fichier:ligne:colonne: »), `DecimalText` (interne : décimal →
+    `Fix` par doublements successifs des chiffres, moitié loin de zéro ; entiers 64 bits).
+  - `DataRegistry<T>` : `Load(reader, texte, source, parseEntry)` et `FromDocuments(documents, parseEntry)` ; documents
+    `{"entries": [{"id": …}]}`, identifiants `[a-z0-9_]` à points, triés en ordre ordinal ; `Count`, `[index]`, `IdAt`,
+    `TryGetIndex`, `IndexOf`.
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/JsonReaderTests.cs` (lecture, échappements,
+    positions, 26 cas non stricts localisés, doublon, imbrication, accesseurs, bornes entières, 16 conversions en `Fix`,
+    implémentation unique), `tests/unit/DataRegistryTests.cs` (tri, recherche, ordre des fichiers, doublons dans un fichier et
+    entre fichiers, 8 identifiants invalides, structure, erreur d'entrée) ; `tests/property/JsonNumberPropertyTests.cs`
+    (2 propriétés x 1 000 contre une référence `BigInteger`). Verts. 6 sabotages (doublon ignoré, troncature, sans borne
+    d'imbrication → plantage de l'hôte de test, tri non ordinal, identifiants non validés, zéro de tête) → rouges.
+
 ## En cours
 - Sprint S0 entièrement dans `main` (clôture : `d8464bb`, PR 7). T-S1-01 fait sur `claude/awesome-wozniak-6skwb4`
   (PR à ouvrir) ; T-S1-02 fait sur `claude/intelligent-cannon-feysf4`, qui contient T-S1-01 (à fusionner après lui) ; T-S1-03 fait sur
   `claude/wonderful-goldberg-d98fd4`, qui contient T-S1-02 (à fusionner après lui) ; T-S1-04 fait sur
   `claude/jolly-wright-bfo4hs`, qui contient T-S1-03 (à fusionner après lui) ; T-S1-05 fait sur
   `claude/friendly-galileo-7a90le`, qui contient T-S1-04 (à fusionner après lui) ; T-S1-06 fait sur
-  `claude/admiring-dijkstra-73ztjd`, qui contient T-S1-05 (à fusionner après lui). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
+  `claude/admiring-dijkstra-73ztjd`, qui contient T-S1-05 (à fusionner après lui) ; T-S1-07 fait sur
+  `claude/peaceful-tesla-8okxkf`, qui contient T-S1-06 (à fusionner après lui). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
 
 ## Décisions prises (utilisateur, 2026-12-02)
 - Protection de `main` non appliquée : GitHub l'exige payante (Pro) pour un dépôt privé. Repoussée ; en
@@ -395,6 +413,19 @@
 - (T-S1-06) Somme xxHash64 en fin de fichier (non demandée par le ticket) : détecte altération et champ non lu ; pas de compression.
 - (T-S1-06) Migrations appliquées en mémoire (`MemoryStream` par étape) : suffisant pour la simulation jouet ; à revoir si une
   sauvegarde dépasse quelques centaines de Mo.
+- (T-S1-07) Lecteur JSON maison plutôt qu'une bibliothèque (ADR-007) : aucune dépendance dans le package Unity, nombres
+  jamais convertis par `double`, positions et doublons maîtrisés. À valider : coût de maintenance contre `Newtonsoft.Json`.
+- (T-S1-07) Taille : 1 431 lignes neuves (797 hors accolades, commentaires et lignes vides ; 950 de code, 431 de tests), au-delà
+  des 800. Découpage appliqué en deux commits (a : lecteur JSON et ADR ; b : `DataRegistry<T>`), comme T-S1-05.
+- (T-S1-07) Format d'un fichier de registre : objet racine avec `entries` (tableau d'objets portant `id`) ; les autres clés
+  racine sont ignorées (le schéma de T-S1-08 tranchera). Un fichier = un type de données.
+- (T-S1-07) `DataRegistry` trie déjà les identifiants (ordinal = ASCII, jeu `[a-z0-9_.]`) et vérifie leur forme : T-S1-09
+  ajoutera les couches de mods et la table d'identifiants entre types, sans changer cet ordre.
+- (T-S1-07) `AsInt`/`AsLong` refusent `1.0` et `1e3` (entier écrit en entier) ; `AsFix` accepte tout nombre JSON, arrondi au
+  plus proche. Valeur hors plage → erreur, jamais de saturation.
+- (T-S1-07) Le lecteur prend une `string` déjà décodée : la lecture des fichiers (UTF-8 strict, sans BOM) viendra avec
+  `validate-data` (T-S1-08) et `Tools.Headless` (T-S1-11). Un BOM (U+FEFF) en tête du texte est refusé.
+- (T-S1-07) Échappements `\u` : les demi-paires de substitution isolées sont acceptées telles quelles (chaînes UTF-16).
 
 ## Pièges rencontrés et règles ajoutées à CLAUDE.md
 - (T-S1-06) Sabotage par copie `.bak` puis `mv` : la date d'origine revient, la compilation incrémentale garde le binaire
@@ -446,8 +477,13 @@
 - (T-S0-11) Capture jamais exécutée hors CI : aucun Unity dans le conteneur cloud.
 - Protection de `main` (repoussée, voir « Décisions prises ») : contrôles requis `dotnet`, `donnees`, `unity`, à la main sur GitHub (PR obligatoire, 1 approbation, CI verte,
   historique linéaire, ni force-push ni suppression, administrateurs inclus).
+- (T-S1-07) Hash des données pour l'en-tête de replay (T-S1-05) pas encore calculé : à faire quand les couches de mods
+  (T-S1-09) fixent l'ensemble chargé. Aucun fichier dans `data/base/` encore : `DataRegistry` n'est utilisé que par les tests.
 
 ## Mesures
+- T-S1-07 : `tools/check` 33 s ; 235 NUnit + 22 FsCheck. 1 431 lignes neuves (11 fichiers), 6 fichiers existants modifiés
+  (`HANDOFF.md`, `docs/sprints/S1.md`, `docs/adr/README.md`, `tools/check-adr.sh`, `sim/Core.Data/CLAUDE.md`,
+  `tests/property/Tests.Property.csproj`). Vitesse de lecture non mesurée (banc T-S1-13).
 - T-S1-06 : `tools/check` 28 s ; 149 NUnit + 20 FsCheck. 753 lignes neuves (6 fichiers), 4 fichiers existants modifiés
   (`HANDOFF.md`, `docs/sprints/S1.md`, `sim/Core.Sim/CLAUDE.md`, `tests/unit/ToySimulation.cs`).
 - T-S1-05 : `tools/check` 25 s ; 136 NUnit + 19 FsCheck. Replay d'un million de ticks (16 entités, 10 000 points de
@@ -482,5 +518,5 @@
 - `dotnet build sim/Sim.sln -warnaserror` puis `dotnet test sim/Sim.sln --no-build`.
 
 ## Prochain ticket recommandé
-T-S1-07 Registre de données, d'après `docs/sprints/S1.md`.
-Fusionner d'abord T-S1-01 à T-S1-06 (branches empilées). Une note de session par ticket dans `docs/journal/`.
+T-S1-08 Schémas et validateur, d'après `docs/sprints/S1.md` : schémas JSON Schema 2020-12 (ADR-007), lus par `IJsonReader`.
+Fusionner d'abord T-S1-01 à T-S1-07 (branches empilées). Une note de session par ticket dans `docs/journal/`.
