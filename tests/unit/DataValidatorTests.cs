@@ -261,5 +261,43 @@ namespace Tests.Unit
             string[] errors = Validate(files);
             Assert.That(errors, Has.Some.StartsWith("data/mods/b_readd/armes/weapons.json:1:"));
         }
+        // T-S1-10 : clés hiérarchiques, langue de repli « en », clés de l'anglais manquantes dans une autre langue.
+        [Test]
+        public void Validate_LocalisationHierarchique_Acceptee()
+        {
+            SortedDictionary<string, string> files = ValidTree();
+            files["loc/fr/weapons.json"] = "{\"weapon\": {\"ger\": {\"mg_34\": {\"name\": \"MG 34\"},\n"
+                + "  \"kar_98k.name\": \"Kar 98k\"}}}\n";
+            Assert.That(Validate(files), Is.Empty);
+        }
+
+        [Test]
+        public void Validate_CleDeLAnglaisAbsenteDuFrancais_SignaleeDansLeFichierAnglais()
+        {
+            SortedDictionary<string, string> files = ValidTree();
+            files["loc/en/ui.json"] = "{\n  \"ui\": {\n    \"menu\": {\"quit\": \"Quit\"}}}\n";
+            string[] errors = Validate(files);
+            Assert.That(errors, Has.Length.EqualTo(1), string.Join("\n", errors));
+            Assert.That(errors[0], Does.StartWith("data/loc/en/ui.json:3:"));
+            Assert.That(errors[0], Does.Contain("ui.menu.quit").And.Contain("« fr »"));
+        }
+
+        [Test]
+        public void Validate_LangueDeRepliAbsente_Signalee()
+        {
+            SortedDictionary<string, string> files = ValidTree();
+            files.Remove("loc/en/weapons.json");
+            files["loc/de/weapons.json"] = LocFr;
+            string[] errors = Validate(files);
+            Assert.That(errors, Has.Length.EqualTo(1), string.Join("\n", errors));
+            Assert.That(errors[0], Does.StartWith("data/loc/de/weapons.json:1:1:").And.Contain("« en »"));
+        }
+
+        [Test]
+        public void Validate_TexteDeLocalisationNonChaineDansUnObjet_Signale()
+        {
+            string[] errors = ValidateWith("loc/fr/weapons.json", "{\"weapon.ger.mg_34.name\": \"MG 34\", \"weapon.ger.kar_98k\": {\"name\": 98}}\n");
+            Assert.That(errors, Has.Some.StartsWith("data/loc/fr/weapons.json:1:").And.Contain("chaîne"));
+        }
     }
 }

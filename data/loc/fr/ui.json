@@ -1,0 +1,14 @@
+{
+  "ui": {
+    "menu": {
+      "new_game": "Nouvelle partie",
+      "load_game": "Charger une partie",
+      "options": "Options",
+      "quit": "Quitter"
+    },
+    "common": {
+      "ok": "OK",
+      "cancel": "Annuler"
+    }
+  }
+}

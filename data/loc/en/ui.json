@@ -1,0 +1,14 @@
+{
+  "ui": {
+    "menu": {
+      "new_game": "New game",
+      "load_game": "Load game",
+      "options": "Options",
+      "quit": "Quit"
+    },
+    "common": {
+      "ok": "OK",
+      "cancel": "Cancel"
+    }
+  }
+}
