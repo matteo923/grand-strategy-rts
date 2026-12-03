@@ -1,28 +1,183 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using Core.Data;
+using Core.Math;
+using Core.Sim;
 
 namespace Tools.Headless
 {
     /// <summary>
-    /// Point d'entrée de <c>Tools.Headless</c>. T-S1-08 : verbe <c>validate-data [dossier]</c> (défaut : <c>data</c>),
-    /// une erreur par ligne « fichier:ligne:colonne: explication », code 0 si le dossier est valide, 1 sinon,
-    /// 2 sur une ligne de commande incorrecte. Sortie JSON et autres verbes : T-S1-11.
+    /// Point d'entrée de <c>Tools.Headless</c> (T-S1-08, T-S1-11). Verbes :
+    /// <c>validate-data [dossier]</c> ; <c>hash</c> et <c>bench</c> [<c>--seed</c> <c>--ticks</c> <c>--entities</c>] ;
+    /// <c>replay record &lt;fichier&gt;</c> [mêmes options] ; <c>replay verify &lt;fichier&gt;</c> [<c>--entities</c>].
+    /// Une ligne JSON sur la sortie standard (<see cref="JsonOutput"/>) ; code 0 (succès), 1 (échec : données
+    /// invalides, replay divergent ou illisible), 2 (ligne de commande incorrecte, message sur la sortie d'erreur).
+    /// Seul <c>bench</c> lit une horloge, pour mesurer : jamais pour simuler.
     /// </summary>
     public static class Program
     {
+        // Paramètres de l'outil (pas des valeurs de jeu) : simulation jouet de 100 000 entités (objectif du
+        // sprint S1), un point de contrôle de hash tous les 100 ticks (ch. 3), une commande tous les 10 ticks.
+        private const int DefaultEntities = 100_000;
+        private const long DefaultTicks = 100;
+        private const int CheckpointInterval = 100;
+        private const int CommandEvery = 10;
+
+        private const string Usage =
+            "usage : Tools.Headless validate-data [dossier]\n"
+            + "       Tools.Headless hash|bench [--seed N] [--ticks N] [--entities N]\n"
+            + "       Tools.Headless replay record <fichier> [--seed N] [--ticks N] [--entities N]\n"
+            + "       Tools.Headless replay verify <fichier> [--entities N]";
+
         private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
 
         public static int Main(string[] args)
         {
-            if (args.Length >= 1 && args.Length <= 2 && args[0] == "validate-data")
+            Console.OutputEncoding = new UTF8Encoding(false);
+            try
             {
-                return ValidateData(args.Length == 2 ? args[1] : "data");
+                return Run(args);
             }
-            Console.Error.WriteLine("usage : Tools.Headless validate-data [dossier]");
-            return 2;
+            catch (UsageException e)
+            {
+                Console.Error.WriteLine($"Tools.Headless : {e.Message}");
+                Console.Error.WriteLine(Usage);
+                return 2;
+            }
+        }
+
+        private static int Run(string[] args)
+        {
+            string verb = args.Length > 0 ? args[0] : throw new UsageException("verbe manquant");
+            switch (verb)
+            {
+                case "validate-data":
+                    var vd = Options.Parse(args, 1, 1);
+                    return ValidateData(vd.Positional.Count == 1 ? vd.Positional[0] : "data");
+                case "hash":
+                case "bench":
+                    var o = Options.Parse(args, 1, 0, "--seed", "--ticks", "--entities");
+                    return verb == "hash" ? Hash(o) : Bench(o);
+                case "replay":
+                    string sub = args.Length > 1 ? args[1] : throw new UsageException("replay : record ou verify attendu");
+                    if (sub == "record")
+                    {
+                        return Record(Options.Parse(args, 2, 1, "--seed", "--ticks", "--entities"));
+                    }
+                    if (sub == "verify")
+                    {
+                        return Verify(Options.Parse(args, 2, 1, "--entities"));
+                    }
+                    throw new UsageException($"replay : sous-verbe inconnu « {sub} »");
+                default:
+                    throw new UsageException($"verbe inconnu « {verb} »");
+            }
+        }
+
+        private static int Hash(Options o)
+        {
+            var world = Play(o, out _);
+            Console.WriteLine(Describe("hash", o).AddHash("hash", world.Hash()));
+            return 0;
+        }
+
+        private static int Bench(Options o)
+        {
+            var stopwatch = Stopwatch.StartNew();
+            var world = Play(o, out _);
+            stopwatch.Stop();
+            long elapsed100ns = System.Math.Max(1, stopwatch.Elapsed.Ticks);
+            Console.WriteLine(Describe("bench", o)
+                .AddHash("hash", world.Hash())
+                .Add("elapsed_us", System.Math.Max(1, elapsed100ns / 10))
+                .Add("ns_per_tick", System.Math.Max(1, elapsed100ns * 100 / System.Math.Max(1, o.Ticks))));
+            return 0;
+        }
+
+        private static int Record(Options o)
+        {
+            string path = o.Positional.Count == 1 ? o.Positional[0] : throw new UsageException("replay record : fichier attendu");
+            var world = Play(o, out Replay replay);
+            try
+            {
+                using var file = File.Create(path);
+                replay.Write(file);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                return Fail("replay", e.Message);
+            }
+            Console.WriteLine(Describe("replay", o)
+                .Add("file", path)
+                .Add("commands", replay.Commands.Count)
+                .Add("checkpoints", replay.Checkpoints.Count)
+                .AddHash("hash", world.Hash()));
+            return 0;
+        }
+
+        private static int Verify(Options o)
+        {
+            string path = o.Positional.Count == 1 ? o.Positional[0] : throw new UsageException("replay verify : fichier attendu");
+            Replay replay;
+            try
+            {
+                using var file = File.OpenRead(path);
+                replay = Replay.Read(file);
+            }
+            catch (Exception e) when (e is IOException || e is InvalidDataException || e is UnauthorizedAccessException)
+            {
+                return Fail("replay", $"{path} : {e.Message}");
+            }
+            var world = new ToyWorld(replay.Header.Seed, o.Entities);
+            ReplayVerdict v = SimRunner.Verify(replay, world, ToyWorld.Version, ToyWorld.DataHash(o.Entities));
+            Console.WriteLine(new JsonOutput()
+                .Add("verb", "replay")
+                .Add("file", path)
+                .Add("seed", replay.Header.Seed)
+                .Add("entities", o.Entities)
+                .Add("status", v.Status.ToString())
+                .Add("tick", v.Tick)
+                .AddHash("expected", v.Expected)
+                .AddHash("actual", v.Actual));
+            return v.IsOk ? 0 : 1;
+        }
+
+        /// <summary>
+        /// Joue <c>--ticks</c> ticks de la simulation jouet au plus vite, en enregistrant le replay : une commande de
+        /// téléportation tous les <see cref="CommandEvery"/> ticks, tirée sur le flux <c>commandes</c> de la graine.
+        /// </summary>
+        private static ToyWorld Play(Options o, out Replay replay)
+        {
+            var world = new ToyWorld(o.Seed, o.Entities);
+            var queue = new CommandQueue((int)System.Math.Min(int.MaxValue, o.Ticks / CommandEvery + 1));
+            var rng = Pcg32.ForStream(o.Seed, "commandes");
+            int sequence = 0;
+            for (long t = 0; t < o.Ticks; t += CommandEvery)
+            {
+                long entity = rng.NextUInt((uint)o.Entities);
+                long x = rng.NextUInt(ToyWorld.WorldSize);
+                long y = rng.NextUInt(ToyWorld.WorldSize);
+                queue.Enqueue(new Command(t, 0, sequence++, ToyWorld.TeleportCommand, entity, x, y, 0));
+            }
+            var runner = new SimRunner(world, queue, 1);
+            replay = new Replay(new ReplayHeader(ToyWorld.Version, ToyWorld.DataHash(o.Entities), o.Seed, CheckpointInterval));
+            runner.StartRecording(replay);
+            runner.RunUntil(o.Ticks);
+            runner.StopRecording();
+            return world;
+        }
+
+        private static JsonOutput Describe(string verb, Options o) =>
+            new JsonOutput().Add("verb", verb).Add("seed", o.Seed).Add("ticks", o.Ticks).Add("entities", o.Entities);
+
+        private static int Fail(string verb, string message)
+        {
+            Console.WriteLine(new JsonOutput().Add("verb", verb).Add("error", message));
+            return 1;
         }
 
         private static int ValidateData(string root)
@@ -30,8 +185,7 @@ namespace Tools.Headless
             root = root.Replace('\\', '/').TrimEnd('/');
             if (!Directory.Exists(root))
             {
-                Console.Error.WriteLine($"validate-data : dossier introuvable : {root}");
-                return 1;
+                return Fail("validate-data", $"dossier introuvable : {root}");
             }
             var paths = new List<string>();
             var texts = new List<string>();
@@ -55,12 +209,87 @@ namespace Tools.Headless
                 messages.Add(e.Message);
             }
             messages.Sort(string.CompareOrdinal);
-            foreach (string m in messages)
-            {
-                Console.WriteLine(m);
-            }
-            Console.WriteLine($"validate-data : {paths.Count} fichier(s) lu(s), {messages.Count} erreur(s)");
+            Console.WriteLine(new JsonOutput()
+                .Add("verb", "validate-data")
+                .Add("root", root)
+                .Add("files", paths.Count)
+                .Add("errors", messages));
             return messages.Count == 0 ? 0 : 1;
+        }
+
+        private sealed class UsageException : Exception
+        {
+            public UsageException(string message)
+                : base(message)
+            {
+            }
+        }
+
+        /// <summary>
+        /// Options <c>--nom valeur</c> (chacune au plus une fois, entiers décimaux en culture invariante) et arguments
+        /// positionnels, dans n'importe quel ordre.
+        /// </summary>
+        private sealed class Options
+        {
+            public List<string> Positional { get; } = new List<string>();
+
+            public ulong Seed { get; private set; }
+
+            public long Ticks { get; private set; } = DefaultTicks;
+
+            public int Entities { get; private set; } = DefaultEntities;
+
+            public static Options Parse(string[] args, int start, int maxPositional, params string[] allowed)
+            {
+                var o = new Options();
+                var seen = new List<string>();
+                for (int i = start; i < args.Length; i++)
+                {
+                    string a = args[i];
+                    if (!a.StartsWith("--", StringComparison.Ordinal))
+                    {
+                        if (o.Positional.Count == maxPositional)
+                        {
+                            throw new UsageException($"argument en trop « {a} »");
+                        }
+                        o.Positional.Add(a);
+                        continue;
+                    }
+                    if (Array.IndexOf(allowed, a) < 0)
+                    {
+                        throw new UsageException($"option inconnue pour ce verbe : {a}");
+                    }
+                    if (seen.Contains(a))
+                    {
+                        throw new UsageException($"option en double : {a}");
+                    }
+                    seen.Add(a);
+                    string value = i + 1 < args.Length ? args[++i] : throw new UsageException($"{a} : valeur manquante");
+                    ulong n = ParseNumber(a, value);
+                    if (a == "--seed")
+                    {
+                        o.Seed = n;
+                    }
+                    else if (a == "--ticks")
+                    {
+                        o.Ticks = n <= long.MaxValue ? (long)n : throw new UsageException($"{a} : trop grand");
+                    }
+                    else
+                    {
+                        o.Entities = n >= 1 && n <= int.MaxValue ? (int)n : throw new UsageException($"{a} : entre 1 et {int.MaxValue}");
+                    }
+                }
+                return o;
+            }
+
+            private static ulong ParseNumber(string option, string value)
+            {
+                if (!ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out ulong n))
+                {
+                    throw new UsageException($"{option} : entier décimal positif attendu, lu « {value} »");
+                }
+                return n;
+            }
         }
     }
 }
