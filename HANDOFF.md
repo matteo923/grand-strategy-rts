@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-03, sprint S1 (dernier ticket : T-S1-09)
+# HANDOFF : état au 2026-12-03, sprint S1 (dernier ticket : T-S1-10)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -237,6 +237,18 @@
     6 cas ajoutés à `tests/unit/DataValidatorTests.cs`, `tests/property/DataLayersPropertyTests.cs` (1 x 500). Verts.
     6 sabotages (sans tri, fusion superficielle, `remove` ignoré, ajout sur existant, `$op` imbriqué, mods en ordre inverse) → rouges.
 
+- T-S1-10 Localisation (branche `claude/amazing-franklin-rr1lk0`, avance rapide sur T-S1-09) :
+  - `sim/Core.Data/LocalizationTable.cs` : table d'une langue chargée de `loc/<langue>/*.json` ; objets imbriqués aplatis en
+    clés à points, segments `[a-z0-9_]` ; clés triées en ordre ordinal, `TryGet` par dichotomie, `MissingKeys(référence)` ;
+    erreurs `fichier:ligne:colonne` (racine non objet, texte non chaîne, clé mal formée, doublon même entre fichiers).
+  - `sim/Core.Data/Localizer.cs` : `Get(clé)` = langue choisie, sinon anglais (`FallbackLanguage = "en"`), sinon la clé.
+  - `DataValidator` : clés hiérarchiques ; `loc/en/` obligatoire ; chaque clé anglaise doit exister dans chaque langue
+    (erreur dans le fichier anglais), en plus des clés `x-loc` ; donc `validate-data` et `tools/check`.
+  - Données : `data/loc/en/ui.json` et `data/loc/fr/ui.json` (menu principal, OK/Annuler) ; `data/loc/.gitkeep` retiré.
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/LocalizationTests.cs` (13, dont les tables
+    du dépôt : aucune clé manquante entre `fr` et `en`), 4 cas ajoutés à `tests/unit/DataValidatorTests.cs` (aucun modifié).
+    Verts. 4 sabotages (sans repli, sans contrôle des clés anglaises, sans hiérarchie, clé retirée de `data/loc/fr`) → rouges.
+
 ## En cours
 - Sprint S0 entièrement dans `main` (clôture : `d8464bb`, PR 7). T-S1-01 fait sur `claude/awesome-wozniak-6skwb4`
   (PR à ouvrir) ; T-S1-02 fait sur `claude/intelligent-cannon-feysf4`, qui contient T-S1-01 (à fusionner après lui) ; T-S1-03 fait sur
@@ -246,7 +258,8 @@
   `claude/admiring-dijkstra-73ztjd`, qui contient T-S1-05 (à fusionner après lui) ; T-S1-07 fait sur
   `claude/peaceful-tesla-8okxkf`, qui contient T-S1-06 (à fusionner après lui) ; T-S1-08 fait sur
   `claude/sleepy-rubin-v11k4t`, qui contient T-S1-07 (à fusionner après lui) ; T-S1-09 fait sur
-  `claude/admiring-lamport-fexrnt`, qui contient T-S1-08 (à fusionner après lui). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
+  `claude/admiring-lamport-fexrnt`, qui contient T-S1-08 (à fusionner après lui) ; T-S1-10 fait sur
+  `claude/amazing-franklin-rr1lk0`, qui contient T-S1-09 (à fusionner après lui). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
 
 ## Décisions prises (utilisateur, 2026-12-02)
 - Protection de `main` non appliquée : GitHub l'exige payante (Pro) pour un dépôt privé. Repoussée ; en
@@ -486,6 +499,17 @@
   hors snapshot de la même liste de mods). Code placé dans `Core.Data` (fabriques internes de `JsonValue`) ; `Mod.API`
   reste vide jusqu'au chargeur de mods (S36).
 - (T-S1-09) Hash des données (en-tête de replay) toujours pas calculé : il dépendra de la liste de mods active (S36).
+- (T-S1-10) Le ticket dit `loc/fr.json` et `loc/en.json` ; gardé la convention de `CLAUDE.md` et de T-S1-08 :
+  `data/loc/<langue>/<nom>.json` (plusieurs fichiers par langue, fusionnés). « `loc/fr.json` » lu comme « la table `fr` ».
+- (T-S1-10) Clés hiérarchiques = objets imbriqués aplatis en clés à points ; une clé à points écrite à plat reste admise
+  (`"a.b"` et `{"a": {"b"}}` sont la même clé : doublon signalé). Ni pluriels, ni genres, ni variables de substitution
+  (ch. 14.5) : à ajouter avec le format de table du pipeline (S12).
+- (T-S1-10) Clé absente partout : `Get` rend la clé elle-même (visible, jamais d'exception à l'écran).
+- (T-S1-10) L'anglais est la référence : une clé anglaise absente d'une autre langue est une erreur de `validate-data`
+  (le repli masquerait l'oubli en jeu) ; une clé présente ailleurs mais absente de l'anglais n'est pas signalée
+  (clé inutilisée : outil `loc-check`, T-S40-04). Une clé `x-loc` et anglaise manquante n'est signalée qu'une fois.
+- (T-S1-10) Un mod ne peut pas encore apporter de clés (`mods/<id>/loc/…` est refusé comme emplacement) : à ouvrir
+  avec le chargeur de mods (S36), par superposition clé par clé sur `loc/<langue>/`.
 
 ## Pièges rencontrés et règles ajoutées à CLAUDE.md
 - (T-S1-06) Sabotage par copie `.bak` puis `mv` : la date d'origine revient, la compilation incrémentale garde le binaire
@@ -541,6 +565,9 @@
   (T-S1-09) fixent l'ensemble chargé. Aucun fichier dans `data/base/` encore : `DataRegistry` n'est utilisé que par les tests.
 
 ## Mesures
+- T-S1-10 : `tools/check` 27 s ; 304 NUnit + 23 FsCheck. 500 lignes ajoutées, dont 388 dans 5 fichiers neufs,
+  5 fichiers existants modifiés (`HANDOFF.md`, `docs/sprints/S1.md`, `sim/Core.Data/CLAUDE.md`,
+  `sim/Core.Data/DataValidator.cs`, `tests/unit/DataValidatorTests.cs`) + note de session.
 - T-S1-09 : `tools/check` 28 s ; 287 NUnit + 23 FsCheck. 591 lignes neuves (3 fichiers), 5 fichiers existants modifiés
   (`HANDOFF.md`, `docs/sprints/S1.md`, `sim/Core.Data/CLAUDE.md`, `sim/Core.Data/DataValidator.cs`,
   `tests/unit/DataValidatorTests.cs`) + note de session.
@@ -585,5 +612,6 @@
 - `dotnet run --project tools/Headless -- validate-data [dossier]` ; `tools/test-validate-data.sh` (~7 s).
 
 ## Prochain ticket recommandé
-T-S1-10 Localisation, d'après `docs/sprints/S1.md` : fixer le format de `loc/` (aujourd'hui objet plat provisoire) et
-décider si un mod peut apporter ses clés. Fusionner d'abord T-S1-01 à T-S1-09 (branches empilées). Une note de session par ticket dans `docs/journal/`.
+T-S1-11 Ligne de commande, d'après `docs/sprints/S1.md` : verbes `replay`, `hash`, `bench` de `Tools.Headless`
+(`validate-data` existe), puis brancher `hash` (graine fixe) dans `tools/check`. Fusionner d'abord T-S1-01 à T-S1-10
+(branches empilées). Une note de session par ticket dans `docs/journal/`.

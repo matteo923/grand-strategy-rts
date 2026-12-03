@@ -28,7 +28,10 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
   scalaires remplacés, `remove` = `id` + `$op` seuls) ; `$op` interdit plus bas ; résultat trié, sans `$op`, empilable.
   `DataValidator` superpose `mods/<id>/<domaine>/<nom>.json` à `base/<domaine>/<nom>.json` (mods en ordre ordinal) et
   valide le résultat. Entier stable d'un identifiant = son rang ordinal dans `DataRegistry` après fusion.
-- (à compléter : localisation T-S1-10)
+- Localisation (T-S1-10) : `data/loc/<langue>/<nom>.json`, objets imbriqués aplatis en clés à points (`ui.menu.quit`),
+  segments de la forme des identifiants. `LocalizationTable.Load` (une langue, clés triées, dichotomie, `MissingKeys`) ;
+  `Localizer.Get` : langue choisie → `en` (`Localizer.FallbackLanguage`) → la clé elle-même, sans allocation.
+  `DataValidator` exige `loc/en/` et chaque clé anglaise (et `x-loc`) dans toutes les langues. Aucun texte en dur.
 
 ## Pièges connus
 - Aucun flottant au parsing : lire les nombres en `Fix` ou en entiers ; ordre de chargement stable.
