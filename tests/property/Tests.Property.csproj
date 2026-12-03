@@ -5,6 +5,7 @@
     <PackageReference Include="FsCheck.NUnit" Version="2.16.6" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../../sim/Core.Data/Core.Data.csproj" />
     <ProjectReference Include="../../sim/Core.Math/Core.Math.csproj" />
     <ProjectReference Include="../../sim/Core.Sim/Core.Sim.csproj" />
   </ItemGroup>

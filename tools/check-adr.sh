@@ -17,6 +17,7 @@ ATTENDUS=(
   "004|JSON;schéma;data/schemas;source;incertain;replace"
   "005|ECS;déterminisme;tests sans éditeur;mods;tableaux"
   "006|licence;usage commercial;assets-licences.csv;Steam"
+  "007|IJsonReader;StrictJsonReader;Fix;double;2020-12"
 )
 
 [ -d "$A" ] || { echo "ÉCHEC : dossier $A absent"; exit 1; }

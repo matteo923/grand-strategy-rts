@@ -12,3 +12,4 @@ remplace (`Statut : remplacé par ADR-NNN`). Format vérifié par `tools/check-a
 | 004 | [Valeurs de jeu en JSON validé par schéma](004-donnees-json-avec-schema.md) | accepté |
 | 005 | [Tableaux maison plutôt que l'ECS d'Unity](005-tableaux-plutot-que-ecs.md) | accepté |
 | 006 | [Politique de licences](006-politique-de-licences.md) | accepté |
+| 007 | [Lecteur JSON maison strict et JSON Schema 2020-12](007-lecteur-json.md) | accepté |
