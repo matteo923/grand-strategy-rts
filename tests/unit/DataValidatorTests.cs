@@ -201,5 +201,65 @@ namespace Tests.Unit
                 reversed.Select(p => p.Key).ToArray(), reversed.Select(p => p.Value).ToArray()).Select(e => e.Message).ToArray();
             Assert.That(actual, Is.EqualTo(expected));
         }
+
+        // T-S1-09 : couches de mods. `mods/<id>/<domaine>/<nom>.json` est superposé à `base/<domaine>/<nom>.json`
+        // (mods dans l'ordre ordinal de leur identifiant), puis le résultat est validé comme la base.
+        private const string ModMerge = "{\"entries\": [\n"
+            + "  {\"id\": \"weapon.ger.mg_34\", \"$op\": \"merge\",\n"
+            + "   \"rounds\": 75}\n"
+            + "]}\n";
+
+        [Test]
+        public void Validate_ModValide_FusionneSansErreur()
+        {
+            Assert.That(ValidateWith("mods/m1/armes/weapons.json", ModMerge), Is.Empty);
+        }
+
+        [Test]
+        public void Validate_ModHorsSchema_SignaleDansLeFichierDuMod()
+        {
+            string[] errors = ValidateWith("mods/m1/armes/weapons.json", ModMerge.Replace("75", "500"));
+            Assert.That(errors, Has.Length.EqualTo(1), string.Join("\n", errors));
+            Assert.That(errors[0], Does.StartWith("data/mods/m1/armes/weapons.json:3:").And.Contain("maximum"));
+        }
+
+        [Test]
+        public void Validate_ModCibleInconnue_Signalee()
+        {
+            string[] errors = ValidateWith("mods/m1/armes/weapons.json", ModMerge.Replace("mg_34", "mg_42"));
+            Assert.That(errors, Has.Length.EqualTo(1), string.Join("\n", errors));
+            Assert.That(errors[0], Does.StartWith("data/mods/m1/armes/weapons.json:2:").And.Contain("weapon.ger.mg_42"));
+        }
+
+        [Test]
+        public void Validate_ModSupprimeUneArmeReferencee_ReferenceCasseeSignalee()
+        {
+            string[] errors = ValidateWith("mods/m1/armes/weapons.json", "{\"entries\": [{\"id\": \"weapon.ger.kar_98k\", \"$op\": \"remove\"}]}\n");
+            Assert.That(errors, Has.Length.EqualTo(1), string.Join("\n", errors));
+            Assert.That(errors[0], Does.StartWith("data/base/unites/units.json:4:").And.Contain("weapon.ger.kar_98k"));
+        }
+
+        [Test]
+        public void Validate_ModSansFichierDeBase_ValideParLeSchemaDeMemeNom()
+        {
+            string added = "{\"entries\": [{\"id\": \"weapon.ita.m91\", \"name\": \"weapon.ger.mg_34.name\", \"rounds\": 0}]}\n";
+            string[] errors = ValidateWith("mods/m1/armes_ita/weapons.json", added);
+            Assert.That(errors, Has.Length.EqualTo(1), string.Join("\n", errors));
+            Assert.That(errors[0], Does.StartWith("data/mods/m1/armes_ita/weapons.json:1:").And.Contain("minimum"));
+        }
+
+        [Test]
+        public void Validate_DeuxMods_AppliquesDansLOrdreOrdinalDeLeurIdentifiant()
+        {
+            SortedDictionary<string, string> files = ValidTree();
+            files["mods/b_readd/armes/weapons.json"] =
+                "{\"entries\": [{\"id\": \"weapon.ger.kar_98k\", \"name\": \"weapon.ger.kar_98k.name\", \"rounds\": 10}]}\n";
+            files["mods/a_remove/armes/weapons.json"] = "{\"entries\": [{\"id\": \"weapon.ger.kar_98k\", \"$op\": \"remove\"}]}\n";
+            Assert.That(Validate(files), Is.Empty);
+            files["mods/c_remove/armes/weapons.json"] = files["mods/a_remove/armes/weapons.json"];
+            files.Remove("mods/a_remove/armes/weapons.json");
+            string[] errors = Validate(files);
+            Assert.That(errors, Has.Some.StartsWith("data/mods/b_readd/armes/weapons.json:1:"));
+        }
     }
 }
