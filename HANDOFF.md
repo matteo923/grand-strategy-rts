@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-03, sprint S1 (dernier ticket : T-S1-10)
+# HANDOFF : état au 2026-12-03, sprint S1 (dernier ticket : T-S1-11)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -249,6 +249,20 @@
     du dépôt : aucune clé manquante entre `fr` et `en`), 4 cas ajoutés à `tests/unit/DataValidatorTests.cs` (aucun modifié).
     Verts. 4 sabotages (sans repli, sans contrôle des clés anglaises, sans hiérarchie, clé retirée de `data/loc/fr`) → rouges.
 
+- T-S1-11 Ligne de commande (branche `claude/festive-ride-fcnea0`, avance rapide sur T-S1-10) :
+  - `tools/Headless/ToyWorld.cs` : simulation jouet du sprint (`ISimulation`), N entités (100 000 par défaut) sur un tore de
+    256 cases ; pas aléatoire (flux `deplacement`), tir au hasard sur une cible tirée au sort, touchée à 8 cases, 3 points de
+    vie, réapparition (flux `tir`) ; commande 1 = téléportation ; entiers seulement, sans allocation par tick ; hash, snapshot.
+  - `tools/Headless/JsonOutput.cs` : un objet JSON par exécution, sur une ligne, culture invariante, hash en hexadécimal (16).
+  - `tools/Headless/Program.cs` : `validate-data [dossier]` (sortie JSON : `root`, `files`, `errors`), `hash`, `bench`
+    (`elapsed_us`, `ns_per_tick`), `replay record <fichier>`, `replay verify <fichier>` ; options `--seed` (ulong décimal,
+    défaut 0), `--ticks` (défaut 100), `--entities` ; codes 0 / 1 (échec) / 2 (usage, message sur stderr).
+  - `tools/check` : l'étape `determinisme` joue la simulation jouet (100 000 entités, graine 1933, 100 ticks) deux fois et
+    compare les hashs ; l'étape `tests` lance `tools/test-headless.sh`. `tools/check` vert en 53 s.
+  - Test d'acceptation (écrit d'abord, rouge : 35 échecs, verbes absents) : `tools/test-headless.sh` (JSON strict, graine,
+    déterminisme, culture, défauts, bench = hash, replay valide / altéré / autre monde / tronqué / absent, validate-data,
+    14 lignes de commande refusées). Vert (~7 s). 2 sabotages (hash des données ignoré, graine mêlée à l'horloge) → rouges.
+
 ## En cours
 - Sprint S0 entièrement dans `main` (clôture : `d8464bb`, PR 7). T-S1-01 fait sur `claude/awesome-wozniak-6skwb4`
   (PR à ouvrir) ; T-S1-02 fait sur `claude/intelligent-cannon-feysf4`, qui contient T-S1-01 (à fusionner après lui) ; T-S1-03 fait sur
@@ -259,7 +273,8 @@
   `claude/peaceful-tesla-8okxkf`, qui contient T-S1-06 (à fusionner après lui) ; T-S1-08 fait sur
   `claude/sleepy-rubin-v11k4t`, qui contient T-S1-07 (à fusionner après lui) ; T-S1-09 fait sur
   `claude/admiring-lamport-fexrnt`, qui contient T-S1-08 (à fusionner après lui) ; T-S1-10 fait sur
-  `claude/amazing-franklin-rr1lk0`, qui contient T-S1-09 (à fusionner après lui). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
+  `claude/amazing-franklin-rr1lk0`, qui contient T-S1-09 (à fusionner après lui) ; T-S1-11 fait sur
+  `claude/festive-ride-fcnea0`, qui contient T-S1-10 (à fusionner après lui). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
 
 ## Décisions prises (utilisateur, 2026-12-02)
 - Protection de `main` non appliquée : GitHub l'exige payante (Pro) pour un dépôt privé. Repoussée ; en
@@ -510,6 +525,20 @@
   (clé inutilisée : outil `loc-check`, T-S40-04). Une clé `x-loc` et anglaise manquante n'est signalée qu'une fois.
 - (T-S1-10) Un mod ne peut pas encore apporter de clés (`mods/<id>/loc/…` est refusé comme emplacement) : à ouvrir
   avec le chargeur de mods (S36), par superposition clé par clé sur `loc/<langue>/`.
+- (T-S1-11) Simulation jouet placée dans `Tools.Headless` (pas dans `sim/`) : ce n'est pas du code de jeu et le package
+  Unity n'en a pas besoin. Revers : les analyseurs GSR0001/RS0030 ne la couvrent pas (vérifiée à la main : entiers, PCG32).
+  T-S1-12 pourra la référencer depuis `tests/` ou la déplacer (`sim/Sim.Tactical/Toy/`) si la CI Windows l'exige.
+- (T-S1-11) Constantes de la simulation jouet (tore 256, portée 8, 1 tir sur 16, 3 PV) et de l'outil (100 ticks, point de
+  contrôle tous les 100 ticks, une commande tous les 10 ticks) dans le code : paramètres techniques d'un banc, pas des
+  valeurs de jeu ; elles entrent dans `ToyWorld.DataHash` (en-tête de replay).
+- (T-S1-11) Sortie JSON pour tous les verbes, sans option `--json` ; `validate-data` ne sort plus de texte (le message
+  `fichier:ligne:colonne` est dans `errors`). Erreurs d'usage en texte sur stderr, code 2.
+- (T-S1-11) `--seed` refusé là où il n'a pas de sens (`validate-data`, `replay verify` : graine lue dans l'en-tête).
+  `replay verify` a besoin de `--entities` (absent de l'en-tête) : un autre nombre donne `DataHashMismatch`.
+- (T-S1-11) `bench` lit l'horloge (`Stopwatch`) pour mesurer : seul verbe dont la sortie varie ; référence et seuil de
+  régression avec T-S1-13. Pas de verbe `simulate` (absent des tickets de S1).
+- (T-S1-11) Cas « + » de `tools/test-sprint-s0.sh` désormais OK (Headless dans `tools/check`) mais toujours non bloquant :
+  le rendre bloquant modifie un test existant, laissé à une décision humaine.
 
 ## Pièges rencontrés et règles ajoutées à CLAUDE.md
 - (T-S1-06) Sabotage par copie `.bak` puis `mv` : la date d'origine revient, la compilation incrémentale garde le binaire
@@ -610,8 +639,9 @@
 - `tools/check` (tout, ~30 s à chaud dans le conteneur cloud) ; `tools/test-sprint-s0.sh` (critères du sprint, ~35 s) ; `tools/check-adr.sh` (ADR, < 1 s) ; `tools/check-modeles.sh` (gabarits, < 1 s) ; `tools/check-licences.py` (registre, < 1 s) ; `tools/test-licences.sh` (~1 s) ; `tools/test-capture.sh` (~1 s) ; `tools/check-png.py <png>` ; `tools/check-design-docs.sh <source>` (copie conforme) ; `tools/test-check.sh` (test du script, ~50 s) ; `tools/test-analyseurs.sh` (~12 s).
 - `dotnet build sim/Sim.sln -warnaserror` puis `dotnet test sim/Sim.sln --no-build`.
 - `dotnet run --project tools/Headless -- validate-data [dossier]` ; `tools/test-validate-data.sh` (~7 s).
+- `dotnet run --project tools/Headless -- hash|bench [--seed N] [--ticks N] [--entities N]` ;
+  `… -- replay record|verify <fichier>` ; `tools/test-headless.sh` (~7 s).
 
 ## Prochain ticket recommandé
-T-S1-11 Ligne de commande, d'après `docs/sprints/S1.md` : verbes `replay`, `hash`, `bench` de `Tools.Headless`
-(`validate-data` existe), puis brancher `hash` (graine fixe) dans `tools/check`. Fusionner d'abord T-S1-01 à T-S1-10
-(branches empilées). Une note de session par ticket dans `docs/journal/`.
+T-S1-12 Harnais de déterminisme, d'après `docs/sprints/S1.md` : 100 exécutions de `ToyWorld` (avec et sans parallélisme),
+matrice CI Windows + Linux comparant la sortie de `hash`. Fusionner d'abord T-S1-01 à T-S1-11 (branches empilées).

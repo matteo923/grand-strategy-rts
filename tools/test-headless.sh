@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# T-S1-11 : test d'acceptation de la ligne de commande Tools.Headless : verbes validate-data, replay, hash et bench,
+# sortie JSON (un document par exécution, sur stdout), option --seed, codes de sortie 0 (succès), 1 (échec), 2 (usage).
+# Usage : tools/test-headless.sh   (code 0 = vert, ~10 s)
+set -u -o pipefail
+cd "$(git rev-parse --show-toplevel)" || exit 1
+export DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+echecs=0
+ko() { echo "ÉCHEC : $*"; echecs=$((echecs + 1)); }
+
+dotnet build tools/Headless -warnaserror -v quiet -nologo >/dev/null || { echo "ÉCHEC : build de Tools.Headless"; exit 1; }
+dll=$(ls artifacts/bin/Tools.Headless/debug/Tools.Headless.dll 2>/dev/null) || { echo "ÉCHEC : Tools.Headless.dll absent"; exit 1; }
+th() { dotnet "$dll" "$@"; }
+# champ <json> <clé> : valeur d'un champ racine (JSON strict exigé, sinon ÉCHEC).
+champ() { python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(d[sys.argv[2]])' "$1" "$2" 2>/dev/null; }
+json_ok() { python3 -c 'import json,sys; json.loads(sys.argv[1])' "$1" 2>/dev/null; }
+usage() { # usage <description> <args…> : la ligne de commande doit être refusée avec le code 2.
+  local d=$1 c
+  shift
+  th "$@" >/dev/null 2>&1
+  c=$?
+  [ $c -eq 2 ] || ko "$d : code $c (attendu 2)"
+}
+
+petit=(--entities 1000 --ticks 50)
+
+# 1. hash : JSON, graine reprise, hash hexadécimal de 16 chiffres, déterministe, sensible à la graine et aux ticks.
+a=$(th hash --seed 42 "${petit[@]}") || ko "hash : code non nul"
+json_ok "$a" || ko "hash : sortie non JSON ($a)"
+[ "$(champ "$a" verb)" = hash ] || ko "hash : champ verb ($a)"
+[ "$(champ "$a" seed)" = 42 ] || ko "hash : champ seed ($a)"
+[ "$(champ "$a" ticks)" = 50 ] || ko "hash : champ ticks ($a)"
+[ "$(champ "$a" entities)" = 1000 ] || ko "hash : champ entities ($a)"
+h=$(champ "$a" hash)
+[[ "$h" =~ ^[0-9a-f]{16}$ ]] || ko "hash : hash non hexadécimal sur 16 chiffres ($h)"
+b=$(th hash --seed 42 "${petit[@]}")
+[ "$a" = "$b" ] || ko "hash : deux exécutions diffèrent"
+b=$(export LC_ALL=fr_FR.UTF-8 LANG=fr_FR.UTF-8 DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=0 2>/dev/null; th hash --seed 42 "${petit[@]}" 2>/dev/null)
+[ "$a" = "$b" ] || ko "hash : la culture change la sortie"
+[ "$(champ "$(th hash --seed 43 "${petit[@]}")" hash)" != "$h" ] || ko "hash : autre graine, même hash"
+[ "$(champ "$(th hash --seed 42 --entities 1000 --ticks 51)" hash)" != "$h" ] || ko "hash : autre nombre de ticks, même hash"
+[ "$(champ "$(th hash --seed 18446744073709551615 "${petit[@]}")" seed)" = 18446744073709551615 ] || ko "hash : graine 64 bits"
+d=$(th hash --ticks 2) || ko "hash : valeurs par défaut refusées"
+[ "$(champ "$d" entities)" = 100000 ] || ko "hash : 100 000 entités par défaut (objectif du sprint) ($d)"
+[ "$(champ "$d" seed)" = 0 ] || ko "hash : graine 0 par défaut ($d)"
+
+# 2. bench : JSON, même hash que hash, durées entières positives.
+c=$(th bench --seed 42 "${petit[@]}") || ko "bench : code non nul"
+json_ok "$c" || ko "bench : sortie non JSON ($c)"
+[ "$(champ "$c" verb)" = bench ] || ko "bench : champ verb ($c)"
+[ "$(champ "$c" hash)" = "$h" ] || ko "bench : hash différent de celui de hash ($c)"
+[[ "$(champ "$c" elapsed_us)" =~ ^[1-9][0-9]*$ ]] || ko "bench : elapsed_us ($c)"
+[[ "$(champ "$c" ns_per_tick)" =~ ^[1-9][0-9]*$ ]] || ko "bench : ns_per_tick ($c)"
+
+# 3. replay : enregistrement puis vérification ; hash final = hash ; commande altérée, entités différentes,
+#    fichier tronqué ou absent : échec (code 1) en JSON.
+r="$tmp/partie.gsrp"
+e=$(th replay record "$r" --seed 42 "${petit[@]}") || ko "replay record : code non nul ($e)"
+json_ok "$e" || ko "replay record : sortie non JSON ($e)"
+[ "$(champ "$e" hash)" = "$h" ] || ko "replay record : hash final différent de hash ($e)"
+[ "$(champ "$e" commands)" -gt 0 ] 2>/dev/null || ko "replay record : aucune commande enregistrée ($e)"
+v=$(th replay verify "$r" --entities 1000) || ko "replay verify : replay valide refusé ($v)"
+json_ok "$v" || ko "replay verify : sortie non JSON ($v)"
+[ "$(champ "$v" status)" = Ok ] || ko "replay verify : statut ($v)"
+[ "$(champ "$v" seed)" = 42 ] || ko "replay verify : graine lue dans l'en-tête ($v)"
+[ "$(champ "$v" tick)" = 50 ] || ko "replay verify : tick de fin ($v)"
+v=$(th replay verify "$r" --entities 999) && ko "replay verify : autre nombre d'entités accepté"
+[ "$(champ "$v" status)" = DataHashMismatch ] || ko "replay verify : autre nombre d'entités ($v)"
+cp "$r" "$tmp/altere.gsrp"
+# En-tête de 44 octets, puis commandes de 52 octets ; l'argument A de la première commande est à l'octet 20.
+printf '\x07' | dd of="$tmp/altere.gsrp" bs=1 seek=$((44 + 20 + 1)) conv=notrunc status=none
+v=$(th replay verify "$tmp/altere.gsrp" --entities 1000) && ko "replay verify : commande altérée acceptée"
+[ "$(champ "$v" status)" = HashMismatch ] || ko "replay verify : commande altérée ($v)"
+head -c 30 "$r" >"$tmp/tronque.gsrp"
+v=$(th replay verify "$tmp/tronque.gsrp" --entities 1000)
+[ $? -eq 1 ] || ko "replay verify : fichier tronqué, code attendu 1"
+json_ok "$v" && [ -n "$(champ "$v" error)" ] || ko "replay verify : fichier tronqué sans erreur JSON ($v)"
+v=$(th replay verify "$tmp/absent.gsrp")
+[ $? -eq 1 ] || ko "replay verify : fichier absent, code attendu 1"
+json_ok "$v" || ko "replay verify : fichier absent, sortie non JSON ($v)"
+
+# 4. validate-data : JSON, liste d'erreurs vide sur data/, non vide sur une référence cassée.
+f=$(th validate-data data) || ko "validate-data : data/ refusé ($f)"
+json_ok "$f" || ko "validate-data : sortie non JSON ($f)"
+python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["verb"]=="validate-data" and d["errors"]==[] and d["files"]>0' \
+  "$f" 2>/dev/null || ko "validate-data : champs verb, files, errors ($f)"
+mkdir -p "$tmp/data/schemas" "$tmp/data/base/x" "$tmp/data/loc/en"
+echo '{"$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object", "properties": {"entries": {"type": "array", "items": {"type": "object",
+  "properties": {"id": {"type": "string"}, "cible": {"type": "string", "x-ref": "unit"}}}}}}' >"$tmp/data/schemas/t.schema.json"
+printf '{"entries": [\n {"id": "unit.ger.a", "cible": "unit.ger.b"}\n]}\n' >"$tmp/data/base/x/t.json"
+f=$(th validate-data "$tmp/data") && ko "validate-data : référence cassée acceptée"
+python3 -c 'import json,sys; e=json.loads(sys.argv[1])["errors"]; assert len(e)==1 and "t.json:2:" in e[0]' \
+  "$f" 2>/dev/null || ko "validate-data : erreur JSON sans fichier:ligne ($f)"
+
+# 5. Lignes de commande incorrectes : code 2.
+usage "sans verbe"
+usage "verbe inconnu" simulate-tout
+usage "option inconnue" hash --vitesse 3
+usage "graine non numérique" hash --seed abc
+usage "graine négative" hash --seed -1
+usage "graine trop grande" hash --seed 18446744073709551616
+usage "graine sans valeur" hash --seed
+usage "ticks négatifs" hash --ticks -5
+usage "zéro entité" hash --entities 0
+usage "option en double" hash --seed 1 --seed 2
+usage "--seed sur validate-data" validate-data data --seed 3
+usage "replay sans sous-verbe" replay
+usage "replay verify sans fichier" replay verify
+usage "--seed sur replay verify (graine du fichier)" replay verify "$r" --seed 3
+
+[ $echecs -eq 0 ] && echo "test-headless : OK" || { echo "test-headless : $echecs échec(s)"; exit 1; }
