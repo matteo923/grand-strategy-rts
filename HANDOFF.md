@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-06, sprint S1 (dernier ticket : T-S1-12)
+# HANDOFF : état au 2026-12-06, sprint S1 (dernier ticket : T-S1-13)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -281,6 +281,24 @@
     faux Headless divergent selon les threads, d'un processus à l'autre ou au replay). Vert (~25 s). 3 sabotages de
     `ToyWorld` (flux partagé entre partitions, dégâts appliqués pendant la visée parallèle, partitions = threads) → harnais rouge.
 
+- T-S1-13 Bancs d'essai (branche `claude/eloquent-meitner-zv4455`, avance rapide sur T-S1-12) :
+  - `tests/perf/scenarios.json` : scénarios fixes (`jouet_100k` : graine 1933, 100 000 entités x 20 ticks ; `jouet_combat` :
+    graine 0, 20 000 x 200), 15 parties chacun, `tolerance_percent` = 10. `tests/perf/baseline.<machine>.json` : référence
+    (meilleure durée par tick et hash de chaque scénario) ; une seule pour l'instant, celle du conteneur cloud
+    (`linux-x64-intel-r-xeon-r-processor-2-10ghz-4c`).
+  - `Tools.Headless bench --repeat N` (défaut 1) : N parties dans le même processus, meilleure durée retenue, champ `repeat` ;
+    hashs différents d'une partie à l'autre → code 1.
+  - `tools/perf.py [--update] [--dir D] [--machine ID]` : joue les scénarios, compare à la référence de la machine courante
+    (identifiant `<système>-<arch>-<processeur>-<n>c`) ; rouge si un scénario est plus lent de plus de 10 % (entiers :
+    `mesure x 100 > référence x 110`), si son hash a changé ou si la référence est incomplète, périmée ou mal formée.
+    Sans référence pour la machine : mesures affichées, comparaison sautée. `--update` écrit la référence.
+  - `tools/check` : l'étape `perf` lance `tools/perf.py` (puis le budget de durée) ; l'étape `tests` lance `tools/test-perf.sh`.
+  - Test d'acceptation (écrit d'abord, rouge : 32 échecs, `perf.py` et `--repeat` absents) : `tools/test-perf.sh` (fichiers
+    du dépôt, `--repeat`, faux Headless : égalité, +9 %, +10 % tout juste vert, +11 % et +10,05 % rouges, plus rapide vert,
+    hash changé, Headless en panne, machine sans référence, référence incomplète, inconnue, mal formée ou non entière,
+    tolérance lue dans le fichier, `--update` puis comparaison). Vert (~10 s). 2 sabotages de `perf.py` (seuil x 2, hash
+    ignoré) → test rouge ; ralentissement réel injecté dans `ToyWorld` (+31 %) → `tools/perf.py` rouge sur les deux scénarios.
+
 ## En cours
 - Sprint S0 entièrement dans `main` (clôture : `d8464bb`, PR 7). T-S1-01 fait sur `claude/awesome-wozniak-6skwb4`
   (PR à ouvrir) ; T-S1-02 fait sur `claude/intelligent-cannon-feysf4`, qui contient T-S1-01 (à fusionner après lui) ; T-S1-03 fait sur
@@ -293,7 +311,8 @@
   `claude/admiring-lamport-fexrnt`, qui contient T-S1-08 (à fusionner après lui) ; T-S1-10 fait sur
   `claude/amazing-franklin-rr1lk0`, qui contient T-S1-09 (à fusionner après lui) ; T-S1-11 fait sur
   `claude/festive-ride-fcnea0`, qui contient T-S1-10 (à fusionner après lui) ; T-S1-12 fait sur
-  `claude/loving-hamilton-r8voew`, qui contient T-S1-11 (à fusionner après lui). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
+  `claude/loving-hamilton-r8voew`, qui contient T-S1-11 (à fusionner après lui) ; T-S1-13 fait sur
+  `claude/eloquent-meitner-zv4455`, qui contient T-S1-12 (à fusionner après lui). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
 
 ## Décisions prises (utilisateur, 2026-12-02)
 - Protection de `main` non appliquée : GitHub l'exige payante (Pro) pour un dépôt privé. Repoussée ; en
@@ -578,6 +597,21 @@
 - (T-S1-12) Taille : ~490 lignes ajoutées (dont 161 dans les deux scripts neufs et 34 de note) ; 5 fichiers de code, test ou CI existants modifiés (`ToyWorld.cs`, `Program.cs`,
   `tools/check`, `ci.yml`, `tools/check-ci.sh`) + documentation (`CLAUDE.md`, `tools/Headless/CLAUDE.md`, `HANDOFF.md`,
   `docs/sprints/S1.md`), au-delà de 6 fichiers si on compte la documentation. Le job Windows n'a pas encore tourné.
+- (T-S1-13) Emplacement : option par défaut du brief, `tests/perf/baseline.<plateforme>.json`, où « plateforme » = machine
+  (système, architecture, modèle et nombre de processeurs) : une durée ne se compare qu'à la même machine. Les runners CI
+  changent de processeur : sans référence pour eux, la comparaison est sautée (message, code 0). Le vrai contrôle se fait
+  sur la machine qui a une référence ; la nocturne à référence fixe (ch. 15, T-S38-01) et la machine de référence (ch. 15)
+  restent à décider. Si un runner tombe sur le même processeur que le conteneur, il sera comparé (risque de faux rouge).
+- (T-S1-13) Mesure = meilleure durée de N parties courtes dans un même processus (`bench --repeat`), et non la médiane
+  glissante du ch. 15 : sur le conteneur, d'un processus à l'autre, une partie longue varie de ±15 % (seuil de 10 %
+  inutilisable) ; le minimum de 15 parties courtes varie de ±3 à 5 %. Build Debug (celui de `tools/check`), pas Release.
+- (T-S1-13) Pas de dépassement automatique : un gain ne réécrit pas la référence ; `tools/perf.py --update` à la main, dans
+  la PR qui explique le gain ou le changement de hash (la référence est traitée comme un golden). Seuil (10 %) dans
+  `tests/perf/scenarios.json`, pas dans le code. Banc en Python (comme `validate-data.py`, `check-licences.py`), pas en NUnit.
+- (T-S1-13) Seule la simulation jouet est mesurée (aucun autre système n'existe). Débits de `StateHasher` et du lecteur JSON
+  (« banc T-S1-13 » dans les mesures de T-S1-04 et T-S1-07) non mesurés : à ajouter comme scénarios quand un verbe les expose.
+- (T-S1-13) Taille : ~360 lignes ajoutées ; 5 fichiers existants modifiés (`Program.cs`, `tools/check`, `CLAUDE.md`,
+  `tools/Headless/CLAUDE.md`, `HANDOFF.md`) + `docs/sprints/S1.md` (statut) ; `tests/perf/.gitkeep` supprimé (dossier non vide).
 
 ## Pièges rencontrés et règles ajoutées à CLAUDE.md
 - (T-S1-06) Sabotage par copie `.bak` puis `mv` : la date d'origine revient, la compilation incrémentale garde le binaire
@@ -633,6 +667,8 @@
   (T-S1-09) fixent l'ensemble chargé. Aucun fichier dans `data/base/` encore : `DataRegistry` n'est utilisé que par les tests.
 
 ## Mesures
+- T-S1-13 : `tools/check` 96 s (dont `tools/perf.py` 4 s, `tools/test-perf.sh` ~10 s). Référence du conteneur : `jouet_100k`
+  4,97 ms par tick, `jouet_combat` 0,87 ms ; trois passages successifs entre -3,3 % et +4,0 %.
 - T-S1-12 : `tools/check` 75 s (tests 41 s dont `test-determinisme.sh` ~25 s ; déterminisme 16 s dont harnais 7 s) ;
   `tools/test-check.sh` 115 s. `ToyWorld` 100 000 entités : ~6 ms par tick ; 20 000 x 2 000 ticks : 2,3 s sans
   parallélisme. 304 NUnit + 23 FsCheck (inchangés).
@@ -684,8 +720,10 @@
 - `dotnet run --project tools/Headless -- hash|bench [--seed N] [--ticks N] [--entities N]` ;
   `… -- replay record|verify <fichier>` ; `tools/test-headless.sh` (~7 s). Option `--threads N` (T-S1-12).
 - `tools/determinisme.sh [--threads N]` (harnais, ~7 s, après build) ; `tools/test-determinisme.sh` (~25 s).
+- `tools/perf.py [--update]` (bancs d'essai, ~5 s, après build) ; `tools/test-perf.sh` (~10 s). `bench --repeat N`.
 
 ## Prochain ticket recommandé
-T-S1-13 Bancs d'essai, d'après `docs/sprints/S1.md` : mesures dans `tests/perf/`, référence JSON, échec au-delà de 10 %
-de régression ; remplacer l'étape `perf` provisoire de `tools/check`. Vérifier d'abord que les jobs `hash` (Windows) et
-`hash-comparaison` de T-S1-12 sont verts sur GitHub. Fusionner d'abord T-S1-01 à T-S1-12 (branches empilées).
+Clôture du sprint S1 : `tools/test-sprint-s1.sh` (100 exécutions, Windows = Linux, replay d'un million de ticks, référence
+cassée détectée), démo, décisions à valider. Vérifier d'abord la CI de T-S1-12 et T-S1-13 sur GitHub (jobs `hash`,
+`hash-comparaison`, message « aucune référence » attendu dans l'étape `perf` du job `dotnet`). Fusionner T-S1-01 à
+T-S1-13 dans l'ordre (branches empilées).

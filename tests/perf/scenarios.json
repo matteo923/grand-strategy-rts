@@ -1,0 +1,8 @@
+{
+  "description": "T-S1-13 : scénarios fixes des bancs d'essai (tools/perf.py). Chaque scénario joue la simulation jouet `repeat` fois dans un même processus (Tools.Headless bench --repeat) et garde la meilleure durée par tick ; parties courtes et nombreuses, car le bruit de la machine ne fait que ralentir. Échec au-delà de tolerance_percent de régression (roadmap, ch. 15 et T-S1-13).",
+  "tolerance_percent": 10,
+  "scenarios": [
+    {"id": "jouet_100k", "seed": 1933, "entities": 100000, "ticks": 20, "repeat": 15},
+    {"id": "jouet_combat", "seed": 0, "entities": 20000, "ticks": 200, "repeat": 15}
+  ]
+}

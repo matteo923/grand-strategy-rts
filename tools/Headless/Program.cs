@@ -14,7 +14,7 @@ namespace Tools.Headless
     /// Point d'entrée de <c>Tools.Headless</c> (T-S1-08, T-S1-11). Verbes :
     /// <c>validate-data [dossier]</c> ; <c>hash</c> et <c>bench</c> [<c>--seed</c> <c>--ticks</c> <c>--entities</c>
     /// <c>--threads</c>] ; <c>replay record &lt;fichier&gt;</c> [mêmes options] ; <c>replay verify &lt;fichier&gt;</c>
-    /// [<c>--entities</c> <c>--threads</c>]. <c>--threads</c> (T-S1-12, défaut 1) ne change que la vitesse, jamais le hash.
+    /// [<c>--entities</c> <c>--threads</c>]. <c>bench</c> accepte aussi <c>--repeat</c> (T-S1-13, défaut 1). <c>--threads</c> (T-S1-12, défaut 1) ne change que la vitesse, jamais le hash.
     /// Une ligne JSON sur la sortie standard (<see cref="JsonOutput"/>) ; code 0 (succès), 1 (échec : données
     /// invalides, replay divergent ou illisible), 2 (ligne de commande incorrecte, message sur la sortie d'erreur).
     /// Seul <c>bench</c> lit une horloge, pour mesurer : jamais pour simuler.
@@ -30,7 +30,8 @@ namespace Tools.Headless
 
         private const string Usage =
             "usage : Tools.Headless validate-data [dossier]\n"
-            + "       Tools.Headless hash|bench [--seed N] [--ticks N] [--entities N] [--threads N]\n"
+            + "       Tools.Headless hash [--seed N] [--ticks N] [--entities N] [--threads N]\n"
+            + "       Tools.Headless bench [--seed N] [--ticks N] [--entities N] [--threads N] [--repeat N]\n"
             + "       Tools.Headless replay record <fichier> [--seed N] [--ticks N] [--entities N] [--threads N]\n"
             + "       Tools.Headless replay verify <fichier> [--entities N] [--threads N]";
 
@@ -60,9 +61,9 @@ namespace Tools.Headless
                     var vd = Options.Parse(args, 1, 1);
                     return ValidateData(vd.Positional.Count == 1 ? vd.Positional[0] : "data");
                 case "hash":
+                    return Hash(Options.Parse(args, 1, 0, "--seed", "--ticks", "--entities", "--threads"));
                 case "bench":
-                    var o = Options.Parse(args, 1, 0, "--seed", "--ticks", "--entities", "--threads");
-                    return verb == "hash" ? Hash(o) : Bench(o);
+                    return Bench(Options.Parse(args, 1, 0, "--seed", "--ticks", "--entities", "--threads", "--repeat"));
                 case "replay":
                     string sub = args.Length > 1 ? args[1] : throw new UsageException("replay : record ou verify attendu");
                     if (sub == "record")
@@ -86,14 +87,30 @@ namespace Tools.Headless
             return 0;
         }
 
+        /// <summary>
+        /// T-S1-13 : <c>--repeat N</c> joue N parties dans le même processus et garde la plus courte (le bruit de la
+        /// machine ne fait que ralentir) ; les N hashs doivent être égaux.
+        /// </summary>
         private static int Bench(Options o)
         {
-            var stopwatch = Stopwatch.StartNew();
-            var world = Play(o, out _);
-            stopwatch.Stop();
-            long elapsed100ns = System.Math.Max(1, stopwatch.Elapsed.Ticks);
+            long elapsed100ns = long.MaxValue;
+            ulong hash = 0;
+            for (int i = 0; i < o.Repeat; i++)
+            {
+                var stopwatch = Stopwatch.StartNew();
+                var world = Play(o, out _);
+                stopwatch.Stop();
+                elapsed100ns = System.Math.Min(elapsed100ns, System.Math.Max(1, stopwatch.Elapsed.Ticks));
+                ulong h = world.Hash();
+                if (i > 0 && h != hash)
+                {
+                    return Fail("bench", $"partie {i + 1} : hash différent de la première");
+                }
+                hash = h;
+            }
             Console.WriteLine(Describe("bench", o)
-                .AddHash("hash", world.Hash())
+                .Add("repeat", o.Repeat)
+                .AddHash("hash", hash)
                 .Add("elapsed_us", System.Math.Max(1, elapsed100ns / 10))
                 .Add("ns_per_tick", System.Math.Max(1, elapsed100ns * 100 / System.Math.Max(1, o.Ticks))));
             return 0;
@@ -244,6 +261,8 @@ namespace Tools.Headless
 
             public int Threads { get; private set; } = 1;
 
+            public int Repeat { get; private set; } = 1;
+
             public static Options Parse(string[] args, int start, int maxPositional, params string[] allowed)
             {
                 var o = new Options();
@@ -278,6 +297,10 @@ namespace Tools.Headless
                     else if (a == "--ticks")
                     {
                         o.Ticks = n <= long.MaxValue ? (long)n : throw new UsageException($"{a} : trop grand");
+                    }
+                    else if (a == "--repeat")
+                    {
+                        o.Repeat = n >= 1 && n <= int.MaxValue ? (int)n : throw new UsageException($"{a} : entre 1 et {int.MaxValue}");
                     }
                     else if (a == "--threads")
                     {

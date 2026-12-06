@@ -6,7 +6,8 @@ Ligne de commande hors Unity (T-S1-08, T-S1-11). Règles générales :
 ## Rôle
 - Ligne de commande : `simulate`, `calibrate`, `validate-data`, `bake-map`, `replay`, `hash`, `bench`.
 - Faits (S1) : `validate-data [dossier]`, `hash`, `bench`, `replay record|verify <fichier>` ; options `--seed`,
-  `--ticks`, `--entities`, `--threads` (T-S1-12 : vitesse seulement, jamais le hash). Les autres verbes arrivent avec
+  `--ticks`, `--entities`, `--threads` (T-S1-12 : vitesse seulement, jamais le hash) ; `bench --repeat N` (T-S1-13 :
+  N parties, meilleure durée retenue, hash identique exigé). Les autres verbes arrivent avec
   leurs systèmes.
 
 ## Dépendances
@@ -28,6 +29,7 @@ Ligne de commande hors Unity (T-S1-08, T-S1-11). Règles générales :
 
 ## Tests
 - `tools/test-headless.sh` (verbes, JSON, codes, replay altéré) et `tools/test-validate-data.sh`, lancés par `tools/check` ;
-  l'étape `determinisme` de `tools/check` lance le harnais `tools/determinisme.sh` (test : `tools/test-determinisme.sh`).
+  l'étape `determinisme` de `tools/check` lance le harnais `tools/determinisme.sh` (test : `tools/test-determinisme.sh`) ;
+  l'étape `perf` lance les bancs `tools/perf.py` (scénarios et références dans `tests/perf/`, test : `tools/test-perf.sh`).
 - Parallélisme : une étape parallèle n'écrit que dans sa partition et ne tire que sur ses flux ; tout effet sur une autre
   entité passe par un tampon appliqué ensuite dans un ordre fixe. Le nombre de partitions ne dépend jamais des threads.
