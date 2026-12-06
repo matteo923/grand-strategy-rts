@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-06, sprint S1 (dernier ticket : T-S1-13)
+# HANDOFF : état au 2026-12-06, sprint S1 clos (dernier ticket : T-S1-13)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -299,20 +299,29 @@
     tolérance lue dans le fichier, `--update` puis comparaison). Vert (~10 s). 2 sabotages de `perf.py` (seuil x 2, hash
     ignoré) → test rouge ; ralentissement réel injecté dans `ToyWorld` (+31 %) → `tools/perf.py` rouge sur les deux scénarios.
 
+- Clôture du sprint S1 (même branche, après T-S1-13) :
+  - Bilan : T-S1-01 à T-S1-12 dans `main` (PR 9 à 13, CI verte ; run 47690233591 sur `main` : six jobs verts, dont
+    « Hash identique sous Windows et Linux ») ; T-S1-13 : CI verte (run 47692115474), étape `perf` du job `dotnet` :
+    « aucune référence pour la machine linux-x64-intel-r-xeon-r-platinum-8573c-2c : comparaison sautée », comme prévu.
+  - Test d'acceptation du sprint : `tools/test-sprint-s1.sh` (écrit depuis la spec, ~3 min, hors `tools/check`). Vert :
+    1) 100 processus, 100 000 entités, 1 à 4 threads → un seul hash ; 2) harnais local vert, matrice CI contrôlée par
+    `check-ci.sh`, dernier job CI de comparaison Windows / Linux relu par `gh api` (vert) ; 3) replay d'un million de
+    ticks (16 entités, 10 000 points de contrôle) enregistré et vérifié, octet altéré détecté ; 4) référence cassée →
+    `validate-data` code 1, `units.json:3`. Objectif : snapshot rechargé (ci-dessous), `validate-data data` et `tools/check` verts.
+  - Écart comblé : « se recharge depuis un snapshot » n'était prouvé que sur la `ToySimulation` des tests NUnit. Ajout de
+    `hash --reload-at K` (`tools/Headless/Program.cs`) : snapshot au tick K, chargé dans un monde neuf construit avec une
+    autre graine, puis la partie continue ; même hash qu'une partie sans coupure (100 000 entités, 4 threads). Sabotage
+    (snapshot non chargé) → rouge.
+  - Démo (< 3 min) : 1) `dotnet run --project tools/Headless -- hash --seed 1933 --ticks 60` puis la même avec
+    `--reload-at 30 --threads 4` : même hash ; 2) `… -- replay record /tmp/r.gsrp --entities 16 --ticks 1000000` puis
+    `replay verify` : `Ok` ; 3) sur GitHub, Actions → run 47690233591 : jobs « Hash de la simulation jouet » Windows et
+    Linux, puis « Hash identique sous Windows et Linux » ; 4) `tools/perf.py` (bancs, écart à la référence) ;
+    5) sabotage : `"weapon": "weapon.ger.mg_42"` dans un arbre de données → `validate-data` rouge avec `fichier:ligne`.
+
 ## En cours
-- Sprint S0 entièrement dans `main` (clôture : `d8464bb`, PR 7). T-S1-01 fait sur `claude/awesome-wozniak-6skwb4`
-  (PR à ouvrir) ; T-S1-02 fait sur `claude/intelligent-cannon-feysf4`, qui contient T-S1-01 (à fusionner après lui) ; T-S1-03 fait sur
-  `claude/wonderful-goldberg-d98fd4`, qui contient T-S1-02 (à fusionner après lui) ; T-S1-04 fait sur
-  `claude/jolly-wright-bfo4hs`, qui contient T-S1-03 (à fusionner après lui) ; T-S1-05 fait sur
-  `claude/friendly-galileo-7a90le`, qui contient T-S1-04 (à fusionner après lui) ; T-S1-06 fait sur
-  `claude/admiring-dijkstra-73ztjd`, qui contient T-S1-05 (à fusionner après lui) ; T-S1-07 fait sur
-  `claude/peaceful-tesla-8okxkf`, qui contient T-S1-06 (à fusionner après lui) ; T-S1-08 fait sur
-  `claude/sleepy-rubin-v11k4t`, qui contient T-S1-07 (à fusionner après lui) ; T-S1-09 fait sur
-  `claude/admiring-lamport-fexrnt`, qui contient T-S1-08 (à fusionner après lui) ; T-S1-10 fait sur
-  `claude/amazing-franklin-rr1lk0`, qui contient T-S1-09 (à fusionner après lui) ; T-S1-11 fait sur
-  `claude/festive-ride-fcnea0`, qui contient T-S1-10 (à fusionner après lui) ; T-S1-12 fait sur
-  `claude/loving-hamilton-r8voew`, qui contient T-S1-11 (à fusionner après lui) ; T-S1-13 fait sur
-  `claude/eloquent-meitner-zv4455`, qui contient T-S1-12 (à fusionner après lui). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
+- Sprint S1 clos (jalon M0). T-S1-01 à T-S1-12 dans `main` (PR 9 à 13) ; T-S1-13 et la clôture sur
+  `claude/eloquent-meitner-zv4455`, PR vers `main` (fusion « Rebase and merge » après CI verte). Les autres branches
+  `claude/*` sont dépassées et peuvent être supprimées.
 
 ## Décisions prises (utilisateur, 2026-12-02)
 - Protection de `main` non appliquée : GitHub l'exige payante (Pro) pour un dépôt privé. Repoussée ; en
@@ -610,6 +619,11 @@
   `tests/perf/scenarios.json`, pas dans le code. Banc en Python (comme `validate-data.py`, `check-licences.py`), pas en NUnit.
 - (T-S1-13) Seule la simulation jouet est mesurée (aucun autre système n'existe). Débits de `StateHasher` et du lecteur JSON
   (« banc T-S1-13 » dans les mesures de T-S1-04 et T-S1-07) non mesurés : à ajouter comme scénarios quand un verbe les expose.
+- (Clôture S1) `--reload-at` ajouté à `hash` (et non un verbe `snapshot` à fichier) : le snapshot reste en mémoire ;
+  preuve du format par aller-retour, pas d'un fichier relu par un autre processus. Option ignorée si K ≥ ticks.
+- (Clôture S1) « 100 exécutions » sur 100 000 entités mais 10 ticks chacune (~1 min) ; le critère 2 accepte le dernier job
+  CI de comparaison terminé (pas forcément celui du commit testé) et devient un écart non bloquant si GitHub est injoignable.
+- (Clôture S1) Clôture commitée sur la branche de T-S1-13 (une seule PR pour les deux) plutôt que sur une branche à part.
 - (T-S1-13) Taille : ~360 lignes ajoutées ; 5 fichiers existants modifiés (`Program.cs`, `tools/check`, `CLAUDE.md`,
   `tools/Headless/CLAUDE.md`, `HANDOFF.md`) + `docs/sprints/S1.md` (statut) ; `tests/perf/.gitkeep` supprimé (dossier non vide).
 
@@ -654,6 +668,11 @@
 - Piège (S0), à fusionner avec la ligne existante sur le SDK : « `apt-get update` avant `apt-get install -y dotnet-sdk-8.0`. »
 
 ## Dette connue
+- (Clôture S1) `tools/check` dure ~95 à 125 s (local et CI) pour un budget de 180 s : la marge fond ; le ch. 16 dit
+  « moins de 2 min ». Pistes : tests de scripts en parallèle, `test-perf.sh` sans rebuild.
+- (Clôture S1) Bancs comparés seulement sur le conteneur cloud (référence unique) ; aucun banc nocturne à référence fixe.
+- (Clôture S1) Aucun golden de hash (`tests/golden/` vide) : une dérive de la simulation jouet d'un commit à l'autre
+  ne casse que le hash de la référence de perf (ce qui la signale, sur la machine de référence seulement).
 - (Clôture S0) Objectif du sprint non tenu : `tools/check` ne lance aucune simulation vide ; à brancher avec
   `Tools.Headless` (`simulate`, `hash`) et le harnais de hash T-S1-12, puis rendre bloquant le cas « + » de
   `tools/test-sprint-s0.sh`. Aucun banc (`bench`, S1) : l'étape `perf` ne mesure que la durée de `tools/check`.
@@ -667,6 +686,8 @@
   (T-S1-09) fixent l'ensemble chargé. Aucun fichier dans `data/base/` encore : `DataRegistry` n'est utilisé que par les tests.
 
 ## Mesures
+- Clôture S1 : `tools/test-sprint-s1.sh` 175 s (dont `tools/check` 126 s ; 100 processus ~60 s ; replay d'un million de
+  ticks < 10 s). CI T-S1-13 (run 47692115474) : `tools/check` 122 s, bancs 10 s sur le runner (`jouet_100k` 8,1 ms par tick).
 - T-S1-13 : `tools/check` 96 s (dont `tools/perf.py` 4 s, `tools/test-perf.sh` ~10 s). Référence du conteneur : `jouet_100k`
   4,97 ms par tick, `jouet_combat` 0,87 ms ; trois passages successifs entre -3,3 % et +4,0 %.
 - T-S1-12 : `tools/check` 75 s (tests 41 s dont `test-determinisme.sh` ~25 s ; déterminisme 16 s dont harnais 7 s) ;
@@ -721,9 +742,9 @@
   `… -- replay record|verify <fichier>` ; `tools/test-headless.sh` (~7 s). Option `--threads N` (T-S1-12).
 - `tools/determinisme.sh [--threads N]` (harnais, ~7 s, après build) ; `tools/test-determinisme.sh` (~25 s).
 - `tools/perf.py [--update]` (bancs d'essai, ~5 s, après build) ; `tools/test-perf.sh` (~10 s). `bench --repeat N`.
+- `tools/test-sprint-s1.sh` (critères du sprint S1, ~3 min) ; `hash --reload-at K` (snapshot rechargé au tick K).
 
 ## Prochain ticket recommandé
-Clôture du sprint S1 : `tools/test-sprint-s1.sh` (100 exécutions, Windows = Linux, replay d'un million de ticks, référence
-cassée détectée), démo, décisions à valider. Vérifier d'abord la CI de T-S1-12 et T-S1-13 sur GitHub (jobs `hash`,
-`hash-comparaison`, message « aucune référence » attendu dans l'étape `perf` du job `dotnet`). Fusionner T-S1-01 à
-T-S1-13 dans l'ordre (branches empilées).
+Sprint S2 : écrire d'abord le brief `docs/sprints/S2.md` (copie conforme du ch. 5, `tools/check-sprints.sh`), puis son
+premier ticket. Avant : valider ou rejeter les « Décisions à valider » de S1 (surtout machine de référence des bancs,
+golden de hash, budget de `tools/check` à 120 s environ sur 180).

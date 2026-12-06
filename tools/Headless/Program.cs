@@ -14,7 +14,8 @@ namespace Tools.Headless
     /// Point d'entrée de <c>Tools.Headless</c> (T-S1-08, T-S1-11). Verbes :
     /// <c>validate-data [dossier]</c> ; <c>hash</c> et <c>bench</c> [<c>--seed</c> <c>--ticks</c> <c>--entities</c>
     /// <c>--threads</c>] ; <c>replay record &lt;fichier&gt;</c> [mêmes options] ; <c>replay verify &lt;fichier&gt;</c>
-    /// [<c>--entities</c> <c>--threads</c>]. <c>bench</c> accepte aussi <c>--repeat</c> (T-S1-13, défaut 1). <c>--threads</c> (T-S1-12, défaut 1) ne change que la vitesse, jamais le hash.
+    /// [<c>--entities</c> <c>--threads</c>]. <c>bench</c> accepte aussi <c>--repeat</c> (T-S1-13, défaut 1) ;
+    /// <c>hash</c>, <c>--reload-at K</c> (clôture S1 : snapshot au tick K rechargé dans un monde neuf). <c>--threads</c> (T-S1-12, défaut 1) ne change que la vitesse, jamais le hash.
     /// Une ligne JSON sur la sortie standard (<see cref="JsonOutput"/>) ; code 0 (succès), 1 (échec : données
     /// invalides, replay divergent ou illisible), 2 (ligne de commande incorrecte, message sur la sortie d'erreur).
     /// Seul <c>bench</c> lit une horloge, pour mesurer : jamais pour simuler.
@@ -30,7 +31,7 @@ namespace Tools.Headless
 
         private const string Usage =
             "usage : Tools.Headless validate-data [dossier]\n"
-            + "       Tools.Headless hash [--seed N] [--ticks N] [--entities N] [--threads N]\n"
+            + "       Tools.Headless hash [--seed N] [--ticks N] [--entities N] [--threads N] [--reload-at K]\n"
             + "       Tools.Headless bench [--seed N] [--ticks N] [--entities N] [--threads N] [--repeat N]\n"
             + "       Tools.Headless replay record <fichier> [--seed N] [--ticks N] [--entities N] [--threads N]\n"
             + "       Tools.Headless replay verify <fichier> [--entities N] [--threads N]";
@@ -61,7 +62,7 @@ namespace Tools.Headless
                     var vd = Options.Parse(args, 1, 1);
                     return ValidateData(vd.Positional.Count == 1 ? vd.Positional[0] : "data");
                 case "hash":
-                    return Hash(Options.Parse(args, 1, 0, "--seed", "--ticks", "--entities", "--threads"));
+                    return Hash(Options.Parse(args, 1, 0, "--seed", "--ticks", "--entities", "--threads", "--reload-at"));
                 case "bench":
                     return Bench(Options.Parse(args, 1, 0, "--seed", "--ticks", "--entities", "--threads", "--repeat"));
                 case "replay":
@@ -83,7 +84,12 @@ namespace Tools.Headless
         private static int Hash(Options o)
         {
             var world = Play(o, out _);
-            Console.WriteLine(Describe("hash", o).AddHash("hash", world.Hash()));
+            var output = Describe("hash", o);
+            if (o.ReloadAt > 0 && o.ReloadAt < o.Ticks)
+            {
+                output.Add("reload_at", o.ReloadAt);
+            }
+            Console.WriteLine(output.AddHash("hash", world.Hash()));
             return 0;
         }
 
@@ -184,6 +190,20 @@ namespace Tools.Headless
             }
             var runner = new SimRunner(world, queue, 1);
             replay = new Replay(new ReplayHeader(ToyWorld.Version, ToyWorld.DataHash(o.Entities), o.Seed, CheckpointInterval));
+            if (o.ReloadAt > 0 && o.ReloadAt < o.Ticks)
+            {
+                // Clôture S1 (objectif « se recharge depuis un snapshot ») : snapshot au tick K, chargé dans un monde
+                // neuf construit avec une autre graine (tout l'état doit venir du snapshot), puis la partie continue.
+                runner.RunUntil(o.ReloadAt);
+                using var snapshot = new MemoryStream();
+                world.Save(snapshot);
+                snapshot.Position = 0;
+                world = new ToyWorld(~o.Seed, o.Entities, o.Threads);
+                world.Load(snapshot);
+                runner = new SimRunner(world, queue, 1);
+                runner.RunUntil(o.Ticks);
+                return world;
+            }
             runner.StartRecording(replay);
             runner.RunUntil(o.Ticks);
             runner.StopRecording();
@@ -263,6 +283,8 @@ namespace Tools.Headless
 
             public int Repeat { get; private set; } = 1;
 
+            public long ReloadAt { get; private set; }
+
             public static Options Parse(string[] args, int start, int maxPositional, params string[] allowed)
             {
                 var o = new Options();
@@ -297,6 +319,10 @@ namespace Tools.Headless
                     else if (a == "--ticks")
                     {
                         o.Ticks = n <= long.MaxValue ? (long)n : throw new UsageException($"{a} : trop grand");
+                    }
+                    else if (a == "--reload-at")
+                    {
+                        o.ReloadAt = n <= long.MaxValue ? (long)n : throw new UsageException($"{a} : trop grand");
                     }
                     else if (a == "--repeat")
                     {

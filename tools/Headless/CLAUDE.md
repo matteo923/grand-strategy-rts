@@ -7,7 +7,8 @@ Ligne de commande hors Unity (T-S1-08, T-S1-11). Règles générales :
 - Ligne de commande : `simulate`, `calibrate`, `validate-data`, `bake-map`, `replay`, `hash`, `bench`.
 - Faits (S1) : `validate-data [dossier]`, `hash`, `bench`, `replay record|verify <fichier>` ; options `--seed`,
   `--ticks`, `--entities`, `--threads` (T-S1-12 : vitesse seulement, jamais le hash) ; `bench --repeat N` (T-S1-13 :
-  N parties, meilleure durée retenue, hash identique exigé). Les autres verbes arrivent avec
+  N parties, meilleure durée retenue, hash identique exigé) ; `hash --reload-at K` (clôture S1 : snapshot au tick K
+  rechargé dans un monde neuf d'une autre graine). Les autres verbes arrivent avec
   leurs systèmes.
 
 ## Dépendances
