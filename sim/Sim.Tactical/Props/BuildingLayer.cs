@@ -71,6 +71,9 @@ namespace Sim.Tactical.Props
 
         public int TypeOf(int building) => _type[Check(building)];
 
+        /// <summary>Type du bâtiment (emprise, segments), pour les calques dérivés (T-S2-04).</summary>
+        public BuildingDefinition DefinitionOf(int building) => _types[TypeOf(building)];
+
         public FVec2 PositionOf(int building) => _position[Check(building)];
 
         public Fix OrientationOf(int building) => _orientation[Check(building)];

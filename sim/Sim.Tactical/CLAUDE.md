@@ -25,6 +25,9 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
   profils dans `data/base/map/region_profiles.json`. Entiers seulement (bruit à hachage `ValueNoise`, jamais de
   flottant), tirages sur le flux PCG32 `carte`, ordre des étapes fixe (documenté sur `MapGenerator`) : changer un tirage
   ou l'ordre change toutes les cartes. Sorties hors carte (bois, arbres, maisons, points) en indices de cellule.
+- Calques dérivés (`Map/DerivedLayers`, T-S2-04) : pente (%), couverture, obstacles par cellule, recalculés par zones
+  sales de 32×32. Toute modification de hauteur, d'obstacle, de décor ou de bâtiment doit marquer sa zone
+  (`MarkCellDirty`, `MarkPropDirty`, `MarkBuildingDirty`) avant `RecomputeDirty()` : rien n'est marqué automatiquement.
 - Boucles chaudes : passer par les `Span` (`Heights`, `Grounds`…), pas par `GetX`/`SetX` qui vérifient les bornes.
 - (à compléter : ordre des systèmes, formats)
 

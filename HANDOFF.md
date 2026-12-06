@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-06, sprint S2 en cours (dernier ticket : T-S2-03)
+# HANDOFF : état au 2026-12-06, sprint S2 en cours (dernier ticket : T-S2-04)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -353,10 +353,24 @@
     graine même hash, graines × 4 profils sans carte invalide (routes reliant les points d'intérêt, apparitions hors de
     l'eau, bois à ±5 %), relief, rivières, neige, espacement des arbres, maisons, 512×512 < 1,5 s. `MAP_SEEDS=50`
     (critère complet du sprint, ~1 min) : 200 cartes valides.
+- T-S2-04 Calques dérivés (branche `claude/laughing-cannon-s0oky1`, avance rapide sur T-S2-03) :
+  - `sim/Sim.Tactical/Map/DerivedLayers.cs` : pente (% , `ushort` saturé ; gradient par différences centrées, décentrées
+    au bord ; racine entière), couverture (`CoverLevel` maximal des décors debout de la cellule ; lourde dans l'emprise
+    d'un bâtiment), obstacles (`BlockerFlags` de la carte ∪ décors debout ∪ emprise des bâtiments, vue et passage).
+    Emprise orientée rastérisée en `Fix` (centre de cellule dans le rectangle local). Zones de 32×32 (dernière rangée
+    partielle) : `MarkCellDirty` (voisinage 3×3, la pente lit les voisins), `MarkPropDirty`, `MarkBuildingDirty`,
+    `MarkAllDirty`, `RecomputeDirty()` (zones sales seules, ordre des indices, sans allocation), `RecomputeAll`, `WriteHash`.
+  - `BuildingLayer.DefinitionOf(b)` ajouté (emprise et segments pour les calques).
+  - Tests d'acceptation `tests/unit/DerivedLayersTests.cs` (16 cas, rouges : type absent ; puis verts) : plans inclinés
+    (50 % exact, bords compris), falaise saturée, couverture et obstacles des décors, bâtiment droit et tourné d'un quart
+    de tour, nombre de zones, marquage 1 / 4 zones, zone non marquée inchangée, décor détruit, mur du rez détruit,
+    équivalence recalcul incrémental = recalcul complet après 300 éditions aléatoires, hash, zéro allocation, refus.
+    2 sabotages (voisinage de pente non marqué ; tout mur debout compte) → rouges.
 
 ## En cours
 - Sprint S2 : T-S2-01 fait sur `claude/nice-tesla-zb62bv`, T-S2-02 sur `claude/relaxed-lamport-yg6pui` (qui contient
-  T-S2-01), T-S2-03 sur `claude/blissful-cray-zl21k0` (qui contient T-S2-02) ; suivant T-S2-04.
+  T-S2-01), T-S2-03 sur `claude/blissful-cray-zl21k0` (qui contient T-S2-02), T-S2-04 sur `claude/laughing-cannon-s0oky1` (qui
+  contient T-S2-03) ; suivant T-S2-05 (ou T-S2-07, calques de debug, faisable sans Unity).
 - Sprint S1 clos (jalon M0). T-S1-01 à T-S1-12 dans `main` (PR 9 à 13) ; T-S1-13 et la clôture sur
   `claude/eloquent-meitner-zv4455`, PR vers `main` (fusion « Rebase and merge » après CI verte). Les autres branches
   `claude/*` sont dépassées et peuvent être supprimées.
@@ -710,6 +724,16 @@
   (`MAP_SEEDS=50`) est pour `tools/test-sprint-s2.sh` à la clôture.
 - (T-S2-03) Taille : ~1 420 lignes neuves (dont ~150 de données et ~290 de tests), découpées en deux commits de moins de
   800 lignes (parties a et b) sur la même branche ; une PR par partie si l'on veut s'en tenir à la règle.
+- (T-S2-04) Un bâtiment bloque vue et passage et donne une couverture lourde sur toute son emprise tant qu'un mur du
+  rez-de-chaussée tient (garnison à l'abri) ; l'emprise entière tombe avec le dernier mur du rez. Aucune donnée ajoutée :
+  `CoverLevel.Heavy` est une catégorie, pas un chiffre. Couverture directionnelle (ch. 5.3) : plus tard, avec le tir.
+- (T-S2-04) « Obstacles à la vue » = masque `BlockerFlags.Vision` par cellule, sans hauteur d'obstacle : la ligne de vue
+  (S3+) combinera ce masque et la hauteur du terrain. Ajouter une hauteur d'obstacle quand la vision la demandera.
+- (T-S2-04) Un décor occupe la seule cellule de sa position (pas d'emprise : les types n'en ont pas). Les arbres et
+  maisons de `GeneratedMap` ne sont pas encore posés en `PropLayer`/`BuildingLayer` : choisir le type de décor d'un
+  arbre est une question de données, à régler avec `bake-map` (T-S2-08) ou avant les calques de debug (T-S2-07).
+- (T-S2-04) Le marquage des zones sales est à la charge de l'appelant (pas de rappel depuis `PropLayer`) : couplage
+  minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Pièges rencontrés et règles ajoutées à CLAUDE.md
 - (T-S1-06) Sabotage par copie `.bak` puis `mv` : la date d'origine revient, la compilation incrémentale garde le binaire
@@ -773,6 +797,8 @@
   (T-S1-09) fixent l'ensemble chargé. Aucun fichier dans `data/base/` encore : `DataRegistry` n'est utilisé que par les tests.
 
 ## Mesures
+- T-S2-04 : `tools/check` 100 s ; 16 NUnit ajoutés. Calques d'une carte vallonnée 512×512 : 16 ms (premier appel, JIT
+  compris) ; une zone 32×32 ~56 µs. 2 fichiers neufs (~690 lignes), 4 modifiés + note de session.
 - T-S2-03 : `tools/check` 110 s (tests 60 s, +12 s) ; 17 NUnit ajoutés. Génération 512×512 ~0,3 s (montagne la plus
   lente) ; 50 graines × 4 profils ~1 min. 12 fichiers neufs (~1 420 lignes), 4 existants modifiés + note de session.
 - T-S2-02 : `tools/check` 93 s (tests 48 s) ; 32 NUnit ajoutés. 17 fichiers neufs (~1 240 lignes), 3 fichiers existants
@@ -838,6 +864,7 @@
 - `tools/test-sprint-s1.sh` (critères du sprint S1, ~3 min) ; `hash --reload-at K` (snapshot rechargé au tick K).
 
 ## Prochain ticket recommandé
-T-S2-04 Calques dérivés (pente, couverture par cellule, obstacles à la vue, zones sales de 32×32) : poser d'abord les
-arbres et maisons de `GeneratedMap` en `PropLayer`/`BuildingLayer` (ou le décider). Avant : valider ou rejeter les
-« Décisions à valider » de T-S2-01 à T-S2-03 (densité de bois, climat et saison en étiquettes, sorties en listes).
+T-S2-07 Calques de debug (`export-overlay`, écrivain PNG en C# pur) : faisable sans Unity et donne la preuve visuelle
+de la carte et des calques dérivés ; avant, poser arbres et maisons de `GeneratedMap` en décors et bâtiments (voir
+« Décisions à valider », T-S2-04). T-S2-05/06 (Unity) ne se prouvent qu'en CI. Valider aussi les décisions de T-S2-01 à
+T-S2-04.
