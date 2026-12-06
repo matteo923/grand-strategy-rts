@@ -37,6 +37,8 @@ Toutes depuis la racine du dépôt. Celles marquées (à venir) arrivent avec le
   `tools/test-capture.sh` (T-S0-11 ; captures PNG : `tools/check-png.py`, méthode batch dans `unity/CLAUDE.md`).
 - Déterminisme (T-S1-12) : `tools/determinisme.sh [--threads N]` (simulation jouet avec et sans parallélisme, une ligne
   de hash par configuration, comparée entre Windows et Linux en CI) ; test `tools/test-determinisme.sh`.
+- Bancs d'essai (T-S1-13) : `tools/perf.py [--update]` (scénarios et référence JSON par machine dans `tests/perf/`,
+  rouge au-delà de 10 % de régression ou si le hash change) ; test `tools/test-perf.sh`.
 - Briefs de sprint : `tools/check-sprints.sh` (copie conforme de la roadmap, sections, tableau de statut).
 
 ## Architecture

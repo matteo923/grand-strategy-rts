@@ -44,7 +44,7 @@ build() {
 
 tests() {
   dotnet test "$sln" --no-build -v quiet -nologo && tools/test-validate-data.sh && tools/test-headless.sh \
-    && tools/test-determinisme.sh
+    && tools/test-determinisme.sh && tools/test-perf.sh
 }
 
 # Déterminisme (T-S0-05) : la compilation des assemblies de simulation est reproductible octet par octet.
@@ -82,8 +82,10 @@ determinisme() {
   echo "   $(echo "$apres" | wc -l) assemblies identiques sur deux builds"
 }
 
-# Performance rapide : en attendant le banc `bench` (S1), le budget de tools/check lui-même.
+# Performance rapide : bancs d'essai (T-S1-13, scénarios et références dans tests/perf/, rouge au-delà de 10 % de
+# régression sur la machine de la référence), puis le budget de tools/check lui-même.
 perf() {
+  tools/perf.py | sed 's/^/   /' || return 1
   local duree=$((SECONDS - debut))
   echo "   durée de tools/check : $duree s (budget : $budget_s s)"
   [ $duree -lt $budget_s ]

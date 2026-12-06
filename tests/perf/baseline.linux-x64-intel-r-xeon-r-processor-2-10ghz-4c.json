@@ -1,0 +1,17 @@
+{
+  "machine": "linux-x64-intel-r-xeon-r-processor-2-10ghz-4c",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "date": "2026-12-06",
+  "measurements": [
+    {
+      "id": "jouet_100k",
+      "hash": "b110c5ef06f2846f",
+      "ns_per_tick": 4967270
+    },
+    {
+      "id": "jouet_combat",
+      "hash": "65fc44ed8ef62c0e",
+      "ns_per_tick": 872569
+    }
+  ]
+}
