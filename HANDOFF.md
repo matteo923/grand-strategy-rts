@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-06, sprint S2 en cours (dernier ticket : T-S2-05)
+# HANDOFF : état au 2026-12-06, sprint S2 en cours (dernier ticket : T-S2-06)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -398,6 +398,19 @@
     `Unity -batchmode -quit -projectPath unity -executeMethod Game.Presentation.EditorTools.Capture.Run
     -captureTerrainOut Build/Captures/Terrain.png`, ou ouvrir la scène `Terrain` et lancer (Play).
 
+- T-S2-06 Caméra RTS (branche `claude/beautiful-cray-6q5tqc`) :
+  - `unity/Assets/Game.Presentation/Cameras/` (asmdef `Game.Presentation.Cameras` → `Core.Math`, `Core.Data` seules) :
+    logique pure `RtsCameraController` (`Initial`, `Step`, `Pose`), `RtsCameraState`, `RtsCameraInput`, `RtsCameraBounds`,
+    `RtsCameraPose`, `RtsCameraSettings` (lecture par `StrictJsonReader`) ; composant `RtsCameraRig` (entrées Unity,
+    `Time.unscaledDeltaTime`, n'écrit que son `Transform`, limites par `SetBounds`).
+  - Déplacement clavier (relatif au cap, diagonale non accélérée, vitesse croissante avec le zoom), défilement au bord
+    d'écran (option, inactif souris hors fenêtre), zoom multiplicatif borné, inclinaison liée au zoom, rotation clavier et
+    bouton du milieu, focus borné aux limites de la carte.
+  - Réglages `data/base/camera/rts_camera.json` + `data/schemas/rts_camera.schema.json` (champ `source`).
+  - Tests d'acceptation `tests/unit/RtsCameraControllerTests.cs` (17, dont isolement : asmdef et sources sans
+    `Core.Sim`, `Sim.*`, `AI.*`, `Net`, `Mod.API`) ; `Tests.Unit.csproj` compile la logique de la caméra (sans le
+    composant Unity). Rouge (types absents) puis vert ; `tools/check` vert (86 s).
+
 ## En cours
 - Sprint S2 : T-S2-01 fait sur `claude/nice-tesla-zb62bv`, T-S2-02 sur `claude/relaxed-lamport-yg6pui` (qui contient
   T-S2-01), T-S2-03 sur `claude/blissful-cray-zl21k0` (qui contient T-S2-02), T-S2-04 sur `claude/laughing-cannon-s0oky1` (qui
@@ -417,6 +430,16 @@
   registre T-S0-10) : un asset sous licence non commerciale bloquerait une sortie Steam.
 
 ## Décisions à valider par l'humain
+- (T-S2-06) Les tickets T-S2-01 à T-S2-05, annoncés « faits », ne sont pas dans le dépôt (pas de `TacticalMap`, pas de
+  rendu, pas de brief `docs/sprints/S2.md`) : caméra faite sans eux. Limites par défaut = carré `map_extent` (512 m,
+  cellule de 1 m supposée) ; le rendu de carte devra appeler `RtsCameraRig.SetBounds`. Focus à hauteur 0 (pas de relief).
+- (T-S2-06) Réglages de caméra dans `data/` (règle 7 lue largement) ; valeurs de conception, pas historiques.
+- (T-S2-06) Gestionnaire d'entrées historique `UnityEngine.Input` (pas de package Input System dans le manifeste) ;
+  touches WASD/flèches et Q/E figées (QWERTY ; AZERTY et remappage à prévoir avec les entrées de S6). Non vérifié
+  dans l'éditeur (pas d'Unity dans le conteneur), ni composant posé dans une scène (démo à faire à la main).
+- (T-S2-06) Logique de caméra testée dans `Tests.Unit` (liens de fichiers) plutôt que dans un nouveau projet de test :
+  `MontageTests` fige le nombre de projets de la solution.
+- (T-S2-06) SDK .NET 8 réinstallé par apt dans ce conteneur (absent au démarrage).
 - (T-S0-01) Le test du ticket est un script bash, pas un test .NET : le cadre C# est fixé par l'ADR (T-S0-08).
 - (T-S0-01) Types de commit autorisés : `feat fix chore docs test refactor perf build ci data` ; système en `[a-z0-9.-]`.
 - (T-S0-01) Seuls fbx/png/wav/psd passent par LFS ; `.tga`, `.ogg`, `.exr`… à ajouter si besoin.
@@ -851,6 +874,8 @@
   et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
 
 ## Mesures
+- T-S2-06 : `tools/check` 86 s ; 321 NUnit (+17) + 23 FsCheck. ~560 lignes neuves (10 fichiers), 3 fichiers existants
+  modifiés (`HANDOFF.md`, `unity/CLAUDE.md`, `tests/unit/Tests.Unit.csproj`) + note de session.
 - T-S2-05 a : `tools/check` 115 s ; 22 NUnit ajoutés. 8 fichiers neufs (~690 lignes), 3 modifiés.
 - T-S2-05 b : 1 NUnit ajouté. 7 fichiers neufs (~650 lignes), 3 modifiés.
 - T-S2-05 c : 1 fichier neuf + note (~110 lignes), 6 modifiés. `tools/check` 152 s (budget 180 s).
@@ -921,6 +946,4 @@
 - `tools/test-sprint-s1.sh` (critères du sprint S1, ~3 min) ; `hash --reload-at K` (snapshot rechargé au tick K).
 
 ## Prochain ticket recommandé
-Regarder `Terrain.png` (artefact `captures` du run 47701835987, bloqué par le proxy du conteneur) pour juger le style. Puis
-T-S2-07 Calques de debug (`export-overlay`, écrivain PNG en C# pur, faisable sans Unity) ou T-S2-06 Caméra RTS (qui
-remplacera la vue fixe de `TerrainDemo`). Valider aussi les décisions de T-S2-01 à T-S2-05.
+(remplacé par T-S2-07)

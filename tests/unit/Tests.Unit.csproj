@@ -16,4 +16,10 @@
   <ItemGroup>
     <Compile Include="../../unity/Assets/Game.Presentation/Terrain/Core/*.cs" LinkBase="Presentation" />
   </ItemGroup>
+  <!-- T-S2-06 : logique pure de la caméra RTS (présentation, sans UnityEngine), compilée ici pour être testée hors
+       éditeur. Le composant Unity RtsCameraRig.cs en est exclu. -->
+  <ItemGroup>
+    <Compile Include="../../unity/Assets/Game.Presentation/Cameras/*.cs"
+             Exclude="../../unity/Assets/Game.Presentation/Cameras/RtsCameraRig.cs" LinkBase="Presentation/Cameras" />
+  </ItemGroup>
 </Project>

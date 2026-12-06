@@ -1,0 +1,17 @@
+{
+  "name": "Game.Presentation.Cameras",
+  "rootNamespace": "Game.Presentation.Cameras",
+  "references": [
+    "Core.Math",
+    "Core.Data"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
