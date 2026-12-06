@@ -13,7 +13,11 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
 ## Conventions
 - Espace de noms racine : `Sim.Tactical`.
 - Interdits du `CLAUDE.md` racine (float, double, System.Random, horloge, dictionnaire non trié…).
-- (à compléter : types principaux, ordre des systèmes, formats)
+- Carte (`Map/`, sous-espace `Sim.Tactical.Map`) : `TacticalMap` (T-S2-01), un tableau plat par calque, indexé
+  `y * Width + x`, cellule de 1 m ; `height` en centimètres (`int`), `GroundType` et `BlockerFlags` sur un octet,
+  humidité sur un octet. Côtés de 512 à 1 024. Valeurs de `GroundType` stables (format `.tmap`) : ajouter à la fin.
+- Boucles chaudes : passer par les `Span` (`Heights`, `Grounds`…), pas par `GetX`/`SetX` qui vérifient les bornes.
+- (à compléter : ordre des systèmes, formats)
 
 ## Pièges connus
 - Ordre des systèmes par tick fixe et documenté ; zéro allocation par tick ; budget 8 ms par tick.

@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-06, sprint S1 clos (dernier ticket : T-S1-13)
+# HANDOFF : état au 2026-12-06, sprint S2 en cours (dernier ticket : T-S2-01)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -318,7 +318,14 @@
     Linux, puis « Hash identique sous Windows et Linux » ; 4) `tools/perf.py` (bancs, écart à la référence) ;
     5) sabotage : `"weapon": "weapon.ger.mg_42"` dans un arbre de données → `validate-data` rouge avec `fichier:ligne`.
 
+- T-S2-01 `TacticalMap` :
+  - Brief `docs/sprints/S2.md` (copie conforme du ch. 6, `tools/check-sprints.sh` vert), écrit avant le ticket.
+  - `sim/Sim.Tactical/Map/` : `TacticalMap` (4 calques en tableaux plats, `Span` exposés, accès par coordonnées
+    bornés), `GroundType` (9 sols, octet, valeurs stables), `BlockerFlags` (masque d'un octet : passage, vue).
+  - Tests d'acceptation `tests/unit/TacticalMapTests.cs` (26 cas), rouges (type absent) puis verts.
+
 ## En cours
+- Sprint S2 : T-S2-01 fait sur `claude/nice-tesla-zb62bv` ; suivant T-S2-02.
 - Sprint S1 clos (jalon M0). T-S1-01 à T-S1-12 dans `main` (PR 9 à 13) ; T-S1-13 et la clôture sur
   `claude/eloquent-meitner-zv4455`, PR vers `main` (fusion « Rebase and merge » après CI verte). Les autres branches
   `claude/*` sont dépassées et peuvent être supprimées.
@@ -627,6 +634,15 @@
 - (T-S1-13) Taille : ~360 lignes ajoutées ; 5 fichiers existants modifiés (`Program.cs`, `tools/check`, `CLAUDE.md`,
   `tools/Headless/CLAUDE.md`, `HANDOFF.md`) + `docs/sprints/S1.md` (statut) ; `tests/perf/.gitkeep` supprimé (dossier non vide).
 
+- (T-S2-01) Bornes 512 et 1 024 en constantes de `TacticalMap` (contrainte technique de la roadmap, pas une valeur
+  de jeu) ; cartes rectangulaires admises (chaque côté dans les bornes), aucune puissance de deux imposée.
+- (T-S2-01) `blockers` sur un octet, deux bits définis (`Movement`, `Vision`) d'après les drapeaux des décors de T-S2-02 ;
+  les bits 2 à 7 sont libres. `ushort` si plus de 8 obstacles distincts apparaissent.
+- (T-S2-01) Hauteur en `int` (centimètres) : un `short` plafonnerait à 327 m. Carte neuve : plate, herbe, sèche.
+- (T-S2-01) `SetGround` refuse un sol inconnu ; les `Span` ne contrôlent rien (boucles chaudes). Pas de snapshot ni de
+  hash de la carte dans ce ticket : hash de carte en T-S2-08, état modifiable (humidité, obstacles) au snapshot plus tard.
+- (S2) Le ch. 6 est cité comme source du brief S2 (S1 citait le ch. 5).
+
 ## Pièges rencontrés et règles ajoutées à CLAUDE.md
 - (T-S1-06) Sabotage par copie `.bak` puis `mv` : la date d'origine revient, la compilation incrémentale garde le binaire
   saboté. Restaurer puis `touch` les sources (ou `--no-incremental`) avant `tools/check`.
@@ -686,6 +702,8 @@
   (T-S1-09) fixent l'ensemble chargé. Aucun fichier dans `data/base/` encore : `DataRegistry` n'est utilisé que par les tests.
 
 ## Mesures
+- T-S2-01 : `tools/check` 76 s (tests 39 s) ; 26 NUnit ajoutés. Carte 1 024×1 024 : ~7 Mo (4 + 1 + 1 + 1 octets par
+  cellule). ~380 lignes neuves (6 fichiers), 2 fichiers existants modifiés (`HANDOFF.md`, `sim/Sim.Tactical/CLAUDE.md`).
 - Clôture S1 : `tools/test-sprint-s1.sh` 175 s (dont `tools/check` 126 s ; 100 processus ~60 s ; replay d'un million de
   ticks < 10 s). CI T-S1-13 (run 47692115474) : `tools/check` 122 s, bancs 10 s sur le runner (`jouet_100k` 8,1 ms par tick).
 - T-S1-13 : `tools/check` 96 s (dont `tools/perf.py` 4 s, `tools/test-perf.sh` ~10 s). Référence du conteneur : `jouet_100k`
@@ -745,6 +763,5 @@
 - `tools/test-sprint-s1.sh` (critères du sprint S1, ~3 min) ; `hash --reload-at K` (snapshot rechargé au tick K).
 
 ## Prochain ticket recommandé
-Sprint S2 : écrire d'abord le brief `docs/sprints/S2.md` (copie conforme du ch. 5, `tools/check-sprints.sh`), puis son
-premier ticket. Avant : valider ou rejeter les « Décisions à valider » de S1 (surtout machine de référence des bancs,
-golden de hash, budget de `tools/check` à 120 s environ sur 180).
+T-S2-02 Décors et bâtiments (`data/base/props/`, schéma, source) ; les drapeaux de décor remplissent `BlockerFlags`.
+Avant : valider ou rejeter les « Décisions à valider » de S1 et de T-S2-01.
