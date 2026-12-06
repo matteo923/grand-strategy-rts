@@ -1,0 +1,50 @@
+{"entries": [
+  {
+    "id": "region_profile.plain", "name": "region_profile.plain.name", "size_m": 512, "climate": "temperate", "season": "summer",
+    "relief": {"base_cm": 10000, "amplitude_cm": 600, "wavelength_m": 256, "octaves": 4},
+    "ground": {"wetness": 40, "mud_wetness": 200, "rock_line_cm": 1000000, "snow_line_cm": 1000000},
+    "rivers": {"threshold_cells": 6000, "deep_factor": 4, "width_m": 3, "bank_m": 3, "bank_wetness": 120},
+    "woods": {"percent": 15, "tree_spacing_m": 4},
+    "towns": {"count": 2, "radius_m": 40, "lot_size_m": 16, "street_width_m": 3, "house_margin_m": 2},
+    "roads": {"entries": 2, "width_m": 4, "step_cost": 10, "slope_cost": 2, "water_cost": 400, "reuse_percent": 50},
+    "fortifications": 4,
+    "certainty": "incertain",
+    "sources": []
+  },
+  {
+    "id": "region_profile.hilly", "name": "region_profile.hilly.name", "size_m": 512, "climate": "temperate", "season": "autumn",
+    "relief": {"base_cm": 20000, "amplitude_cm": 2500, "wavelength_m": 160, "octaves": 5},
+    "ground": {"wetness": 90, "mud_wetness": 200, "rock_line_cm": 1000000, "snow_line_cm": 1000000},
+    "rivers": {"threshold_cells": 5000, "deep_factor": 4, "width_m": 3, "bank_m": 4, "bank_wetness": 220},
+    "woods": {"percent": 30, "tree_spacing_m": 4},
+    "towns": {"count": 2, "radius_m": 40, "lot_size_m": 16, "street_width_m": 3, "house_margin_m": 2},
+    "roads": {"entries": 3, "width_m": 4, "step_cost": 10, "slope_cost": 2, "water_cost": 400, "reuse_percent": 50},
+    "fortifications": 6,
+    "certainty": "incertain",
+    "sources": []
+  },
+  {
+    "id": "region_profile.urban", "name": "region_profile.urban.name", "size_m": 512, "climate": "temperate", "season": "spring",
+    "relief": {"base_cm": 10000, "amplitude_cm": 400, "wavelength_m": 256, "octaves": 3},
+    "ground": {"wetness": 60, "mud_wetness": 200, "rock_line_cm": 1000000, "snow_line_cm": 1000000},
+    "rivers": {"threshold_cells": 8000, "deep_factor": 4, "width_m": 4, "bank_m": 3, "bank_wetness": 140},
+    "woods": {"percent": 5, "tree_spacing_m": 4},
+    "towns": {"count": 4, "radius_m": 70, "lot_size_m": 14, "street_width_m": 4, "house_margin_m": 2},
+    "roads": {"entries": 4, "width_m": 5, "step_cost": 10, "slope_cost": 2, "water_cost": 400, "reuse_percent": 50},
+    "fortifications": 8,
+    "certainty": "incertain",
+    "sources": []
+  },
+  {
+    "id": "region_profile.mountain", "name": "region_profile.mountain.name", "size_m": 512, "climate": "alpine", "season": "winter",
+    "relief": {"base_cm": 120000, "amplitude_cm": 15000, "wavelength_m": 192, "octaves": 6},
+    "ground": {"wetness": 60, "mud_wetness": 200, "rock_line_cm": 122000, "snow_line_cm": 125000},
+    "rivers": {"threshold_cells": 4000, "deep_factor": 4, "width_m": 3, "bank_m": 3, "bank_wetness": 140},
+    "woods": {"percent": 35, "tree_spacing_m": 5},
+    "towns": {"count": 1, "radius_m": 30, "lot_size_m": 14, "street_width_m": 3, "house_margin_m": 2},
+    "roads": {"entries": 2, "width_m": 4, "step_cost": 10, "slope_cost": 4, "water_cost": 600, "reuse_percent": 50},
+    "fortifications": 6,
+    "certainty": "incertain",
+    "sources": []
+  }
+]}

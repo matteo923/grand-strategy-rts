@@ -1,0 +1,16 @@
+{
+  "region_profile": {
+    "plain": {
+      "name": "Plaine"
+    },
+    "hilly": {
+      "name": "Vallonné"
+    },
+    "urban": {
+      "name": "Urbain"
+    },
+    "mountain": {
+      "name": "Montagne"
+    }
+  }
+}
