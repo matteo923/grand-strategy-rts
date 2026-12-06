@@ -16,6 +16,11 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
 - Carte (`Map/`, sous-espace `Sim.Tactical.Map`) : `TacticalMap` (T-S2-01), un tableau plat par calque, indexé
   `y * Width + x`, cellule de 1 m ; `height` en centimètres (`int`), `GroundType` et `BlockerFlags` sur un octet,
   humidité sur un octet. Côtés de 512 à 1 024. Valeurs de `GroundType` stables (format `.tmap`) : ajouter à la fin.
+- Décors et bâtiments (`Props/`, sous-espace `Sim.Tactical.Props`, T-S2-02) : types immuables `PropDefinition` et
+  `BuildingDefinition` lus par `DataRegistry` (`data/base/props/`) ; instances en tableaux de capacité fixe dans
+  `PropLayer` et `BuildingLayer` (type = rang dans le registre, position `FVec2` en m, orientation `Fix` en rad dans
+  [0, 2π), points de vie par décor ou par segment). Couverture, hauteur et drapeaux : sur le type, jamais copiés.
+  Valeurs de `CoverLevel` et `SegmentKind` stables.
 - Boucles chaudes : passer par les `Span` (`Heights`, `Grounds`…), pas par `GetX`/`SetX` qui vérifient les bornes.
 - (à compléter : ordre des systèmes, formats)
 

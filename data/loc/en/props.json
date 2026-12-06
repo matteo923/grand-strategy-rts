@@ -1,0 +1,42 @@
+{
+  "prop": {
+    "tree_deciduous": {
+      "name": "Deciduous tree"
+    },
+    "tree_conifer": {
+      "name": "Conifer"
+    },
+    "bush": {
+      "name": "Bush"
+    },
+    "hedgerow": {
+      "name": "Hedgerow"
+    },
+    "stone_wall_low": {
+      "name": "Low stone wall"
+    },
+    "wooden_fence": {
+      "name": "Wooden fence"
+    },
+    "sandbags": {
+      "name": "Sandbags"
+    },
+    "haystack": {
+      "name": "Haystack"
+    },
+    "telegraph_pole": {
+      "name": "Telegraph pole"
+    }
+  },
+  "building": {
+    "farmhouse": {
+      "name": "Farmhouse"
+    },
+    "barn": {
+      "name": "Barn"
+    },
+    "town_house": {
+      "name": "Town house"
+    }
+  }
+}

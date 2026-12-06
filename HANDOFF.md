@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-06, sprint S2 en cours (dernier ticket : T-S2-01)
+# HANDOFF : état au 2026-12-06, sprint S2 en cours (dernier ticket : T-S2-02)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -324,8 +324,25 @@
     bornés), `GroundType` (9 sols, octet, valeurs stables), `BlockerFlags` (masque d'un octet : passage, vue).
   - Tests d'acceptation `tests/unit/TacticalMapTests.cs` (26 cas), rouges (type absent) puis verts.
 
+- T-S2-02 Décors et bâtiments (branche `claude/relaxed-lamport-yg6pui`, avance rapide sur T-S2-01) :
+  - Données : `data/base/props/props.json` (9 types de décors : arbres, buisson, haie, muret, clôture, sacs de sable,
+    meule, poteau ; les trois niveaux de couverture) et `buildings.json` (ferme, grange, maison de ville), schémas
+    `data/schemas/{props,buildings}.schema.json`, noms dans `data/loc/{fr,en}/props.json`. Toutes les valeurs
+    `certainty: incertain`, `sources: []` (calibrage provisoire, aucune source historique).
+  - `sim/Sim.Tactical/Props/` : `CoverLevel` (0 aucune, 1 légère, 2 lourde), `PropDefinition` (points de vie, couverture,
+    hauteur en cm, drapeaux vue/passage rangés en `BlockerFlags`), `SegmentKind` (mur, toit, étage), `WindowSlot`
+    (repère local en cm), `BuildingSegment`, `BuildingDefinition` (emprise, segments ; fenêtre sur un mur et dans
+    l'emprise seulement), chargés par `DataRegistry` ; `PropLayer` et `BuildingLayer` : décors et bâtiments posés
+    (type, position `FVec2` en m, orientation `Fix` en rad dans [0, 2π), points de vie par décor ou par segment),
+    dégâts bornés à 0, fenêtres utilisables = celles des murs debout, `WriteHash`.
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/PropDataTests.cs` (lecture, bornes,
+    refus avec `fichier:ligne`, données du dépôt chargées et validées par `DataValidator`) et `PropLayerTests.cs`
+    (pose, dégâts, garnison, hash) : 32 cas, verts. 2 sabotages (fenêtre sur un étage admise, fenêtres des murs
+    détruits comptées) → rouges.
+
 ## En cours
-- Sprint S2 : T-S2-01 fait sur `claude/nice-tesla-zb62bv` ; suivant T-S2-02.
+- Sprint S2 : T-S2-01 fait sur `claude/nice-tesla-zb62bv`, T-S2-02 sur `claude/relaxed-lamport-yg6pui` (qui contient
+  T-S2-01) ; suivant T-S2-03.
 - Sprint S1 clos (jalon M0). T-S1-01 à T-S1-12 dans `main` (PR 9 à 13) ; T-S1-13 et la clôture sur
   `claude/eloquent-meitner-zv4455`, PR vers `main` (fusion « Rebase and merge » après CI verte). Les autres branches
   `claude/*` sont dépassées et peuvent être supprimées.
@@ -642,6 +659,23 @@
 - (T-S2-01) `SetGround` refuse un sol inconnu ; les `Span` ne contrôlent rien (boucles chaudes). Pas de snapshot ni de
   hash de la carte dans ce ticket : hash de carte en T-S2-08, état modifiable (humidité, obstacles) au snapshot plus tard.
 - (S2) Le ch. 6 est cité comme source du brief S2 (S1 citait le ch. 5).
+- (T-S2-02) Toutes les valeurs des décors et bâtiments (points de vie, hauteurs, emprises) sont des calibrages provisoires
+  marqués `incertain`, `sources` vide : 100 % `incertain` dans ce domaine, à sourcer ou équilibrer avant une release
+  (seuil de 15 %, ADR-004). Champs `certainty` + `sources` par entrée, d'après l'ADR-004 (aucune donnée antérieure).
+- (T-S2-02) Orientation en `Fix` radians dans [0, 2π) (convention de `FixMath`), position en `FVec2` mètres ; hauteur
+  des décors en centimètres comme `TacticalMap`. Un décor n'est jamais retiré : à 0 point de vie, il est détruit.
+- (T-S2-02) Segments sans géométrie : un segment = nature, niveau, points de vie, fenêtres ; le bâtiment a une emprise
+  rectangulaire (largeur, profondeur). Géométrie des murs (pour la vue et la couverture) à ajouter avec T-S2-04 si besoin.
+  Fenêtre = point (x, y) local en cm sur un mur ; le niveau est celui du mur. Fenêtres utilisables = murs non détruits.
+- (T-S2-02) Couverture, hauteur et drapeaux lus sur le type : un décor détruit garde ceux de son type (règle de jeu
+  de l'épave à fixer avec la destruction, S5 ou T-S2-04). Les décors ne remplissent pas encore `TacticalMap.Blockers`
+  (rastérisation : T-S2-03/T-S2-04).
+- (T-S2-02) Identifiants `prop.<nom>` et `building.<nom>`, sans pays (les décors ne sont pas nationaux).
+- (T-S2-02) Le loader refuse aussi ce que le schéma refuse (bornes, nature de segment) : un mod chargé sans
+  `validate-data` échoue quand même avec `fichier:ligne`. Clés inconnues : seul le schéma les refuse.
+- (T-S2-02) Taille : ~1 240 lignes neuves, dont ~530 de code, ~340 de tests et ~370 de données, schémas et
+  localisation : au-delà des 800 lignes, à cause des données (inhérent au ticket « données dans `data/base/props/` »).
+  Découpage possible si refusé : données à part (`data`) et code (`feat`).
 
 ## Pièges rencontrés et règles ajoutées à CLAUDE.md
 - (T-S1-06) Sabotage par copie `.bak` puis `mv` : la date d'origine revient, la compilation incrémentale garde le binaire
@@ -702,6 +736,8 @@
   (T-S1-09) fixent l'ensemble chargé. Aucun fichier dans `data/base/` encore : `DataRegistry` n'est utilisé que par les tests.
 
 ## Mesures
+- T-S2-02 : `tools/check` 93 s (tests 48 s) ; 32 NUnit ajoutés. 17 fichiers neufs (~1 240 lignes), 3 fichiers existants
+  modifiés (`HANDOFF.md`, `docs/sprints/S2.md`, `sim/Sim.Tactical/CLAUDE.md`) + note de session.
 - T-S2-01 : `tools/check` 76 s (tests 39 s) ; 26 NUnit ajoutés. Carte 1 024×1 024 : ~7 Mo (4 + 1 + 1 + 1 octets par
   cellule). ~380 lignes neuves (6 fichiers), 2 fichiers existants modifiés (`HANDOFF.md`, `sim/Sim.Tactical/CLAUDE.md`).
 - Clôture S1 : `tools/test-sprint-s1.sh` 175 s (dont `tools/check` 126 s ; 100 processus ~60 s ; replay d'un million de
@@ -763,5 +799,6 @@
 - `tools/test-sprint-s1.sh` (critères du sprint S1, ~3 min) ; `hash --reload-at K` (snapshot rechargé au tick K).
 
 ## Prochain ticket recommandé
-T-S2-02 Décors et bâtiments (`data/base/props/`, schéma, source) ; les drapeaux de décor remplissent `BlockerFlags`.
-Avant : valider ou rejeter les « Décisions à valider » de S1 et de T-S2-01.
+T-S2-03 Générateur de carte (`MapGenerator.Generate(RegionProfile, seed)`) : pose les décors et bâtiments de T-S2-02
+(`PropLayer`, `BuildingLayer`) ; profils de région dans `data/`. Avant : valider ou rejeter les « Décisions à valider »
+de S1, T-S2-01 et T-S2-02 (surtout les valeurs `incertain` et les segments sans géométrie).

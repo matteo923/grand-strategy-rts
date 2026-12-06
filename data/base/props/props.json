@@ -1,0 +1,103 @@
+{
+  "entries": [
+    {
+      "id": "prop.tree_deciduous",
+      "name": "prop.tree_deciduous.name",
+      "hit_points": 200,
+      "cover": 1,
+      "height_cm": 1500,
+      "blocks_vision": true,
+      "blocks_movement": true,
+      "certainty": "incertain",
+      "sources": []
+    },
+    {
+      "id": "prop.tree_conifer",
+      "name": "prop.tree_conifer.name",
+      "hit_points": 200,
+      "cover": 1,
+      "height_cm": 1800,
+      "blocks_vision": true,
+      "blocks_movement": true,
+      "certainty": "incertain",
+      "sources": []
+    },
+    {
+      "id": "prop.bush",
+      "name": "prop.bush.name",
+      "hit_points": 20,
+      "cover": 1,
+      "height_cm": 150,
+      "blocks_vision": true,
+      "blocks_movement": false,
+      "certainty": "incertain",
+      "sources": []
+    },
+    {
+      "id": "prop.hedgerow",
+      "name": "prop.hedgerow.name",
+      "hit_points": 120,
+      "cover": 1,
+      "height_cm": 250,
+      "blocks_vision": true,
+      "blocks_movement": false,
+      "certainty": "incertain",
+      "sources": []
+    },
+    {
+      "id": "prop.stone_wall_low",
+      "name": "prop.stone_wall_low.name",
+      "hit_points": 600,
+      "cover": 2,
+      "height_cm": 100,
+      "blocks_vision": false,
+      "blocks_movement": true,
+      "certainty": "incertain",
+      "sources": []
+    },
+    {
+      "id": "prop.wooden_fence",
+      "name": "prop.wooden_fence.name",
+      "hit_points": 30,
+      "cover": 0,
+      "height_cm": 120,
+      "blocks_vision": false,
+      "blocks_movement": true,
+      "certainty": "incertain",
+      "sources": []
+    },
+    {
+      "id": "prop.sandbags",
+      "name": "prop.sandbags.name",
+      "hit_points": 400,
+      "cover": 2,
+      "height_cm": 90,
+      "blocks_vision": false,
+      "blocks_movement": true,
+      "certainty": "incertain",
+      "sources": []
+    },
+    {
+      "id": "prop.haystack",
+      "name": "prop.haystack.name",
+      "hit_points": 40,
+      "cover": 1,
+      "height_cm": 250,
+      "blocks_vision": true,
+      "blocks_movement": false,
+      "certainty": "incertain",
+      "sources": []
+    },
+    {
+      "id": "prop.telegraph_pole",
+      "name": "prop.telegraph_pole.name",
+      "hit_points": 60,
+      "cover": 0,
+      "height_cm": 700,
+      "blocks_vision": false,
+      "blocks_movement": false,
+      "certainty": "incertain",
+      "sources": []
+    }
+  ]
+}

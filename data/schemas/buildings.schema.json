@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "buildings.schema.json",
+  "title": "Types de bâtiments (T-S2-02)",
+  "description": "Bâtiments de la carte tactique : emprise rectangulaire et segments (murs, toit, étages) avec points de vie et fenêtres de garnison. Une fenêtre n'est admise que sur un mur, dans l'emprise (vérifié au chargement). Valeurs de calibrage sans source historique : certainty incertain (ADR-004).",
+  "type": "object",
+  "required": ["entries"],
+  "additionalProperties": false,
+  "properties": {
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "width_cm", "depth_cm", "segments", "certainty", "sources"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "description": "Identifiant stable, forme building.<nom>."},
+          "name": {"type": "string", "x-loc": true, "description": "Clé de localisation du nom affiché."},
+          "width_cm": {"type": "integer", "minimum": 1, "description": "Emprise le long de l'axe x local, en centimètres."},
+          "depth_cm": {"type": "integer", "minimum": 1, "description": "Emprise le long de l'axe y local, en centimètres."},
+          "segments": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Segments dans l'ordre : leur rang est leur numéro dans la simulation.",
+            "items": {
+              "type": "object",
+              "required": ["kind", "level", "hit_points", "windows"],
+              "additionalProperties": false,
+              "properties": {
+                "kind": {"enum": ["wall", "roof", "floor"], "description": "Mur, toit ou étage."},
+                "level": {"type": "integer", "minimum": 0, "description": "Niveau : 0 rez-de-chaussée."},
+                "hit_points": {"type": "integer", "minimum": 1, "description": "Points de vie d'un segment neuf."},
+                "windows": {
+                  "type": "array",
+                  "description": "Emplacements de fenêtres pour la garnison (murs seulement), repère local en centimètres.",
+                  "items": {
+                    "type": "object",
+                    "required": ["x_cm", "y_cm"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "x_cm": {"type": "integer", "minimum": 0},
+                      "y_cm": {"type": "integer", "minimum": 0}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+          "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers docs/historical/ ; vide si incertain."}
+        }
+      }
+    }
+  }
+}

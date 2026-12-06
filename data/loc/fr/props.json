@@ -1,0 +1,42 @@
+{
+  "prop": {
+    "tree_deciduous": {
+      "name": "Arbre feuillu"
+    },
+    "tree_conifer": {
+      "name": "Conifère"
+    },
+    "bush": {
+      "name": "Buisson"
+    },
+    "hedgerow": {
+      "name": "Haie"
+    },
+    "stone_wall_low": {
+      "name": "Muret de pierre"
+    },
+    "wooden_fence": {
+      "name": "Clôture en bois"
+    },
+    "sandbags": {
+      "name": "Sacs de sable"
+    },
+    "haystack": {
+      "name": "Meule de foin"
+    },
+    "telegraph_pole": {
+      "name": "Poteau télégraphique"
+    }
+  },
+  "building": {
+    "farmhouse": {
+      "name": "Ferme"
+    },
+    "barn": {
+      "name": "Grange"
+    },
+    "town_house": {
+      "name": "Maison de ville"
+    }
+  }
+}
