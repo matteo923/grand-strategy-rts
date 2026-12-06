@@ -6,7 +6,8 @@ Ligne de commande hors Unity (T-S1-08, T-S1-11). Règles générales :
 ## Rôle
 - Ligne de commande : `simulate`, `calibrate`, `validate-data`, `bake-map`, `replay`, `hash`, `bench`.
 - Faits (S1) : `validate-data [dossier]`, `hash`, `bench`, `replay record|verify <fichier>` ; options `--seed`,
-  `--ticks`, `--entities`. Les autres verbes arrivent avec leurs systèmes.
+  `--ticks`, `--entities`, `--threads` (T-S1-12 : vitesse seulement, jamais le hash). Les autres verbes arrivent avec
+  leurs systèmes.
 
 ## Dépendances
 - Autorisées : toutes les assemblies de simulation.
@@ -16,7 +17,9 @@ Ligne de commande hors Unity (T-S1-08, T-S1-11). Règles générales :
 - Espace de noms racine : `Tools.Headless`.
 - Interdits du `CLAUDE.md` racine (float, double, System.Random, horloge, dictionnaire non trié…).
 - `Program` (verbes, options), `JsonOutput` (une ligne JSON par exécution, culture invariante, hash en hexadécimal
-  sur 16 chiffres), `ToyWorld` (simulation jouet de S1 : déplacement puis tir, flux `deplacement` et `tir`).
+  sur 16 chiffres), `ToyWorld` (simulation jouet de S1, version 2 : partitions fixes de 1 024 entités, flux
+  `deplacement.k` et `tir.k` par partition, `apparition` ; déplacement et visée en parallèle, dégâts appliqués ensuite
+  dans l'ordre des indices).
 - Codes de sortie : 0 succès, 1 échec (données invalides, replay divergent ou illisible, erreur JSON `error`), 2 usage.
 
 ## Pièges connus
@@ -25,4 +28,6 @@ Ligne de commande hors Unity (T-S1-08, T-S1-11). Règles générales :
 
 ## Tests
 - `tools/test-headless.sh` (verbes, JSON, codes, replay altéré) et `tools/test-validate-data.sh`, lancés par `tools/check` ;
-  l'étape `determinisme` de `tools/check` joue `hash` deux fois et compare.
+  l'étape `determinisme` de `tools/check` lance le harnais `tools/determinisme.sh` (test : `tools/test-determinisme.sh`).
+- Parallélisme : une étape parallèle n'écrit que dans sa partition et ne tire que sur ses flux ; tout effet sur une autre
+  entité passe par un tampon appliqué ensuite dans un ordre fixe. Le nombre de partitions ne dépend jamais des threads.

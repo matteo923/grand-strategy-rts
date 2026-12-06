@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-03, sprint S1 (dernier ticket : T-S1-11)
+# HANDOFF : état au 2026-12-06, sprint S1 (dernier ticket : T-S1-12)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -263,6 +263,24 @@
     déterminisme, culture, défauts, bench = hash, replay valide / altéré / autre monde / tronqué / absent, validate-data,
     14 lignes de commande refusées). Vert (~7 s). 2 sabotages (hash des données ignoré, graine mêlée à l'horloge) → rouges.
 
+- T-S1-12 Harnais de déterminisme (branche `claude/loving-hamilton-r8voew`, avance rapide sur T-S1-11) :
+  - `tools/Headless/ToyWorld.cs` (version 2) : entités en partitions fixes de 1 024 indices, flux `deplacement.k` et `tir.k`
+    par partition, `apparition` pour les réapparitions ; tick = commandes, déplacement (par partition), visée (par partition,
+    positions figées, cible dans un tampon), puis dégâts dans l'ordre des indices des tireurs. Les deux étapes par partition
+    tournent en parallèle (`Parallel.For`) quand `threads > 1` ; hash et snapshot n'en dépendent pas.
+  - `tools/Headless/Program.cs` : option `--threads N` (défaut 1) pour `hash`, `bench`, `replay record|verify` ; champ `threads`.
+  - `tools/determinisme.sh` : harnais. Trois configurations (20 000 entités x 2 000 ticks, 100 000 x 100, graine 2^64 - 1 sur
+    5 003 x 300) jouées deux fois sans parallélisme (deux processus) et une fois avec `--threads 4` ; replay enregistré
+    sans parallélisme et vérifié avec, puis l'inverse. Sortie : `seed=… entities=… ticks=… hash=…` ; code 1 au premier écart.
+  - `tools/check` : l'étape `determinisme` lance le harnais (plus les deux recompilations de T-S0-05) ; l'étape `tests`
+    lance `tools/test-determinisme.sh`. CI : job `hash` en matrice `ubuntu-latest` + `windows-latest` (harnais, sortie
+    publiée en artefact) et job `hash-comparaison` (`diff` Linux / Windows) ; `tools/check-ci.sh` les contrôle.
+  - Test d'acceptation (écrit d'abord, rouge : 42 échecs, `--threads` et harnais absents) : `tools/test-determinisme.sh`
+    (même hash pour 1, 2, 3 et 8 threads sur 3 mondes, bench, replays croisés et fichiers identiques, 100 processus de 1 à
+    4 threads → un seul hash, 4 lignes de commande refusées, sortie du harnais stable et sans CR, harnais rouge avec un
+    faux Headless divergent selon les threads, d'un processus à l'autre ou au replay). Vert (~25 s). 3 sabotages de
+    `ToyWorld` (flux partagé entre partitions, dégâts appliqués pendant la visée parallèle, partitions = threads) → harnais rouge.
+
 ## En cours
 - Sprint S0 entièrement dans `main` (clôture : `d8464bb`, PR 7). T-S1-01 fait sur `claude/awesome-wozniak-6skwb4`
   (PR à ouvrir) ; T-S1-02 fait sur `claude/intelligent-cannon-feysf4`, qui contient T-S1-01 (à fusionner après lui) ; T-S1-03 fait sur
@@ -274,7 +292,8 @@
   `claude/sleepy-rubin-v11k4t`, qui contient T-S1-07 (à fusionner après lui) ; T-S1-09 fait sur
   `claude/admiring-lamport-fexrnt`, qui contient T-S1-08 (à fusionner après lui) ; T-S1-10 fait sur
   `claude/amazing-franklin-rr1lk0`, qui contient T-S1-09 (à fusionner après lui) ; T-S1-11 fait sur
-  `claude/festive-ride-fcnea0`, qui contient T-S1-10 (à fusionner après lui). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
+  `claude/festive-ride-fcnea0`, qui contient T-S1-10 (à fusionner après lui) ; T-S1-12 fait sur
+  `claude/loving-hamilton-r8voew`, qui contient T-S1-11 (à fusionner après lui). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
 
 ## Décisions prises (utilisateur, 2026-12-02)
 - Protection de `main` non appliquée : GitHub l'exige payante (Pro) pour un dépôt privé. Repoussée ; en
@@ -539,6 +558,26 @@
   régression avec T-S1-13. Pas de verbe `simulate` (absent des tickets de S1).
 - (T-S1-11) Cas « + » de `tools/test-sprint-s0.sh` désormais OK (Headless dans `tools/check`) mais toujours non bloquant :
   le rendre bloquant modifie un test existant, laissé à une décision humaine.
+- (T-S1-12) La simulation jouet change de règles (version 1 → 2) pour être parallélisable : flux par partition, dégâts
+  appliqués après la visée. Tous les hashs de T-S1-11 changent (aucun golden n'existait ; un replay v1 est refusé,
+  `VersionMismatch`). Graine 1933, 100 000 entités, 100 ticks : `7b0001476bf47b93`.
+- (T-S1-12) Partitions de 1 024 entités, constante technique dans le code (dans `ToyWorld.DataHash`) ; le nombre de
+  partitions ne dépend que du nombre d'entités, jamais des threads. Parallélisme par `Parallel.For` dans `Tools.Headless`
+  (hors `sim/`, allocations de la TPL tolérées) : aucun ordonnanceur parallèle dans `Core.Sim` avant un besoin réel (S38).
+- (T-S1-12) Harnais en bash autour de `Tools.Headless` (un processus par exécution : détecte aussi ce qui varie d'un
+  processus à l'autre, comme `string.GetHashCode`), pas en NUnit. `HEADLESS=<commande>` remplace l'outil pour le test.
+- (T-S1-12) Matrice Windows + Linux : option par défaut du brief S1 (job Windows limité au hash, sans Unity, sur chaque push
+  et PR ; minutes Windows comptées double sur dépôt privé). Comparaison par artefacts (les sorties d'un job en matrice
+  s'écrasent). Deux jobs ajoutés, donc `tools/check-ci.sh` modifié : liste des jobs attendus étendue et contrôles de la
+  matrice (modification d'un test existant, à signaler dans la PR). Les contrôles requis de `main` devront les inclure.
+- (T-S1-12) « 100 exécutions » : 100 processus sur un petit monde (2 000 entités x 30 ticks, 1 à 4 threads), pas sur
+  100 000 entités (~60 s). La configuration 20 000 x 2 000 a été ajoutée parce que 100 ticks ne produisent presque aucune
+  réapparition : sans elle, un sabotage de l'ordre des dégâts passait inaperçu.
+- (T-S1-12) Pas de hash de référence versionné (`tests/golden/`) : la comparaison entre systèmes se fait dans la même CI.
+  Un golden détecterait en plus une dérive d'un commit à l'autre ; à décider (T-S1-13 ou clôture de S1).
+- (T-S1-12) Taille : ~490 lignes ajoutées (dont 161 dans les deux scripts neufs et 34 de note) ; 5 fichiers de code, test ou CI existants modifiés (`ToyWorld.cs`, `Program.cs`,
+  `tools/check`, `ci.yml`, `tools/check-ci.sh`) + documentation (`CLAUDE.md`, `tools/Headless/CLAUDE.md`, `HANDOFF.md`,
+  `docs/sprints/S1.md`), au-delà de 6 fichiers si on compte la documentation. Le job Windows n'a pas encore tourné.
 
 ## Pièges rencontrés et règles ajoutées à CLAUDE.md
 - (T-S1-06) Sabotage par copie `.bak` puis `mv` : la date d'origine revient, la compilation incrémentale garde le binaire
@@ -594,6 +633,9 @@
   (T-S1-09) fixent l'ensemble chargé. Aucun fichier dans `data/base/` encore : `DataRegistry` n'est utilisé que par les tests.
 
 ## Mesures
+- T-S1-12 : `tools/check` 75 s (tests 41 s dont `test-determinisme.sh` ~25 s ; déterminisme 16 s dont harnais 7 s) ;
+  `tools/test-check.sh` 115 s. `ToyWorld` 100 000 entités : ~6 ms par tick ; 20 000 x 2 000 ticks : 2,3 s sans
+  parallélisme. 304 NUnit + 23 FsCheck (inchangés).
 - T-S1-10 : `tools/check` 27 s ; 304 NUnit + 23 FsCheck. 500 lignes ajoutées, dont 388 dans 5 fichiers neufs,
   5 fichiers existants modifiés (`HANDOFF.md`, `docs/sprints/S1.md`, `sim/Core.Data/CLAUDE.md`,
   `sim/Core.Data/DataValidator.cs`, `tests/unit/DataValidatorTests.cs`) + note de session.
@@ -640,8 +682,10 @@
 - `dotnet build sim/Sim.sln -warnaserror` puis `dotnet test sim/Sim.sln --no-build`.
 - `dotnet run --project tools/Headless -- validate-data [dossier]` ; `tools/test-validate-data.sh` (~7 s).
 - `dotnet run --project tools/Headless -- hash|bench [--seed N] [--ticks N] [--entities N]` ;
-  `… -- replay record|verify <fichier>` ; `tools/test-headless.sh` (~7 s).
+  `… -- replay record|verify <fichier>` ; `tools/test-headless.sh` (~7 s). Option `--threads N` (T-S1-12).
+- `tools/determinisme.sh [--threads N]` (harnais, ~7 s, après build) ; `tools/test-determinisme.sh` (~25 s).
 
 ## Prochain ticket recommandé
-T-S1-12 Harnais de déterminisme, d'après `docs/sprints/S1.md` : 100 exécutions de `ToyWorld` (avec et sans parallélisme),
-matrice CI Windows + Linux comparant la sortie de `hash`. Fusionner d'abord T-S1-01 à T-S1-11 (branches empilées).
+T-S1-13 Bancs d'essai, d'après `docs/sprints/S1.md` : mesures dans `tests/perf/`, référence JSON, échec au-delà de 10 %
+de régression ; remplacer l'étape `perf` provisoire de `tools/check`. Vérifier d'abord que les jobs `hash` (Windows) et
+`hash-comparaison` de T-S1-12 sont verts sur GitHub. Fusionner d'abord T-S1-01 à T-S1-12 (branches empilées).
