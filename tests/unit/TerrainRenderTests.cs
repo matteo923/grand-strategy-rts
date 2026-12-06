@@ -286,5 +286,39 @@ namespace Tests.Unit
         {
             Assert.That(LodPolicy.Select(Style().LodDistancesM, distance), Is.EqualTo(expected));
         }
+
+        // --- Décors instanciés sur GPU ------------------------------------------------------------------------------
+
+        [Test]
+        public void SceneryInstances_ArbresEtMaisonsDuGenerateur_LotsDe1023AuPlus()
+        {
+            DataRegistry<RegionProfile> profiles = RegionProfile.Load(new StrictJsonReader(),
+                RepoFile("data", "base", "map", "region_profiles.json"), "region_profiles.json");
+            GeneratedMap gm = MapGenerator.Generate(profiles[profiles.IndexOf("region_profile.hilly")], 7);
+            TerrainStyle style = Style();
+            var trees = new InstanceSet();
+            var houses = new InstanceSet();
+            SceneryInstances.Build(gm, style, 1500, trees, houses);
+            Assert.That(trees.Count, Is.EqualTo(gm.Trees.Length));
+            Assert.That(houses.Count, Is.EqualTo(gm.Houses.Length / 4));
+            Assert.That(trees.Count, Is.GreaterThan(InstanceSet.MaxBatch), "assez d'arbres pour plusieurs lots");
+            int total = 0;
+            for (int b = 0; b < trees.BatchCount; b++)
+            {
+                Assert.That(trees.BatchLength(b), Is.InRange(1, InstanceSet.MaxBatch));
+                Assert.That(trees.BatchStart(b), Is.EqualTo(total));
+                total += trees.BatchLength(b);
+            }
+            Assert.That(total, Is.EqualTo(trees.Count));
+            int cell = gm.Trees[0];
+            int x = cell % gm.Map.Width, y = cell / gm.Map.Width;
+            Assert.That(trees.Get(0, InstanceSet.X), Is.EqualTo(x + 0.5f));
+            Assert.That(trees.Get(0, InstanceSet.Z), Is.EqualTo(y + 0.5f));
+            Assert.That(trees.Get(0, InstanceSet.Y), Is.EqualTo(gm.Map.Heights[cell] / 100f));
+            Assert.That(trees.Get(0, InstanceSet.ScaleY), Is.EqualTo(15f));
+            Assert.That(trees.Get(0, InstanceSet.ScaleX), Is.EqualTo(5f));
+            Assert.That(houses.Get(0, InstanceSet.ScaleX), Is.EqualTo(gm.Houses[2]));
+            Assert.That(houses.Get(0, InstanceSet.ScaleY), Is.EqualTo(6f));
+        }
     }
 }

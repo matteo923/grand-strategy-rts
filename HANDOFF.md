@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-06, sprint S2 en cours (dernier ticket : T-S2-05, partie a)
+# HANDOFF : état au 2026-12-06, sprint S2 en cours (dernier ticket : T-S2-05, partie b)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -375,14 +375,24 @@
     `tests/unit/Tests.Unit.csproj` : `TerrainStyle`, `RgbColor`, `ChunkMesh` (tampon réutilisable), `TerrainMesher`
     (blocs de 64×64, LOD 0 à 3 = pas de 1 à 8 m, sommets aux coins de cellule, poids de mélange des 9 sols, jupes,
     plan d'eau par cellule d'eau ; sans allocation, appelable en parallèle), `LodPolicy`.
-  - Tests d'acceptation `tests/unit/TerrainRenderTests.cs` (écrits d'abord, rouges : types absents) : 23 cas verts.
+  - Tests d'acceptation `tests/unit/TerrainRenderTests.cs` (écrits d'abord, rouges : types absents) : 22 cas verts.
     2 sabotages (sens des triangles, jupes non abaissées) → rouges.
+- T-S2-05 Rendu Unity, partie b (même branche) :
+  - Décors instanciés : `InstanceSet` (lots de 1 023 au plus) et `SceneryInstances` (un cône par arbre de `GeneratedMap`,
+    une boîte par maison) dans `Terrain/Core` ; test ajouté à `TerrainRenderTests` (23 cas).
+  - Côté Unity (`Game.Presentation/Terrain`) : `TerrainView` (maillages de tous les blocs et LOD calculés par
+    `Task.Run` + `Parallel.For` hors du thread principal, envoi dans `Update`, LOD par distance dans `LateUpdate`,
+    décors par `CommandBuffer.DrawMeshInstanced` sur la caméra), `GroundTextures` (`Texture2DArray` des 9 sols),
+    `SilhouetteMeshes` (cône, boîte) ; shaders `GSR/Ground` (mélange des 9 sols) et `GSR/Flat` (instancié, eau).
+  - `Game.Presentation.asmdef` référence `Core.Data`, `Core.Math`, `Core.Sim`, `Sim.Tactical` (fermeture complète).
+  - Unity absent du conteneur : code Unity compilé hors dépôt contre le paquet NuGet `UnityEngine.Modules` 2021.3.33
+    (C# 9, avertissements = erreurs) : vert. Rendu réel non vérifié avant la capture CI (partie c).
 
 ## En cours
 - Sprint S2 : T-S2-01 fait sur `claude/nice-tesla-zb62bv`, T-S2-02 sur `claude/relaxed-lamport-yg6pui` (qui contient
   T-S2-01), T-S2-03 sur `claude/blissful-cray-zl21k0` (qui contient T-S2-02), T-S2-04 sur `claude/laughing-cannon-s0oky1` (qui
   contient T-S2-03), T-S2-05 partie a sur `claude/determined-keller-fuw6nm` (qui contient T-S2-04) ; suivant : T-S2-05
-  partie b (décors instanciés, composants Unity, capture CI).
+  parties a et b ; suivant : partie c (scène de démo, capture CI, documentation).
 - Sprint S1 clos (jalon M0). T-S1-01 à T-S1-12 dans `main` (PR 9 à 13) ; T-S1-13 et la clôture sur
   `claude/eloquent-meitner-zv4455`, PR vers `main` (fusion « Rebase and merge » après CI verte). Les autres branches
   `claude/*` sont dépassées et peuvent être supprimées.
@@ -818,7 +828,8 @@
 - (T-S2-05) Taille : ~1 500 lignes neuves avec le côté Unity, découpées en parties a et b (< 800 lignes chacune).
 
 ## Mesures
-- T-S2-05 a : `tools/check` 115 s ; 23 NUnit ajoutés. 8 fichiers neufs (~690 lignes), 3 modifiés.
+- T-S2-05 a : `tools/check` 115 s ; 22 NUnit ajoutés. 8 fichiers neufs (~690 lignes), 3 modifiés.
+- T-S2-05 b : 1 NUnit ajouté. 7 fichiers neufs (~650 lignes), 3 modifiés.
 - T-S2-04 : `tools/check` 100 s ; 16 NUnit ajoutés. Calques d'une carte vallonnée 512×512 : 16 ms (premier appel, JIT
   compris) ; une zone 32×32 ~56 µs. 2 fichiers neufs (~690 lignes), 4 modifiés + note de session.
 - T-S2-03 : `tools/check` 110 s (tests 60 s, +12 s) ; 17 NUnit ajoutés. Génération 512×512 ~0,3 s (montagne la plus
