@@ -402,7 +402,8 @@
 - Sprint S2 : T-S2-01 fait sur `claude/nice-tesla-zb62bv`, T-S2-02 sur `claude/relaxed-lamport-yg6pui` (qui contient
   T-S2-01), T-S2-03 sur `claude/blissful-cray-zl21k0` (qui contient T-S2-02), T-S2-04 sur `claude/laughing-cannon-s0oky1` (qui
   contient T-S2-03), T-S2-05 partie a sur `claude/determined-keller-fuw6nm` (qui contient T-S2-04) ; suivant : T-S2-05
-  parties a à c ; à pousser, CI `unity` à relire (capture `Terrain.png`). Suivant : T-S2-06 ou T-S2-07.
+  parties a à c, poussées ; CI verte (run 47701835987, six jobs ; journal `unity` : `CAPTURE OK` pour
+  `Bootstrap.png` et `Terrain.png`, 641 645 octets, `check-png` vert). Suivant : T-S2-06 ou T-S2-07.
 - Sprint S1 clos (jalon M0). T-S1-01 à T-S1-12 dans `main` (PR 9 à 13) ; T-S1-13 et la clôture sur
   `claude/eloquent-meitner-zv4455`, PR vers `main` (fusion « Rebase and merge » après CI verte). Les autres branches
   `claude/*` sont dépassées et peuvent être supprimées.
@@ -920,6 +921,6 @@
 - `tools/test-sprint-s1.sh` (critères du sprint S1, ~3 min) ; `hash --reload-at K` (snapshot rechargé au tick K).
 
 ## Prochain ticket recommandé
-Pousser T-S2-05 et relire le job CI `unity` (`CAPTURE OK` deux fois dans le journal, `Terrain.png` valide). Puis
+Regarder `Terrain.png` (artefact `captures` du run 47701835987, bloqué par le proxy du conteneur) pour juger le style. Puis
 T-S2-07 Calques de debug (`export-overlay`, écrivain PNG en C# pur, faisable sans Unity) ou T-S2-06 Caméra RTS (qui
 remplacera la vue fixe de `TerrainDemo`). Valider aussi les décisions de T-S2-01 à T-S2-05.
