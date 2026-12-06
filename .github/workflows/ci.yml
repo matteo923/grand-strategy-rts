@@ -70,6 +70,16 @@ jobs:
         run: dotnet build tools/Headless -warnaserror -v quiet -nologo
       - name: Harnais de déterminisme
         run: tools/determinisme.sh | tee "hash-${{ runner.os }}.txt"
+      # Clôture S1 (jalon M0, replay identique bit à bit sur deux machines) : le replay golden enregistré sous Linux
+      # se vérifie ici, et l'empreinte d'un replay neuf rejoint la comparaison entre systèmes.
+      - name: Replay golden et empreinte d'un replay neuf
+        run: |
+          dll=artifacts/bin/Tools.Headless/debug/Tools.Headless.dll
+          dotnet "$dll" replay verify tests/golden/replay-jouet-1933-5003x300.gsrp --entities 5003 | tee verif.json
+          grep -q '"status": "Ok"' verif.json
+          dotnet "$dll" replay record neuf.gsrp --seed 1933 --entities 5003 --ticks 300 >/dev/null
+          echo "replay seed=1933 entities=5003 ticks=300 sha256=$(sha256sum neuf.gsrp | cut -c1-64)" \
+            | tee -a "hash-${{ runner.os }}.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: hash-${{ runner.os }}
@@ -82,6 +92,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           pattern: hash-*
@@ -94,6 +105,7 @@ jobs:
           done
           cat hashs/hash-Linux.txt
           diff hashs/hash-Linux.txt hashs/hash-Windows.txt || { echo "::error::hashs différents entre Linux et Windows"; exit 1; }
+          diff tests/golden/determinisme.txt hashs/hash-Linux.txt || { echo "::error::hashs différents du golden"; exit 1; }
 
   donnees:
     name: Validation des données et du dépôt

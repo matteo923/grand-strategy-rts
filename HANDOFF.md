@@ -318,10 +318,34 @@
     Linux, puis « Hash identique sous Windows et Linux » ; 4) `tools/perf.py` (bancs, écart à la référence) ;
     5) sabotage : `"weapon": "weapon.ger.mg_42"` dans un arbre de données → `validate-data` rouge avec `fichier:ligne`.
 
+- Clôture du sprint S1, vérification (branche `claude/magical-euler-qdusvn`, avance rapide sur la PR 14) :
+  - Bilan des tickets : T-S1-01 à T-S1-12 dans `main` (PR 9 à 13) ; T-S1-13 (`f5b5180`) et première clôture (`a054925`)
+    dans la PR 14, ouverte, CI verte (run 47693454949 : six jobs verts, dont Windows, comparaison et `unity`). Aucun ticket
+    manquant ; chacun a son commit et ses tests (304 NUnit, 23 FsCheck, 7 scripts de test).
+  - Les 4 tests d'acceptation du sprint revérifiés un par un (`tools/test-sprint-s1.sh` vert) ; aucun n'échoue.
+  - Écart comblé (jalon M0 « replay identique bit à bit sur deux machines ») : la CI ne comparait que des hashs, jamais
+    un fichier de replay d'une machine relu sur l'autre. Ajouts : `tests/golden/replay-jouet-1933-5003x300.gsrp` (replay de
+    1 656 octets enregistré sous Linux) et `tests/golden/determinisme.txt` (sortie attendue du harnais + SHA-256 du replay) ;
+    job CI `hash` : le golden est vérifié sous Linux et Windows, l'empreinte d'un replay neuf rejoint la comparaison ; job
+    `hash-comparaison` : Linux = Windows = golden. Cas M0 ajouté à `tools/test-sprint-s1.sh`. `*.gsrp binary` dans
+    `.gitattributes`. Sabotages : un octet du golden → `HashMismatch` au tick 200 ; un hash du golden → `diff` rouge.
+  - Critères M0 : CI verte (PR 14 et `main`) ; replay bit à bit (ci-dessus, Windows prouvé au prochain run CI) ; donnée
+    JSON chargée (`validate-data data`, `data/loc/{en,fr}/ui.json`) ; build Unity qui démarre (run 47693454949 :
+    `CAPTURE OK … Bootstrap.png (1280x720)` puis `CI-SMOKE OK`).
+  - Démo (< 3 min), depuis la racine après `dotnet build sim/Sim.sln` :
+    1) `tools/determinisme.sh` puis `diff <(tools/determinisme.sh) <(head -3 tests/golden/determinisme.txt)` : mêmes hashs ;
+    2) `dotnet run --project tools/Headless -- replay verify tests/golden/replay-jouet-1933-5003x300.gsrp --entities 5003` :
+       `Ok` (fichier enregistré sur une autre machine) ; sur GitHub, Actions → dernier run : jobs « Hash … (windows-latest) »
+       et « Hash identique sous Windows et Linux » ;
+    3) `… -- hash --seed 1933 --ticks 60` puis avec `--reload-at 30 --threads 4` : même hash (snapshot rechargé) ;
+    4) `… -- validate-data data` (vert) puis la référence cassée de `tools/test-sprint-s1.sh` (cas 4) : `units.json:3` ;
+    5) `tools/perf.py` : écart à la référence des deux scénarios.
+
 ## En cours
-- Sprint S1 clos (jalon M0). T-S1-01 à T-S1-12 dans `main` (PR 9 à 13) ; T-S1-13 et la clôture sur
-  `claude/eloquent-meitner-zv4455`, PR vers `main` (fusion « Rebase and merge » après CI verte). Les autres branches
-  `claude/*` sont dépassées et peuvent être supprimées.
+- Sprint S1 clos (jalon M0). T-S1-01 à T-S1-12 dans `main` (PR 9 à 13) ; T-S1-13 et la première clôture sur
+  `claude/eloquent-meitner-zv4455` (PR 14, CI verte, non fusionnée) ; la vérification de clôture (goldens, cas M0) sur
+  `claude/magical-euler-qdusvn`, qui contient la PR 14 : fusionner la PR 14, puis cette branche (PR à ouvrir si l'humain
+  la demande). Les autres branches `claude/*` sont dépassées et peuvent être supprimées.
 
 ## Décisions prises (utilisateur, 2026-12-02)
 - Protection de `main` non appliquée : GitHub l'exige payante (Pro) pour un dépôt privé. Repoussée ; en
@@ -624,6 +648,15 @@
 - (Clôture S1) « 100 exécutions » sur 100 000 entités mais 10 ticks chacune (~1 min) ; le critère 2 accepte le dernier job
   CI de comparaison terminé (pas forcément celui du commit testé) et devient un écart non bloquant si GitHub est injoignable.
 - (Clôture S1) Clôture commitée sur la branche de T-S1-13 (une seule PR pour les deux) plutôt que sur une branche à part.
+- (Clôture S1, vérification) Premiers goldens du projet (`tests/golden/`) : hashs du harnais et un replay binaire. Ils figent
+  les règles de `ToyWorld` version 2 : toute modification de la simulation jouet doit les régénérer (`tests/golden/README.md`)
+  et l'expliquer dans la PR. Alternative : ne garder que la comparaison Linux / Windows du même run (pas de dérive détectée).
+- (Clôture S1, vérification) Golden comparé à la sortie Linux dans `hash-comparaison` et dans `tools/test-sprint-s1.sh`,
+  pas dans `tools/determinisme.sh` (son test, `tools/test-determinisme.sh`, impose un format de ligne et un faux Headless :
+  le modifier serait modifier un test existant). Fichier `.gsrp` hors LFS (1,6 Ko) et hors registre de licences (pas un asset).
+- (Clôture S1, vérification) Modifiés : `ci.yml` (une étape au job `hash`, un `checkout` et un `diff` au job de comparaison ;
+  `check-ci.sh` inchangé et vert), `tools/test-sprint-s1.sh` (cas M0 ajouté, aucun cas existant changé), `.gitattributes`.
+  Le run CI qui prouve le golden sous Windows sera le premier de cette branche (non poussé au moment de la note).
 - (T-S1-13) Taille : ~360 lignes ajoutées ; 5 fichiers existants modifiés (`Program.cs`, `tools/check`, `CLAUDE.md`,
   `tools/Headless/CLAUDE.md`, `HANDOFF.md`) + `docs/sprints/S1.md` (statut) ; `tests/perf/.gitkeep` supprimé (dossier non vide).
 
@@ -666,13 +699,25 @@
 - Piège (S0) : « Une fusion rebase ou squash recrée les commits sous d'autres SHA : une branche partie de la branche
   fusionnée entre en conflit avec `main` ; y fusionner `main` en gardant son propre contenu avant la PR. »
 - Piège (S0), à fusionner avec la ligne existante sur le SDK : « `apt-get update` avant `apt-get install -y dotnet-sdk-8.0`. »
+- Commandes (S1) : « Goldens : `tests/golden/` (hashs du harnais et replay de la simulation jouet), comparés par la CI ;
+  régénération dans `tests/golden/README.md`. » et « Critères du sprint S1 et du jalon M0 : `tools/test-sprint-s1.sh`. »
+- Piège (S1) : « Ne jamais éditer un script bash pendant qu'il tourne : bash lit le fichier au fil de l'exécution ; une
+  insertion plus haut décale la lecture. Attendre la fin, ou travailler sur une copie. »
+- Piège (S1) : « L'état « en cours » de `HANDOFF.md` peut retarder sur GitHub : relire les PR et branches
+  (`gh api repos/<dépôt>/pulls?state=all`) avant de commencer, pour ne pas refaire un ticket déjà fait ailleurs. »
+- Piège (S1) : « Un fichier binaire de test (`.gsrp`…) a besoin d'une ligne `binary` dans `.gitattributes`
+  (`* text=auto eol=lf` sinon). »
+- Méthode (S1) : « Un critère « identique sur deux machines » se prouve par un fichier produit sur l'une et relu sur
+  l'autre (golden), pas seulement par deux hashs comparés dans le même run. »
 
 ## Dette connue
 - (Clôture S1) `tools/check` dure ~95 à 125 s (local et CI) pour un budget de 180 s : la marge fond ; le ch. 16 dit
   « moins de 2 min ». Pistes : tests de scripts en parallèle, `test-perf.sh` sans rebuild.
 - (Clôture S1) Bancs comparés seulement sur le conteneur cloud (référence unique) ; aucun banc nocturne à référence fixe.
-- (Clôture S1) Aucun golden de hash (`tests/golden/` vide) : une dérive de la simulation jouet d'un commit à l'autre
-  ne casse que le hash de la référence de perf (ce qui la signale, sur la machine de référence seulement).
+- (Clôture S1) Goldens limités à la simulation jouet (`tests/golden/`) : ni `tools/check` ni le harnais ne les lisent ;
+  seuls la CI (`hash-comparaison`) et `tools/test-sprint-s1.sh` les comparent.
+- (Clôture S1) « 100 exécutions » du critère 1 : 10 ticks chacune (pas 100) ; le critère 2 relit le dernier job CI
+  terminé, pas celui du commit testé.
 - (Clôture S0) Objectif du sprint non tenu : `tools/check` ne lance aucune simulation vide ; à brancher avec
   `Tools.Headless` (`simulate`, `hash`) et le harnais de hash T-S1-12, puis rendre bloquant le cas « + » de
   `tools/test-sprint-s0.sh`. Aucun banc (`bench`, S1) : l'étape `perf` ne mesure que la durée de `tools/check`.
@@ -686,6 +731,12 @@
   (T-S1-09) fixent l'ensemble chargé. Aucun fichier dans `data/base/` encore : `DataRegistry` n'est utilisé que par les tests.
 
 ## Mesures
+- Clôture S1, vérification (conteneur cloud, SDK 8.0.134) : `tools/check` 84 s (données 4, dépôt 2, formatage 12, build 2,
+  tests 43, déterminisme 16, perf 5 ; 304 NUnit + 23 FsCheck). Bancs : `jouet_100k` 4,74 ms par tick (-4,7 % sur la
+  référence), `jouet_combat` 0,82 ms (-5,6 %). Harnais : `2b1d1d33e8bf1abf`, `7b0001476bf47b93`, `a7f4cab16631f854`,
+  identiques à `main` en CI sous Linux et Windows (run 47690233591). `tools/test-sprint-s1.sh` 127 s (7 critères verts) ;
+  `tools/test-sprint-s0.sh` 90 s (vert, cas « + » OK) ; `tools/test-analyseurs.sh` vert. CI PR 14 : `tools/check` 3 min 11,
+  Windows 1 min 05, `unity` 5 min 56.
 - Clôture S1 : `tools/test-sprint-s1.sh` 175 s (dont `tools/check` 126 s ; 100 processus ~60 s ; replay d'un million de
   ticks < 10 s). CI T-S1-13 (run 47692115474) : `tools/check` 122 s, bancs 10 s sur le runner (`jouet_100k` 8,1 ms par tick).
 - T-S1-13 : `tools/check` 96 s (dont `tools/perf.py` 4 s, `tools/test-perf.sh` ~10 s). Référence du conteneur : `jouet_100k`
@@ -742,7 +793,8 @@
   `… -- replay record|verify <fichier>` ; `tools/test-headless.sh` (~7 s). Option `--threads N` (T-S1-12).
 - `tools/determinisme.sh [--threads N]` (harnais, ~7 s, après build) ; `tools/test-determinisme.sh` (~25 s).
 - `tools/perf.py [--update]` (bancs d'essai, ~5 s, après build) ; `tools/test-perf.sh` (~10 s). `bench --repeat N`.
-- `tools/test-sprint-s1.sh` (critères du sprint S1, ~3 min) ; `hash --reload-at K` (snapshot rechargé au tick K).
+- `tools/test-sprint-s1.sh` (critères du sprint S1 et M0, ~2 min 30) ; `hash --reload-at K` (snapshot rechargé au tick K).
+- Goldens : `tests/golden/determinisme.txt` et `replay-jouet-1933-5003x300.gsrp` (régénération : `tests/golden/README.md`).
 
 ## Prochain ticket recommandé
 Sprint S2 : écrire d'abord le brief `docs/sprints/S2.md` (copie conforme du ch. 5, `tools/check-sprints.sh`), puis son

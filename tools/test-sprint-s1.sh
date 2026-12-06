@@ -5,6 +5,7 @@
 #   3. replay d'un million de ticks validé ;
 #   4. une référence cassée dans un fichier de données est détectée par validate-data.
 # Plus l'objectif : 100 000 entités, rechargement depuis un snapshot, données JSON validées, tools/check vert.
+# Et le jalon M0 : replay identique bit à bit sur deux machines (golden tests/golden/, vérifié sous Windows en CI).
 # Usage : tools/test-sprint-s1.sh   (code 0 = vert, ~3 min ; pas appelé par tools/check : durée)
 set -u -o pipefail
 cd "$(git rev-parse --show-toplevel)" || exit 1
@@ -109,6 +110,23 @@ if th validate-data data >/dev/null && tools/check >"$tmp/check.log" 2>&1; then
   ok "+. validate-data data vert ; tools/check vert ($(grep -o 'OK ([0-9]* s)' "$tmp/check.log" | tail -1))"
 else
   ko "+. validate-data ou tools/check rouge : $(grep 'ÉCHEC' "$tmp/check.log" | tail -1)"
+fi
+
+# M0. Replay identique bit à bit sur deux machines : le replay golden (enregistré sous Linux, vérifié aussi sous Windows
+# par la CI) se vérifie ici ; un replay neuf a les mêmes octets ; harnais + empreinte = tests/golden/determinisme.txt.
+g=tests/golden/replay-jouet-1933-5003x300.gsrp
+neuf=$tmp/neuf.gsrp
+th replay record "$neuf" --seed 1933 --entities 5003 --ticks 300 --threads 4 >/dev/null
+empreinte=$(sha256sum "$neuf" | cut -c1-64)
+{ cat "$tmp/harnais"; echo "replay seed=1933 entities=5003 ticks=300 sha256=$empreinte"; } >"$tmp/golden"
+if [ "$(champ "$(th replay verify "$g" --entities 5003)" status)" != Ok ]; then
+  ko "M0. replay golden $g non vérifié"
+elif [ "$(sha256sum "$g" | cut -c1-64)" != "$empreinte" ]; then
+  ko "M0. replay neuf différent du golden, octet par octet"
+elif ! diff -q tests/golden/determinisme.txt "$tmp/golden" >/dev/null; then
+  ko "M0. sortie du harnais différente de tests/golden/determinisme.txt : $(diff tests/golden/determinisme.txt "$tmp/golden" | tr '\n' ' ')"
+else
+  ok "M0. replay golden vérifié, replay neuf identique octet par octet ($empreinte), hashs = golden (CI : Linux = Windows = golden)"
 fi
 
 if [ $echec -eq 0 ]; then echo "test-sprint-s1 : OK"; else echo "test-sprint-s1 : ÉCHEC"; fi
