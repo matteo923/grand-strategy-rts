@@ -21,6 +21,10 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
   `PropLayer` et `BuildingLayer` (type = rang dans le registre, position `FVec2` en m, orientation `Fix` en rad dans
   [0, 2π), points de vie par décor ou par segment). Couverture, hauteur et drapeaux : sur le type, jamais copiés.
   Valeurs de `CoverLevel` et `SegmentKind` stables.
+- Générateur (`MapGen/`, sous-espace `Sim.Tactical.MapGen`, T-S2-03) : `MapGenerator.Generate(RegionProfile, seed)`,
+  profils dans `data/base/map/region_profiles.json`. Entiers seulement (bruit à hachage `ValueNoise`, jamais de
+  flottant), tirages sur le flux PCG32 `carte`, ordre des étapes fixe (documenté sur `MapGenerator`) : changer un tirage
+  ou l'ordre change toutes les cartes. Sorties hors carte (bois, arbres, maisons, points) en indices de cellule.
 - Boucles chaudes : passer par les `Span` (`Heights`, `Grounds`…), pas par `GetX`/`SetX` qui vérifient les bornes.
 - (à compléter : ordre des systèmes, formats)
 

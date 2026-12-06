@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-06, sprint S2 en cours (dernier ticket : T-S2-02)
+# HANDOFF : état au 2026-12-06, sprint S2 en cours (dernier ticket : T-S2-03)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -339,10 +339,24 @@
     refus avec `fichier:ligne`, données du dépôt chargées et validées par `DataValidator`) et `PropLayerTests.cs`
     (pose, dégâts, garnison, hash) : 32 cas, verts. 2 sabotages (fenêtre sur un étage admise, fenêtres des murs
     détruits comptées) → rouges.
+- T-S2-03 Générateur de carte (branche `claude/blissful-cray-zl21k0`, avance rapide sur T-S2-02), en deux commits :
+  - Partie a : `data/base/map/region_profiles.json` (plaine, vallonné, urbain, montagne ; relief, climat, saison, sols,
+    rivières, bois, villages, routes, fortifications ; tout `incertain`), schéma `region_profiles`, noms fr/en
+    (`data/loc/*/map.json`). `sim/Sim.Tactical/MapGen/` : `RegionProfile`, `GeneratedMap` (carte + bois, arbres, maisons,
+    points d'intérêt, apparitions, fortifications ; `ComputeHash`), `ValueNoise` (bruit fractal à hachage entier),
+    `MinHeap`, `Rivers` (inondation prioritaire depuis les bords + accumulation d'écoulement), `Woodland` (masque par
+    quantile exact d'un bruit, arbres par échantillonnage de Poisson à tirs aléatoires).
+  - Partie b : `RoadPlanner` (A* 8 voisins, coût plat/pente/eau, réemploi des routes), `Settlements` (découpage récursif
+    de parcelles, rues pavées, maisons en retrait), `MapGenerator.Generate(RegionProfile, seed)` (ordre fixe, flux PCG32
+    `carte`).
+  - Tests d'acceptation `tests/unit/MapGeneratorTests.cs` (17 cas, rouges sur un générateur vide : 8 échecs) : même
+    graine même hash, graines × 4 profils sans carte invalide (routes reliant les points d'intérêt, apparitions hors de
+    l'eau, bois à ±5 %), relief, rivières, neige, espacement des arbres, maisons, 512×512 < 1,5 s. `MAP_SEEDS=50`
+    (critère complet du sprint, ~1 min) : 200 cartes valides.
 
 ## En cours
 - Sprint S2 : T-S2-01 fait sur `claude/nice-tesla-zb62bv`, T-S2-02 sur `claude/relaxed-lamport-yg6pui` (qui contient
-  T-S2-01) ; suivant T-S2-03.
+  T-S2-01), T-S2-03 sur `claude/blissful-cray-zl21k0` (qui contient T-S2-02) ; suivant T-S2-04.
 - Sprint S1 clos (jalon M0). T-S1-01 à T-S1-12 dans `main` (PR 9 à 13) ; T-S1-13 et la clôture sur
   `claude/eloquent-meitner-zv4455`, PR vers `main` (fusion « Rebase and merge » après CI verte). Les autres branches
   `claude/*` sont dépassées et peuvent être supprimées.
@@ -677,6 +691,26 @@
   localisation : au-delà des 800 lignes, à cause des données (inhérent au ticket « données dans `data/base/props/` »).
   Découpage possible si refusé : données à part (`data`) et code (`feat`).
 
+- (T-S2-03) Climat et saison sont des étiquettes du profil : leurs effets (neige, roche, boue) passent par les seuils
+  `snow_line_cm`, `rock_line_cm`, `mud_wetness` et l'humidité de chaque profil, pas par une table climat × saison.
+- (T-S2-03) « Densité de bois » lue comme part de la surface totale de la carte couverte de bois (masque par cellule),
+  pas comme nombre d'arbres ; ±5 % lu en relatif (15 % demandés → 14,25 à 15,75 %). Le masque est obtenu par quantile
+  exact d'un bruit ; Poisson ne sert qu'à poser les arbres dedans. Le bruit des bois reprend la longueur d'onde du relief.
+- (T-S2-03) Le générateur rend des listes (arbres, maisons, points d'intérêt, apparitions, fortifications) en indices de
+  cellule, pas des `PropLayer`/`BuildingLayer` : choisir le type de décor ou de bâtiment et poser les obstacles par
+  cellule relève de T-S2-04/T-S2-08. Le calque `blockers` reste vide.
+- (T-S2-03) Deux points d'apparition (ouest et est, au milieu du bord, cellule sèche la plus proche) ; fortifications
+  = positions tirées hors routes, villages et bois ; points d'intérêt = centres de villages + entrées de route sur les
+  bords (ouest, est, sud, nord à tour de rôle). Routes : chaque point relié au plus proche déjà relié.
+- (T-S2-03) Constantes d'algorithme gardées dans le code (pas des valeurs de jeu) : 64 tentatives de placement, coupe des
+  parcelles entre 2/5 et 3/5, √2 ≈ 1414/1000, pente d'1 cm de l'inondation prioritaire. Tous les coûts, tailles et
+  seuils sont dans le profil.
+- (T-S2-03) « 512×512 sous 1,5 s en ligne de commande » vérifié par un test NUnit (~0,3 s par carte) : pas de verbe
+  Headless de génération avant `bake-map` (T-S2-08). `tools/check` lance 3 graines par profil ; le critère complet
+  (`MAP_SEEDS=50`) est pour `tools/test-sprint-s2.sh` à la clôture.
+- (T-S2-03) Taille : ~1 420 lignes neuves (dont ~150 de données et ~290 de tests), découpées en deux commits de moins de
+  800 lignes (parties a et b) sur la même branche ; une PR par partie si l'on veut s'en tenir à la règle.
+
 ## Pièges rencontrés et règles ajoutées à CLAUDE.md
 - (T-S1-06) Sabotage par copie `.bak` puis `mv` : la date d'origine revient, la compilation incrémentale garde le binaire
   saboté. Restaurer puis `touch` les sources (ou `--no-incremental`) avant `tools/check`.
@@ -718,6 +752,9 @@
 - Piège (S0), à fusionner avec la ligne existante sur le SDK : « `apt-get update` avant `apt-get install -y dotnet-sdk-8.0`. »
 
 ## Dette connue
+- (T-S2-03) Sur les cuvettes comblées par l'inondation prioritaire, les rivières coulent en lignes droites (diagonales) :
+  lisible mais peu naturel ; piste : départager les plats par la distance au bord le plus bas (Barnes 2014). Les lits ne
+  sont pas creusés (hauteur inchangée sous l'eau).
 - (Clôture S1) `tools/check` dure ~95 à 125 s (local et CI) pour un budget de 180 s : la marge fond ; le ch. 16 dit
   « moins de 2 min ». Pistes : tests de scripts en parallèle, `test-perf.sh` sans rebuild.
 - (Clôture S1) Bancs comparés seulement sur le conteneur cloud (référence unique) ; aucun banc nocturne à référence fixe.
@@ -736,6 +773,8 @@
   (T-S1-09) fixent l'ensemble chargé. Aucun fichier dans `data/base/` encore : `DataRegistry` n'est utilisé que par les tests.
 
 ## Mesures
+- T-S2-03 : `tools/check` 110 s (tests 60 s, +12 s) ; 17 NUnit ajoutés. Génération 512×512 ~0,3 s (montagne la plus
+  lente) ; 50 graines × 4 profils ~1 min. 12 fichiers neufs (~1 420 lignes), 4 existants modifiés + note de session.
 - T-S2-02 : `tools/check` 93 s (tests 48 s) ; 32 NUnit ajoutés. 17 fichiers neufs (~1 240 lignes), 3 fichiers existants
   modifiés (`HANDOFF.md`, `docs/sprints/S2.md`, `sim/Sim.Tactical/CLAUDE.md`) + note de session.
 - T-S2-01 : `tools/check` 76 s (tests 39 s) ; 26 NUnit ajoutés. Carte 1 024×1 024 : ~7 Mo (4 + 1 + 1 + 1 octets par
@@ -799,6 +838,6 @@
 - `tools/test-sprint-s1.sh` (critères du sprint S1, ~3 min) ; `hash --reload-at K` (snapshot rechargé au tick K).
 
 ## Prochain ticket recommandé
-T-S2-03 Générateur de carte (`MapGenerator.Generate(RegionProfile, seed)`) : pose les décors et bâtiments de T-S2-02
-(`PropLayer`, `BuildingLayer`) ; profils de région dans `data/`. Avant : valider ou rejeter les « Décisions à valider »
-de S1, T-S2-01 et T-S2-02 (surtout les valeurs `incertain` et les segments sans géométrie).
+T-S2-04 Calques dérivés (pente, couverture par cellule, obstacles à la vue, zones sales de 32×32) : poser d'abord les
+arbres et maisons de `GeneratedMap` en `PropLayer`/`BuildingLayer` (ou le décider). Avant : valider ou rejeter les
+« Décisions à valider » de T-S2-01 à T-S2-03 (densité de bois, climat et saison en étiquettes, sorties en listes).
