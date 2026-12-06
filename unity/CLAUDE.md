@@ -37,3 +37,14 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
 
 ## Tests
 - Unity Test Framework (mode lecture) ; captures automatiques en mode batch (voir ci-dessus).
+
+## Caméra RTS (T-S2-06)
+- `Assets/Game.Presentation/Cameras/` (asmdef `Game.Presentation.Cameras`, références `Core.Math` et `Core.Data` seules :
+  la caméra n'influence jamais la simulation, aucune commande ni lecture d'état de simulation).
+- Logique pure `RtsCameraController.Step(état, entrées, réglages, limites, dt)` et `Pose`, sans `UnityEngine` : compilée
+  aussi par `tests/unit` (`RtsCameraControllerTests`). `RtsCameraRig` (MonoBehaviour) lit les entrées et n'écrit que son
+  `Transform`, en temps non mis à l'échelle (`Time.unscaledDeltaTime`).
+- Réglages : `data/base/camera/rts_camera.json` (schéma `data/schemas/rts_camera.schema.json`), lus par `StrictJsonReader`.
+  Limites : `RtsCameraRig.SetBounds` (à appeler par le rendu de carte), sinon carré `map_extent`.
+- Entrées : gestionnaire historique `UnityEngine.Input` (axes Horizontal/Vertical, Q/E, molette, bouton du milieu) ;
+  « Active Input Handling » doit valoir *Input Manager* ou *Both*.

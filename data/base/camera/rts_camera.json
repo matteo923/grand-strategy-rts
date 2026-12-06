@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "camera.rts.default",
+      "source": "Réglage de conception T-S2-06 (confort de lecture, pas une donnée historique) ; map_extent d'après la carte 512×512 du sprint S2, cellule de 1 m supposée.",
+      "pan_speed_near": 15,
+      "pan_speed_far": 90,
+      "edge_scroll_px": 8,
+      "zoom_min": 12,
+      "zoom_max": 250,
+      "zoom_start": 90,
+      "zoom_step": 0.12,
+      "pitch_near": 35,
+      "pitch_far": 65,
+      "rotate_speed": 90,
+      "rotate_drag_per_px": 0.25,
+      "map_extent": 512
+    }
+  ]
+}

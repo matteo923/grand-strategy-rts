@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-06, sprint S1 clos (dernier ticket : T-S1-13)
+# HANDOFF : état au 2026-12-06, sprint S2 en cours (dernier ticket : T-S2-06)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -318,10 +318,22 @@
     Linux, puis « Hash identique sous Windows et Linux » ; 4) `tools/perf.py` (bancs, écart à la référence) ;
     5) sabotage : `"weapon": "weapon.ger.mg_42"` dans un arbre de données → `validate-data` rouge avec `fichier:ligne`.
 
+- T-S2-06 Caméra RTS (branche `claude/beautiful-cray-6q5tqc`) :
+  - `unity/Assets/Game.Presentation/Cameras/` (asmdef `Game.Presentation.Cameras` → `Core.Math`, `Core.Data` seules) :
+    logique pure `RtsCameraController` (`Initial`, `Step`, `Pose`), `RtsCameraState`, `RtsCameraInput`, `RtsCameraBounds`,
+    `RtsCameraPose`, `RtsCameraSettings` (lecture par `StrictJsonReader`) ; composant `RtsCameraRig` (entrées Unity,
+    `Time.unscaledDeltaTime`, n'écrit que son `Transform`, limites par `SetBounds`).
+  - Déplacement clavier (relatif au cap, diagonale non accélérée, vitesse croissante avec le zoom), défilement au bord
+    d'écran (option, inactif souris hors fenêtre), zoom multiplicatif borné, inclinaison liée au zoom, rotation clavier et
+    bouton du milieu, focus borné aux limites de la carte.
+  - Réglages `data/base/camera/rts_camera.json` + `data/schemas/rts_camera.schema.json` (champ `source`).
+  - Tests d'acceptation `tests/unit/RtsCameraControllerTests.cs` (17, dont isolement : asmdef et sources sans
+    `Core.Sim`, `Sim.*`, `AI.*`, `Net`, `Mod.API`) ; `Tests.Unit.csproj` compile la logique de la caméra (sans le
+    composant Unity). Rouge (types absents) puis vert ; `tools/check` vert (86 s).
+
 ## En cours
-- Sprint S1 clos (jalon M0). T-S1-01 à T-S1-12 dans `main` (PR 9 à 13) ; T-S1-13 et la clôture sur
-  `claude/eloquent-meitner-zv4455`, PR vers `main` (fusion « Rebase and merge » après CI verte). Les autres branches
-  `claude/*` sont dépassées et peuvent être supprimées.
+- Sprint S2 : T-S2-06 sur `claude/beautiful-cray-6q5tqc` (pas de PR ouverte). T-S2-01 à T-S2-05 introuvables ici.
+- Sprint S1 clos (jalon M0) ; T-S1-13 et la clôture sur `claude/eloquent-meitner-zv4455`.
 
 ## Décisions prises (utilisateur, 2026-12-02)
 - Protection de `main` non appliquée : GitHub l'exige payante (Pro) pour un dépôt privé. Repoussée ; en
@@ -332,6 +344,16 @@
   registre T-S0-10) : un asset sous licence non commerciale bloquerait une sortie Steam.
 
 ## Décisions à valider par l'humain
+- (T-S2-06) Les tickets T-S2-01 à T-S2-05, annoncés « faits », ne sont pas dans le dépôt (pas de `TacticalMap`, pas de
+  rendu, pas de brief `docs/sprints/S2.md`) : caméra faite sans eux. Limites par défaut = carré `map_extent` (512 m,
+  cellule de 1 m supposée) ; le rendu de carte devra appeler `RtsCameraRig.SetBounds`. Focus à hauteur 0 (pas de relief).
+- (T-S2-06) Réglages de caméra dans `data/` (règle 7 lue largement) ; valeurs de conception, pas historiques.
+- (T-S2-06) Gestionnaire d'entrées historique `UnityEngine.Input` (pas de package Input System dans le manifeste) ;
+  touches WASD/flèches et Q/E figées (QWERTY ; AZERTY et remappage à prévoir avec les entrées de S6). Non vérifié
+  dans l'éditeur (pas d'Unity dans le conteneur), ni composant posé dans une scène (démo à faire à la main).
+- (T-S2-06) Logique de caméra testée dans `Tests.Unit` (liens de fichiers) plutôt que dans un nouveau projet de test :
+  `MontageTests` fige le nombre de projets de la solution.
+- (T-S2-06) SDK .NET 8 réinstallé par apt dans ce conteneur (absent au démarrage).
 - (T-S0-01) Le test du ticket est un script bash, pas un test .NET : le cadre C# est fixé par l'ADR (T-S0-08).
 - (T-S0-01) Types de commit autorisés : `feat fix chore docs test refactor perf build ci data` ; système en `[a-z0-9.-]`.
 - (T-S0-01) Seuls fbx/png/wav/psd passent par LFS ; `.tga`, `.ogg`, `.exr`… à ajouter si besoin.
@@ -686,6 +708,8 @@
   (T-S1-09) fixent l'ensemble chargé. Aucun fichier dans `data/base/` encore : `DataRegistry` n'est utilisé que par les tests.
 
 ## Mesures
+- T-S2-06 : `tools/check` 86 s ; 321 NUnit (+17) + 23 FsCheck. ~560 lignes neuves (10 fichiers), 3 fichiers existants
+  modifiés (`HANDOFF.md`, `unity/CLAUDE.md`, `tests/unit/Tests.Unit.csproj`) + note de session.
 - Clôture S1 : `tools/test-sprint-s1.sh` 175 s (dont `tools/check` 126 s ; 100 processus ~60 s ; replay d'un million de
   ticks < 10 s). CI T-S1-13 (run 47692115474) : `tools/check` 122 s, bancs 10 s sur le runner (`jouet_100k` 8,1 ms par tick).
 - T-S1-13 : `tools/check` 96 s (dont `tools/perf.py` 4 s, `tools/test-perf.sh` ~10 s). Référence du conteneur : `jouet_100k`
@@ -745,6 +769,5 @@
 - `tools/test-sprint-s1.sh` (critères du sprint S1, ~3 min) ; `hash --reload-at K` (snapshot rechargé au tick K).
 
 ## Prochain ticket recommandé
-Sprint S2 : écrire d'abord le brief `docs/sprints/S2.md` (copie conforme du ch. 5, `tools/check-sprints.sh`), puis son
-premier ticket. Avant : valider ou rejeter les « Décisions à valider » de S1 (surtout machine de référence des bancs,
-golden de hash, budget de `tools/check` à 120 s environ sur 180).
+T-S2-07 Calques de debug. Avant : vérifier où sont T-S2-01 à T-S2-05 (absents de cette branche) et écrire le brief
+`docs/sprints/S2.md` ; poser `RtsCameraRig` sur la caméra de la scène de carte et brancher `SetBounds` au rendu.
