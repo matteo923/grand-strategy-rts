@@ -35,6 +35,8 @@ Toutes depuis la racine du dépôt. Celles marquées (à venir) arrivent avec le
   `tools/check-design-docs.sh` (T-S0-07), `tools/check-adr.sh` (T-S0-08), `tools/check-modeles.sh` (T-S0-09),
   `tools/check-licences.py` (registre `docs/assets-licences.csv`, T-S0-10 ; test `tools/test-licences.sh`),
   `tools/test-capture.sh` (T-S0-11 ; captures PNG : `tools/check-png.py`, méthode batch dans `unity/CLAUDE.md`).
+- Déterminisme (T-S1-12) : `tools/determinisme.sh [--threads N]` (simulation jouet avec et sans parallélisme, une ligne
+  de hash par configuration, comparée entre Windows et Linux en CI) ; test `tools/test-determinisme.sh`.
 - Briefs de sprint : `tools/check-sprints.sh` (copie conforme de la roadmap, sections, tableau de statut).
 
 ## Architecture

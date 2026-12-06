@@ -27,8 +27,8 @@ for ev in ("push", "pull_request"):
     if ev not in on: ko(f"déclencheur manquant : {ev}")
 
 jobs = wf.get("jobs") or {}
-if sorted(jobs) != ["donnees", "dotnet", "unity"]:
-    ko(f"jobs attendus dotnet, donnees, unity ; trouvés {sorted(jobs)}")
+if sorted(jobs) != ["donnees", "dotnet", "hash", "hash-comparaison", "unity"]:
+    ko(f"jobs attendus dotnet, donnees, unity, hash, hash-comparaison (T-S1-12) ; trouvés {sorted(jobs)}")
 
 # Budget : les jobs tournent en parallèle ; chacun est coupé à 10 min au plus.
 for name, job in jobs.items():
@@ -59,6 +59,20 @@ if not any(s["uses"].startswith("actions/checkout@") and (s.get("with") or {}).g
 b = open("tools/check", encoding="utf-8").read() if os.path.isfile("tools/check") else ""
 if not re.search(r'dotnet build "\$sln" -warnaserror', b): ko("tools/check : build -warnaserror absent")
 if not re.search(r'dotnet test "\$sln"', b): ko("tools/check : dotnet test absent")
+
+# T-S1-12 : matrice Windows + Linux du harnais de déterminisme, puis comparaison des deux sorties.
+h = jobs.get("hash") or {}
+oses = ((h.get("strategy") or {}).get("matrix") or {}).get("os") or []
+if not ("ubuntu-latest" in oses and "windows-latest" in oses):
+    ko(f"job hash : matrice os sans ubuntu-latest et windows-latest (trouvé {oses!r})")
+if h.get("runs-on") != "${{ matrix.os }}": ko("job hash : runs-on doit valoir ${{ matrix.os }}")
+if "tools/determinisme.sh" not in runs("hash"): ko("job hash : `tools/determinisme.sh` absent")
+if not any(s["uses"].startswith("actions/upload-artifact@") for s in uses("hash")): ko("job hash : sortie non publiée")
+c = jobs.get("hash-comparaison") or {}
+if c.get("needs") not in ("hash", ["hash"]): ko("job hash-comparaison : needs: hash attendu")
+if not any(s["uses"].startswith("actions/download-artifact@") for s in uses("hash-comparaison")):
+    ko("job hash-comparaison : sorties des systèmes non téléchargées")
+if not re.search(r"diff \S*Linux\S* \S*Windows", runs("hash-comparaison")): ko("job hash-comparaison : diff Linux / Windows absent")
 
 # Job données : validateur + contrôles du dépôt.
 r = runs("donnees")

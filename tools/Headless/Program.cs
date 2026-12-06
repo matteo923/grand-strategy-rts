@@ -12,8 +12,9 @@ namespace Tools.Headless
 {
     /// <summary>
     /// Point d'entrée de <c>Tools.Headless</c> (T-S1-08, T-S1-11). Verbes :
-    /// <c>validate-data [dossier]</c> ; <c>hash</c> et <c>bench</c> [<c>--seed</c> <c>--ticks</c> <c>--entities</c>] ;
-    /// <c>replay record &lt;fichier&gt;</c> [mêmes options] ; <c>replay verify &lt;fichier&gt;</c> [<c>--entities</c>].
+    /// <c>validate-data [dossier]</c> ; <c>hash</c> et <c>bench</c> [<c>--seed</c> <c>--ticks</c> <c>--entities</c>
+    /// <c>--threads</c>] ; <c>replay record &lt;fichier&gt;</c> [mêmes options] ; <c>replay verify &lt;fichier&gt;</c>
+    /// [<c>--entities</c> <c>--threads</c>]. <c>--threads</c> (T-S1-12, défaut 1) ne change que la vitesse, jamais le hash.
     /// Une ligne JSON sur la sortie standard (<see cref="JsonOutput"/>) ; code 0 (succès), 1 (échec : données
     /// invalides, replay divergent ou illisible), 2 (ligne de commande incorrecte, message sur la sortie d'erreur).
     /// Seul <c>bench</c> lit une horloge, pour mesurer : jamais pour simuler.
@@ -29,9 +30,9 @@ namespace Tools.Headless
 
         private const string Usage =
             "usage : Tools.Headless validate-data [dossier]\n"
-            + "       Tools.Headless hash|bench [--seed N] [--ticks N] [--entities N]\n"
-            + "       Tools.Headless replay record <fichier> [--seed N] [--ticks N] [--entities N]\n"
-            + "       Tools.Headless replay verify <fichier> [--entities N]";
+            + "       Tools.Headless hash|bench [--seed N] [--ticks N] [--entities N] [--threads N]\n"
+            + "       Tools.Headless replay record <fichier> [--seed N] [--ticks N] [--entities N] [--threads N]\n"
+            + "       Tools.Headless replay verify <fichier> [--entities N] [--threads N]";
 
         private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
 
@@ -60,17 +61,17 @@ namespace Tools.Headless
                     return ValidateData(vd.Positional.Count == 1 ? vd.Positional[0] : "data");
                 case "hash":
                 case "bench":
-                    var o = Options.Parse(args, 1, 0, "--seed", "--ticks", "--entities");
+                    var o = Options.Parse(args, 1, 0, "--seed", "--ticks", "--entities", "--threads");
                     return verb == "hash" ? Hash(o) : Bench(o);
                 case "replay":
                     string sub = args.Length > 1 ? args[1] : throw new UsageException("replay : record ou verify attendu");
                     if (sub == "record")
                     {
-                        return Record(Options.Parse(args, 2, 1, "--seed", "--ticks", "--entities"));
+                        return Record(Options.Parse(args, 2, 1, "--seed", "--ticks", "--entities", "--threads"));
                     }
                     if (sub == "verify")
                     {
-                        return Verify(Options.Parse(args, 2, 1, "--entities"));
+                        return Verify(Options.Parse(args, 2, 1, "--entities", "--threads"));
                     }
                     throw new UsageException($"replay : sous-verbe inconnu « {sub} »");
                 default:
@@ -132,13 +133,14 @@ namespace Tools.Headless
             {
                 return Fail("replay", $"{path} : {e.Message}");
             }
-            var world = new ToyWorld(replay.Header.Seed, o.Entities);
+            var world = new ToyWorld(replay.Header.Seed, o.Entities, o.Threads);
             ReplayVerdict v = SimRunner.Verify(replay, world, ToyWorld.Version, ToyWorld.DataHash(o.Entities));
             Console.WriteLine(new JsonOutput()
                 .Add("verb", "replay")
                 .Add("file", path)
                 .Add("seed", replay.Header.Seed)
                 .Add("entities", o.Entities)
+                .Add("threads", o.Threads)
                 .Add("status", v.Status.ToString())
                 .Add("tick", v.Tick)
                 .AddHash("expected", v.Expected)
@@ -152,7 +154,7 @@ namespace Tools.Headless
         /// </summary>
         private static ToyWorld Play(Options o, out Replay replay)
         {
-            var world = new ToyWorld(o.Seed, o.Entities);
+            var world = new ToyWorld(o.Seed, o.Entities, o.Threads);
             var queue = new CommandQueue((int)System.Math.Min(int.MaxValue, o.Ticks / CommandEvery + 1));
             var rng = Pcg32.ForStream(o.Seed, "commandes");
             int sequence = 0;
@@ -172,7 +174,8 @@ namespace Tools.Headless
         }
 
         private static JsonOutput Describe(string verb, Options o) =>
-            new JsonOutput().Add("verb", verb).Add("seed", o.Seed).Add("ticks", o.Ticks).Add("entities", o.Entities);
+            new JsonOutput().Add("verb", verb).Add("seed", o.Seed).Add("ticks", o.Ticks).Add("entities", o.Entities)
+                .Add("threads", o.Threads);
 
         private static int Fail(string verb, string message)
         {
@@ -239,6 +242,8 @@ namespace Tools.Headless
 
             public int Entities { get; private set; } = DefaultEntities;
 
+            public int Threads { get; private set; } = 1;
+
             public static Options Parse(string[] args, int start, int maxPositional, params string[] allowed)
             {
                 var o = new Options();
@@ -273,6 +278,10 @@ namespace Tools.Headless
                     else if (a == "--ticks")
                     {
                         o.Ticks = n <= long.MaxValue ? (long)n : throw new UsageException($"{a} : trop grand");
+                    }
+                    else if (a == "--threads")
+                    {
+                        o.Threads = n >= 1 && n <= int.MaxValue ? (int)n : throw new UsageException($"{a} : entre 1 et {int.MaxValue}");
                     }
                     else
                     {

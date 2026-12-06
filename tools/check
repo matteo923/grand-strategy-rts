@@ -43,11 +43,11 @@ build() {
 }
 
 tests() {
-  dotnet test "$sln" --no-build -v quiet -nologo && tools/test-validate-data.sh && tools/test-headless.sh
+  dotnet test "$sln" --no-build -v quiet -nologo && tools/test-validate-data.sh && tools/test-headless.sh \
+    && tools/test-determinisme.sh
 }
 
-# Déterminisme : tant qu'il n'y a pas de simulation (harnais de hash : T-S1-12), on vérifie
-# que la compilation des assemblies de simulation est reproductible octet par octet.
+# Déterminisme (T-S0-05) : la compilation des assemblies de simulation est reproductible octet par octet.
 empreintes() {
   local f n=0
   for f in sim/*/*.csproj; do
@@ -60,13 +60,13 @@ empreintes() {
 recompiler() {
   dotnet build "$sln" -warnaserror --no-restore --no-incremental -v quiet -nologo >/dev/null
 }
-# T-S1-11 : la simulation jouet (100 000 entités, graine fixe) jouée deux fois par `hash` donne le même hash.
-# Harnais complet (parallélisme, Windows et Linux) : T-S1-12.
+# T-S1-12 : harnais de déterminisme. La simulation jouet (dont 100 000 entités, graines fixes) jouée deux fois sans
+# parallélisme et une fois avec donne le même hash ; replays vérifiés d'un mode à l'autre. La comparaison entre
+# Windows et Linux se fait en CI (jobs hash et hash-comparaison).
 simulation() {
-  local dll=artifacts/bin/Tools.Headless/debug/Tools.Headless.dll un deux
-  un=$(dotnet "$dll" hash --seed 1933 --ticks 100) && deux=$(dotnet "$dll" hash --seed 1933 --ticks 100) || return 1
-  echo "   simulation jouet : $un"
-  [ "$un" = "$deux" ] || { echo "deux exécutions de la simulation jouet diffèrent : $deux"; return 1; }
+  local lignes
+  lignes=$(tools/determinisme.sh) || return 1
+  sed 's/^/   simulation jouet : /' <<<"$lignes"
 }
 determinisme() {
   simulation || return 1

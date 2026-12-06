@@ -1,5 +1,5 @@
-# T-S0-04 : intégration continue. Trois jobs en parallèle, chacun coupé à 10 minutes au plus
-# (budget du ticket : 10 minutes de bout en bout). Test statique : tools/check-ci.sh.
+# T-S0-04 : intégration continue. Jobs en parallèle, chacun coupé à 10 minutes au plus (budget du ticket :
+# 10 minutes de bout en bout) ; T-S1-12 ajoute la matrice Windows + Linux du hash. Test statique : tools/check-ci.sh.
 name: CI
 
 on:
@@ -43,6 +43,57 @@ jobs:
       # T-S0-06 : chaque interdit injecté dans Core.Sim fait échouer le build.
       - name: Analyseurs Roslyn (test d'acceptation)
         run: tools/test-analyseurs.sh
+
+  # T-S1-12 : la simulation jouet donne le même hash sous Windows et Linux. Chaque système lance le harnais
+  # (avec et sans parallélisme) et publie ses lignes « seed entities ticks hash » ; hash-comparaison les compare.
+  hash:
+    name: Hash de la simulation jouet (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Build.props') }}
+      - name: Build de Tools.Headless
+        run: dotnet build tools/Headless -warnaserror -v quiet -nologo
+      - name: Harnais de déterminisme
+        run: tools/determinisme.sh | tee "hash-${{ runner.os }}.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hash-${{ runner.os }}
+          path: hash-${{ runner.os }}.txt
+          if-no-files-found: error
+
+  hash-comparaison:
+    name: Hash identique sous Windows et Linux
+    needs: hash
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: hash-*
+          path: hashs
+          merge-multiple: true
+      - name: Comparaison des hashs
+        run: |
+          for f in hashs/hash-Linux.txt hashs/hash-Windows.txt; do
+            [ -s "$f" ] || { echo "::error::$f absent ou vide"; exit 1; }
+          done
+          cat hashs/hash-Linux.txt
+          diff hashs/hash-Linux.txt hashs/hash-Windows.txt || { echo "::error::hashs différents entre Linux et Windows"; exit 1; }
 
   donnees:
     name: Validation des données et du dépôt
