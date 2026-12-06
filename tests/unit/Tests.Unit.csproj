@@ -12,4 +12,8 @@
     <ProjectReference Include="../../sim/Sim.Strategic/Sim.Strategic.csproj" />
     <ProjectReference Include="../../sim/Sim.Tactical/Sim.Tactical.csproj" />
   </ItemGroup>
+  <!-- T-S2-05 : partie sans Unity de Game.Presentation (maillage de terrain, style, instances), testée hors éditeur. -->
+  <ItemGroup>
+    <Compile Include="../../unity/Assets/Game.Presentation/Terrain/Core/*.cs" LinkBase="Presentation" />
+  </ItemGroup>
 </Project>

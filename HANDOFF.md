@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-06, sprint S2 en cours (dernier ticket : T-S2-04)
+# HANDOFF : état au 2026-12-06, sprint S2 en cours (dernier ticket : T-S2-05, partie a)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -367,10 +367,22 @@
     équivalence recalcul incrémental = recalcul complet après 300 éditions aléatoires, hash, zéro allocation, refus.
     2 sabotages (voisinage de pente non marqué ; tout mur debout compte) → rouges.
 
+- T-S2-05 Rendu Unity, partie a (branche `claude/determined-keller-fuw6nm`, avance rapide sur T-S2-04) :
+  - Style du rendu dans `data/base/render/terrain_style.json` (schéma `terrain_style.schema.json`) : distances de LOD,
+    tuilage et variation des textures, jupes, surface de l'eau, soleil, ambiante, couleurs franches des 9 sols, de l'eau,
+    silhouettes arbre (hauteur reprise de `prop.tree_deciduous`, `x-ref`) et maison. `incertain`, sans source.
+  - Code C# pur (sans `UnityEngine`) dans `unity/Assets/Game.Presentation/Terrain/Core/`, compilé aussi par
+    `tests/unit/Tests.Unit.csproj` : `TerrainStyle`, `RgbColor`, `ChunkMesh` (tampon réutilisable), `TerrainMesher`
+    (blocs de 64×64, LOD 0 à 3 = pas de 1 à 8 m, sommets aux coins de cellule, poids de mélange des 9 sols, jupes,
+    plan d'eau par cellule d'eau ; sans allocation, appelable en parallèle), `LodPolicy`.
+  - Tests d'acceptation `tests/unit/TerrainRenderTests.cs` (écrits d'abord, rouges : types absents) : 23 cas verts.
+    2 sabotages (sens des triangles, jupes non abaissées) → rouges.
+
 ## En cours
 - Sprint S2 : T-S2-01 fait sur `claude/nice-tesla-zb62bv`, T-S2-02 sur `claude/relaxed-lamport-yg6pui` (qui contient
   T-S2-01), T-S2-03 sur `claude/blissful-cray-zl21k0` (qui contient T-S2-02), T-S2-04 sur `claude/laughing-cannon-s0oky1` (qui
-  contient T-S2-03) ; suivant T-S2-05 (ou T-S2-07, calques de debug, faisable sans Unity).
+  contient T-S2-03), T-S2-05 partie a sur `claude/determined-keller-fuw6nm` (qui contient T-S2-04) ; suivant : T-S2-05
+  partie b (décors instanciés, composants Unity, capture CI).
 - Sprint S1 clos (jalon M0). T-S1-01 à T-S1-12 dans `main` (PR 9 à 13) ; T-S1-13 et la clôture sur
   `claude/eloquent-meitner-zv4455`, PR vers `main` (fusion « Rebase and merge » après CI verte). Les autres branches
   `claude/*` sont dépassées et peuvent être supprimées.
@@ -796,7 +808,17 @@
 - (T-S1-07) Hash des données pour l'en-tête de replay (T-S1-05) pas encore calculé : à faire quand les couches de mods
   (T-S1-09) fixent l'ensemble chargé. Aucun fichier dans `data/base/` encore : `DataRegistry` n'est utilisé que par les tests.
 
+- (T-S2-05) Le style du rendu (couleurs, distances de LOD, soleil) est en données (`data/base/render/`) bien que ce ne
+  soit pas du gameplay : modable comme le reste. Le code pur de `Game.Presentation` qui ne touche pas Unity est sous
+  `Terrain/Core/` et compilé par `Tests.Unit` (glob `Compile Include`) : pas d'assembly .NET de plus.
+- (T-S2-05) Mélange des sols : 9 poids par sommet (moyenne des 4 cellules du coin), envoyés en trois `Vector4` ; le
+  shader échantillonne un `Texture2DArray` de 9 textures. Fissures entre LOD : jupes (le plus simple), pas de couture.
+- (T-S2-05) Plan d'eau : un quadrilatère par cellule d'eau à `water_surface_cm` au-dessus du sol de la cellule (le
+  générateur ne creuse pas les lits) ; un plan unique par bloc donnerait des marches le long des rivières en pente.
+- (T-S2-05) Taille : ~1 500 lignes neuves avec le côté Unity, découpées en parties a et b (< 800 lignes chacune).
+
 ## Mesures
+- T-S2-05 a : `tools/check` 115 s ; 23 NUnit ajoutés. 8 fichiers neufs (~690 lignes), 3 modifiés.
 - T-S2-04 : `tools/check` 100 s ; 16 NUnit ajoutés. Calques d'une carte vallonnée 512×512 : 16 ms (premier appel, JIT
   compris) ; une zone 32×32 ~56 µs. 2 fichiers neufs (~690 lignes), 4 modifiés + note de session.
 - T-S2-03 : `tools/check` 110 s (tests 60 s, +12 s) ; 17 NUnit ajoutés. Génération 512×512 ~0,3 s (montagne la plus
