@@ -1,0 +1,452 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "debug_overlays.schema.json",
+ "title": "Calques de debug de la carte tactique (T-S2-07)",
+ "description": "Couleurs des huit calques (F1 à F8 dans Unity, verbe export-overlay en ligne de commande) et paramètres provisoires du coût de navigation et de la vue depuis un point, en attendant le pathfinding et la vision (S3). Choix de lisibilité sans source historique : certainty incertain (ADR-004).",
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "tint_percent": {
+   "type": "integer",
+   "minimum": 0,
+   "description": "Opacité d'une couleur de calque posée sur le fond de relief gris.",
+   "maximum": 100
+  },
+  "relief": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "low_color",
+    "high_color"
+   ],
+   "description": "Fond gris des calques qui n'en ont pas d'autre, du point le plus bas au plus haut de la carte.",
+   "properties": {
+    "low_color": {
+     "type": "array",
+     "minItems": 3,
+     "items": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "description": "Couleur RVB."
+    },
+    "high_color": {
+     "type": "array",
+     "minItems": 3,
+     "items": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "description": "Couleur RVB."
+    }
+   }
+  },
+  "grid": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "spacing_m",
+    "major_spacing_m",
+    "color",
+    "major_color"
+   ],
+   "description": "Calque F1 : grille.",
+   "properties": {
+    "spacing_m": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "Pas des lignes fines, en m."
+    },
+    "major_spacing_m": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "Pas des lignes fortes, en m."
+    },
+    "color": {
+     "type": "array",
+     "minItems": 3,
+     "items": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "description": "Couleur RVB."
+    },
+    "major_color": {
+     "type": "array",
+     "minItems": 3,
+     "items": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "description": "Couleur RVB."
+    }
+   }
+  },
+  "height": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "low_color",
+    "high_color"
+   ],
+   "description": "Calque F2 : hauteur, dégradé du plus bas au plus haut.",
+   "properties": {
+    "low_color": {
+     "type": "array",
+     "minItems": 3,
+     "items": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "description": "Couleur RVB."
+    },
+    "high_color": {
+     "type": "array",
+     "minItems": 3,
+     "items": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "description": "Couleur RVB."
+    }
+   }
+  },
+  "slope": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "max_percent",
+    "flat_color",
+    "steep_color"
+   ],
+   "description": "Calque F3 : pente.",
+   "properties": {
+    "max_percent": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "Pente (%) à laquelle le dégradé atteint sa couleur extrême."
+    },
+    "flat_color": {
+     "type": "array",
+     "minItems": 3,
+     "items": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "description": "Couleur RVB."
+    },
+    "steep_color": {
+     "type": "array",
+     "minItems": 3,
+     "items": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "description": "Couleur RVB."
+    }
+   }
+  },
+  "navigation": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "grounds",
+    "slope_cost_percent",
+    "max_slope_percent",
+    "max_cost_percent",
+    "cheap_color",
+    "expensive_color",
+    "blocked_color"
+   ],
+   "description": "Calque F4 : coût de navigation provisoire d'un fantassin (le vrai viendra avec le pathfinding, S3).",
+   "properties": {
+    "grounds": {
+     "type": "array",
+     "minItems": 1,
+     "description": "Coût par type de sol (les 9 de GroundType, chacun une fois).",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "ground",
+       "passable",
+       "cost_percent"
+      ],
+      "description": "Sol.",
+      "properties": {
+       "ground": {
+        "enum": [
+         "grass",
+         "road",
+         "mud",
+         "snow",
+         "sand",
+         "rock",
+         "shallow_water",
+         "deep_water",
+         "cobblestone"
+        ],
+        "description": "Type de sol."
+       },
+       "passable": {
+        "type": "boolean",
+        "description": "Le sol se traverse à pied."
+       },
+       "cost_percent": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Coût d'une cellule plate, 100 = herbe."
+       }
+      }
+     }
+    },
+    "slope_cost_percent": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "Coût ajouté par point de pente (%)."
+    },
+    "max_slope_percent": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "Pente au-delà de laquelle la cellule est infranchissable."
+    },
+    "max_cost_percent": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "Coût auquel le dégradé atteint sa couleur extrême."
+    },
+    "cheap_color": {
+     "type": "array",
+     "minItems": 3,
+     "items": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "description": "Couleur RVB."
+    },
+    "expensive_color": {
+     "type": "array",
+     "minItems": 3,
+     "items": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "description": "Couleur RVB."
+    },
+    "blocked_color": {
+     "type": "array",
+     "minItems": 3,
+     "items": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "description": "Couleur RVB."
+    }
+   }
+  },
+  "cover": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "tree_prop",
+    "light_color",
+    "heavy_color"
+   ],
+   "description": "Calque F5 : couverture.",
+   "properties": {
+    "tree_prop": {
+     "type": "string",
+     "x-ref": "prop",
+     "description": "Type de décor posé sur chaque arbre du générateur."
+    },
+    "light_color": {
+     "type": "array",
+     "minItems": 3,
+     "items": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "description": "Couleur RVB."
+    },
+    "heavy_color": {
+     "type": "array",
+     "minItems": 3,
+     "items": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "description": "Couleur RVB."
+    }
+   }
+  },
+  "blockers": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "movement_color",
+    "vision_color",
+    "both_color"
+   ],
+   "description": "Calque F6 : obstacles au passage et à la vue.",
+   "properties": {
+    "movement_color": {
+     "type": "array",
+     "minItems": 3,
+     "items": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "description": "Couleur RVB."
+    },
+    "vision_color": {
+     "type": "array",
+     "minItems": 3,
+     "items": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "description": "Couleur RVB."
+    },
+    "both_color": {
+     "type": "array",
+     "minItems": 3,
+     "items": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "description": "Couleur RVB."
+    }
+   }
+  },
+  "view": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "eye_height_cm",
+    "radius_m",
+    "visible_color",
+    "hidden_color",
+    "observer_color"
+   ],
+   "description": "Calque F7 : vue depuis un point.",
+   "properties": {
+    "eye_height_cm": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "Hauteur de l'œil de l'observateur au-dessus du sol."
+    },
+    "radius_m": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "Portée de la vue calculée."
+    },
+    "visible_color": {
+     "type": "array",
+     "minItems": 3,
+     "items": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "description": "Couleur RVB."
+    },
+    "hidden_color": {
+     "type": "array",
+     "minItems": 3,
+     "items": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "description": "Couleur RVB."
+    },
+    "observer_color": {
+     "type": "array",
+     "minItems": 3,
+     "items": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "description": "Couleur RVB."
+    }
+   }
+  },
+  "dirty": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "border_color",
+    "dirty_color"
+   ],
+   "description": "Calque F8 : zones sales de 32×32 des calques dérivés.",
+   "properties": {
+    "border_color": {
+     "type": "array",
+     "minItems": 3,
+     "items": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "description": "Couleur RVB."
+    },
+    "dirty_color": {
+     "type": "array",
+     "minItems": 3,
+     "items": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "description": "Couleur RVB."
+    }
+   }
+  },
+  "certainty": {
+   "enum": [
+    "certain",
+    "probable",
+    "incertain"
+   ],
+   "description": "Certitude des valeurs (ADR-004)."
+  },
+  "sources": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   },
+   "description": "Renvois vers docs/historical/ ; vide si incertain."
+  }
+ },
+ "required": [
+  "tint_percent",
+  "relief",
+  "grid",
+  "height",
+  "slope",
+  "navigation",
+  "cover",
+  "blockers",
+  "view",
+  "dirty",
+  "certainty",
+  "sources"
+ ]
+}
