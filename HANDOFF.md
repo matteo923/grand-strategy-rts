@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-06, sprint S2 en cours (dernier ticket : T-S2-05, partie b)
+# HANDOFF : état au 2026-12-06, sprint S2 en cours (dernier ticket : T-S2-05)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -385,14 +385,24 @@
     décors par `CommandBuffer.DrawMeshInstanced` sur la caméra), `GroundTextures` (`Texture2DArray` des 9 sols),
     `SilhouetteMeshes` (cône, boîte) ; shaders `GSR/Ground` (mélange des 9 sols) et `GSR/Flat` (instancié, eau).
   - `Game.Presentation.asmdef` référence `Core.Data`, `Core.Math`, `Core.Sim`, `Sim.Tactical` (fermeture complète).
+    Shaders inscrits au registre `docs/assets-licences.csv` (dossier, interne).
   - Unity absent du conteneur : code Unity compilé hors dépôt contre le paquet NuGet `UnityEngine.Modules` 2021.3.33
     (C# 9, avertissements = erreurs) : vert. Rendu réel non vérifié avant la capture CI (partie c).
+- T-S2-05 Rendu Unity, partie c (même branche) :
+  - `Terrain/TerrainDemo` : carte `region_profile.hilly`, graine 1933, lue depuis `data/`, vue d'ensemble fixe.
+  - `Capture.cs` : scène `Assets/Scenes/Terrain.unity` créée si absente, carte construite avant le rendu (rien ne tourne
+    en mode édition), option `-captureTerrainOut` ; job CI `unity` : `Terrain.png` capturée, vérifiée
+    (`tools/check-png.py`) et publiée avec `Bootstrap.png`.
+  - Test d'acceptation `tools/test-capture.sh` complété (écrit d'abord, rouge : 5 échecs ; pas de cas existant modifié).
+  - Démo (< 3 min) : CI, job `unity`, artefact `captures` → `Terrain.png` ; en local avec Unity :
+    `Unity -batchmode -quit -projectPath unity -executeMethod Game.Presentation.EditorTools.Capture.Run
+    -captureTerrainOut Build/Captures/Terrain.png`, ou ouvrir la scène `Terrain` et lancer (Play).
 
 ## En cours
 - Sprint S2 : T-S2-01 fait sur `claude/nice-tesla-zb62bv`, T-S2-02 sur `claude/relaxed-lamport-yg6pui` (qui contient
   T-S2-01), T-S2-03 sur `claude/blissful-cray-zl21k0` (qui contient T-S2-02), T-S2-04 sur `claude/laughing-cannon-s0oky1` (qui
   contient T-S2-03), T-S2-05 partie a sur `claude/determined-keller-fuw6nm` (qui contient T-S2-04) ; suivant : T-S2-05
-  parties a et b ; suivant : partie c (scène de démo, capture CI, documentation).
+  parties a à c ; à pousser, CI `unity` à relire (capture `Terrain.png`). Suivant : T-S2-06 ou T-S2-07.
 - Sprint S1 clos (jalon M0). T-S1-01 à T-S1-12 dans `main` (PR 9 à 13) ; T-S1-13 et la clôture sur
   `claude/eloquent-meitner-zv4455`, PR vers `main` (fusion « Rebase and merge » après CI verte). Les autres branches
   `claude/*` sont dépassées et peuvent être supprimées.
@@ -786,6 +796,8 @@
   reste vert en silence ; `[Property]` est ambigu avec `NUnit.Framework.PropertyAttribute`.
 
 ## Règles proposées pour CLAUDE.md (à valider, non appliquées)
+- (T-S2-05) Piège : code Unity vérifiable sans Unity en le compilant contre le paquet NuGet `UnityEngine.Modules`
+  (projet jetable hors dépôt, `netstandard2.1`, C# 9).
 - Méthode : « Clôture de sprint : `tools/test-sprint-sxx.sh` reprend mot pour mot les tests d'acceptation du sprint ;
   il est vert, ou chaque écart est nommé dans `HANDOFF.md` sous « Dette connue ». »
 - Méthode : « Un brief `docs/sprints/Sxx.md` existe avant le premier ticket du sprint. »
@@ -825,11 +837,22 @@
   shader échantillonne un `Texture2DArray` de 9 textures. Fissures entre LOD : jupes (le plus simple), pas de couture.
 - (T-S2-05) Plan d'eau : un quadrilatère par cellule d'eau à `water_surface_cm` au-dessus du sol de la cellule (le
   générateur ne creuse pas les lits) ; un plan unique par bloc donnerait des marches le long des rivières en pente.
-- (T-S2-05) Taille : ~1 500 lignes neuves avec le côté Unity, découpées en parties a et b (< 800 lignes chacune).
+- (T-S2-05) Taille : ~1 600 lignes neuves, découpées en trois commits (parties a, b, c) de moins de 800 lignes et
+  6 fichiers modifiés chacun.
+- (T-S2-05) Shaders écrits pour le pipeline intégré (le manifeste n'a pas URP, contrairement à ce qu'annonce
+  `unity/CLAUDE.md`, « Rôle ») : à réécrire si l'on passe à URP. Éclairage propre, sans dépendre des lumières.
+- (T-S2-05) `TerrainDemo` lit `data/` à côté du projet Unity : éditeur et capture seulement ; embarquer les données
+  dans le joueur (StreamingAssets ou `.tmap`, T-S2-08) reste à faire. `Shader.Find` exige aussi, pour un joueur, que
+  les shaders soient inclus (« Always Included » ou référencés par un matériau).
+- (T-S2-05) Arbres : une seule silhouette (cône) dont la hauteur vient de `prop.tree_deciduous` ; maisons : boîtes de la
+  taille de leur rectangle. Les décors posés dans `PropLayer` ne sont pas encore affichés (aucun n'est posé, cf. T-S2-04).
+- (T-S2-05) Preuve : Unity absent du conteneur ; code compilé contre `UnityEngine.Modules` 2021.3.33 (NuGet, hors dépôt)
+  et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
 
 ## Mesures
 - T-S2-05 a : `tools/check` 115 s ; 22 NUnit ajoutés. 8 fichiers neufs (~690 lignes), 3 modifiés.
 - T-S2-05 b : 1 NUnit ajouté. 7 fichiers neufs (~650 lignes), 3 modifiés.
+- T-S2-05 c : 1 fichier neuf + note (~110 lignes), 6 modifiés. `tools/check` 152 s (budget 180 s).
 - T-S2-04 : `tools/check` 100 s ; 16 NUnit ajoutés. Calques d'une carte vallonnée 512×512 : 16 ms (premier appel, JIT
   compris) ; une zone 32×32 ~56 µs. 2 fichiers neufs (~690 lignes), 4 modifiés + note de session.
 - T-S2-03 : `tools/check` 110 s (tests 60 s, +12 s) ; 17 NUnit ajoutés. Génération 512×512 ~0,3 s (montagne la plus
@@ -897,7 +920,6 @@
 - `tools/test-sprint-s1.sh` (critères du sprint S1, ~3 min) ; `hash --reload-at K` (snapshot rechargé au tick K).
 
 ## Prochain ticket recommandé
-T-S2-07 Calques de debug (`export-overlay`, écrivain PNG en C# pur) : faisable sans Unity et donne la preuve visuelle
-de la carte et des calques dérivés ; avant, poser arbres et maisons de `GeneratedMap` en décors et bâtiments (voir
-« Décisions à valider », T-S2-04). T-S2-05/06 (Unity) ne se prouvent qu'en CI. Valider aussi les décisions de T-S2-01 à
-T-S2-04.
+Pousser T-S2-05 et relire le job CI `unity` (`CAPTURE OK` deux fois dans le journal, `Terrain.png` valide). Puis
+T-S2-07 Calques de debug (`export-overlay`, écrivain PNG en C# pur, faisable sans Unity) ou T-S2-06 Caméra RTS (qui
+remplacera la vue fixe de `TerrainDemo`). Valider aussi les décisions de T-S2-01 à T-S2-05.

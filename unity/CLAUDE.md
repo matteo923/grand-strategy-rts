@@ -13,7 +13,13 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
 ## Conventions
 - Espace de noms racine : `Game.Presentation`.
 - Flottants autorisés ici seulement ; conversion depuis `Fix` à la frontière, jamais l'inverse.
-- (à compléter : types principaux, ordre des systèmes, formats)
+- Terrain (`Terrain/`, T-S2-05) : `TerrainView` affiche une `GeneratedMap` (blocs de 64×64, LOD par distance, eau,
+  décors par `CommandBuffer.DrawMeshInstanced`) ; `TerrainDemo` génère la carte de démo depuis `data/`. Le code sans
+  `UnityEngine` est dans `Terrain/Core/` (`TerrainMesher`, `TerrainStyle`, `InstanceSet`…), compilé aussi par
+  `tests/unit` : y garder zéro dépendance Unity. Maillages calculés hors du thread principal, envoyés dans `Update`.
+- Shaders `Shaders/` (`GSR/Ground`, `GSR/Flat`) : pipeline intégré (le projet n'a pas URP) ; éclairage propre
+  (`_GsrSunDir`, `_GsrAmbient` globaux), indépendant des lumières de la scène. Style lu dans `data/base/render/`.
+- (à compléter : ordre des systèmes, formats)
 
 ## Pièges connus
 - Unity régénère `.csproj` et `.sln` : jamais versionnés ; tout texte visible passe par des clés de localisation.
@@ -34,6 +40,10 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
 - Jamais `-nographics` (aucun rendu) ; sous Linux sans écran : `xvfb-run`. Vérifier : `tools/check-png.py <png>`.
 - La scène `Bootstrap` (caméra, lumière, cube repère) est créée si absente. En CI, `CaptureThenBuildLinux`
   capture puis construit ; PNG publié en artefact `captures`.
+
+## Capture de la carte (T-S2-05)
+- `-captureTerrainOut <png>` (avec `Capture.Run` ou `CaptureThenBuildLinux`) capture aussi la scène `Terrain` (créée
+  si absente : caméra, objet Carte) après génération synchrone de la carte ; CI : `build/Captures/Terrain.png`.
 
 ## Tests
 - Unity Test Framework (mode lecture) ; captures automatiques en mode batch (voir ci-dessus).

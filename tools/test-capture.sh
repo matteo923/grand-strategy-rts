@@ -134,6 +134,24 @@ else:
     up = [s for s in steps if str(s.get("uses", "")).startswith("actions/upload-artifact@")]
     if not any(out in str((s.get("with") or {}).get("path", "")) for s in up):
         ko(f"job unity : {out} n'est pas publié (actions/upload-artifact)")
+# T-S2-05 : la carte tactique rendue (scène Terrain) est capturée par le même lancement d'éditeur, vérifiée et publiée.
+if src:
+    for what, pat in {"scène Terrain": r'"Assets/Scenes/Terrain\.unity"', "argument -captureTerrainOut": r'"-captureTerrainOut"',
+                      "construction de la carte avant le rendu": r"TerrainDemo\b"}.items():
+        if not re.search(pat, src): ko(f"{cs} : {what} absent ({pat})")
+t = re.search(r"-captureTerrainOut\s+(\S+)", cp)
+if not t:
+    ko("job unity : -captureTerrainOut absent")
+else:
+    tout = os.path.normpath(os.path.join("unity", t.group(1)))
+    runs = "\n".join(s.get("run", "") for s in steps)
+    if not re.search(rf"tools/check-png\.py {re.escape(tout)}\b", runs):
+        ko(f"job unity : tools/check-png.py {tout} absent")
+    up = [s for s in steps if str(s.get("uses", "")).startswith("actions/upload-artifact@")]
+    if not any(tout in str((s.get("with") or {}).get("path", "")) for s in up):
+        ko(f"job unity : {tout} n'est pas publié (actions/upload-artifact)")
+if not os.path.isfile("unity/Assets/Game.Presentation/Terrain/TerrainDemo.cs"):
+    ko("unity/Assets/Game.Presentation/Terrain/TerrainDemo.cs absent")
 for e in errs: print("ÉCHEC : " + e)
 sys.exit(1 if errs else 0)
 PY
