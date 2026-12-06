@@ -329,7 +329,7 @@
     job CI `hash` : le golden est vérifié sous Linux et Windows, l'empreinte d'un replay neuf rejoint la comparaison ; job
     `hash-comparaison` : Linux = Windows = golden. Cas M0 ajouté à `tools/test-sprint-s1.sh`. `*.gsrp binary` dans
     `.gitattributes`. Sabotages : un octet du golden → `HashMismatch` au tick 200 ; un hash du golden → `diff` rouge.
-  - Critères M0 : CI verte (PR 14 et `main`) ; replay bit à bit (ci-dessus, Windows prouvé au prochain run CI) ; donnée
+  - Critères M0 : CI verte (PR 14 et `main`) ; replay bit à bit (ci-dessus, Windows prouvé : run 47694521047) ; donnée
     JSON chargée (`validate-data data`, `data/loc/{en,fr}/ui.json`) ; build Unity qui démarre (run 47693454949 :
     `CAPTURE OK … Bootstrap.png (1280x720)` puis `CI-SMOKE OK`).
   - Démo (< 3 min), depuis la racine après `dotnet build sim/Sim.sln` :
@@ -656,7 +656,8 @@
   le modifier serait modifier un test existant). Fichier `.gsrp` hors LFS (1,6 Ko) et hors registre de licences (pas un asset).
 - (Clôture S1, vérification) Modifiés : `ci.yml` (une étape au job `hash`, un `checkout` et un `diff` au job de comparaison ;
   `check-ci.sh` inchangé et vert), `tools/test-sprint-s1.sh` (cas M0 ajouté, aucun cas existant changé), `.gitattributes`.
-  Le run CI qui prouve le golden sous Windows sera le premier de cette branche (non poussé au moment de la note).
+  Preuve Windows : run 47694521047 (`b34f5a6`), job `hash` windows-latest : golden `"status": "Ok"`, replay neuf
+  `sha256=55afb77a…a433ae` identique à Linux et au golden ; « Hash identique sous Windows et Linux » vert.
 - (T-S1-13) Taille : ~360 lignes ajoutées ; 5 fichiers existants modifiés (`Program.cs`, `tools/check`, `CLAUDE.md`,
   `tools/Headless/CLAUDE.md`, `HANDOFF.md`) + `docs/sprints/S1.md` (statut) ; `tests/perf/.gitkeep` supprimé (dossier non vide).
 
