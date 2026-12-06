@@ -45,6 +45,13 @@ namespace Game.Presentation.Terrain
                 Frame(camera, map);
             }
             GetComponent<TerrainView>().Show(map, style, props[props.IndexOf(style.TreePropId)].HeightCm, camera, wait);
+            // T-S2-07 : calques de debug F1 à F8 sur la même carte.
+            DebugOverlayView overlays = GetComponent<DebugOverlayView>();
+            if (overlays == null) // comparaison Unity, pas « ?? » (objets détruits)
+            {
+                overlays = gameObject.AddComponent<DebugOverlayView>();
+            }
+            overlays.Bind(map, props, Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "data")));
         }
 
         private static void Frame(Camera camera, GeneratedMap map)

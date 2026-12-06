@@ -23,6 +23,9 @@ Shader "GSR/Ground"
             float _TileM;
             float4 _GsrSunDir;
             float _GsrAmbient;
+            sampler2D _GsrOverlay;     // T-S2-07 : calque de debug (DebugOverlayView), une texel par cellule
+            float4 _GsrOverlaySize;    // largeur et hauteur de la carte, en cellules
+            float _GsrOverlayOn;
 
             struct appdata
             {
@@ -41,6 +44,7 @@ Shader "GSR/Ground"
                 float4 w0 : TEXCOORD2;
                 float4 w1 : TEXCOORD3;
                 float w8 : TEXCOORD4;
+                float2 map : TEXCOORD5;
             };
 
             v2f vert(appdata v)
@@ -48,7 +52,9 @@ Shader "GSR/Ground"
                 v2f o;
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.normal = UnityObjectToWorldNormal(v.normal);
-                o.uv = mul(unity_ObjectToWorld, v.vertex).xz / _TileM;
+                float2 world = mul(unity_ObjectToWorld, v.vertex).xz;
+                o.uv = world / _TileM;
+                o.map = world / max(_GsrOverlaySize.xy, 1);
                 o.w0 = v.w0;
                 o.w1 = v.w1;
                 o.w8 = v.w2.x;
@@ -65,6 +71,10 @@ Shader "GSR/Ground"
                 float3 c = i.w0.x * Ground(i.uv, 0) + i.w0.y * Ground(i.uv, 1) + i.w0.z * Ground(i.uv, 2)
                     + i.w0.w * Ground(i.uv, 3) + i.w1.x * Ground(i.uv, 4) + i.w1.y * Ground(i.uv, 5)
                     + i.w1.z * Ground(i.uv, 6) + i.w1.w * Ground(i.uv, 7) + i.w8 * Ground(i.uv, 8);
+                if (_GsrOverlayOn > 0.5)
+                {
+                    c = tex2D(_GsrOverlay, i.map).rgb;
+                }
                 float sun = saturate(dot(normalize(i.normal), _GsrSunDir.xyz));
                 return fixed4(c * (_GsrAmbient + (1 - _GsrAmbient) * sun), 1);
             }

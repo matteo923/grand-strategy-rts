@@ -45,6 +45,11 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
 - `-captureTerrainOut <png>` (avec `Capture.Run` ou `CaptureThenBuildLinux`) capture aussi la scène `Terrain` (créée
   si absente : caméra, objet Carte) après génération synchrone de la carte ; CI : `build/Captures/Terrain.png`.
 
+## Calques de debug (T-S2-07)
+- `Terrain/DebugOverlayView` (posé par `TerrainDemo`) : F1 à F8 (grille, hauteur, pente, navigation, couverture, obstacles,
+  vue depuis le centre de l'écran, zones sales), même touche = éteint. Rendu par `Sim.Tactical.Debug.OverlayRasterizer`
+  (même image que `export-overlay`), texture point posée par `GSR/Ground` via `_GsrOverlay`, `_GsrOverlayOn`, `_GsrOverlaySize`.
+
 ## Tests
 - Unity Test Framework (mode lecture) ; captures automatiques en mode batch (voir ci-dessus).
 

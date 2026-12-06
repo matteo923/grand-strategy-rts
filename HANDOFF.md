@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-06, sprint S2 en cours (dernier ticket : T-S2-06)
+# HANDOFF : état au 2026-12-06, sprint S2 en cours (dernier ticket : T-S2-07)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -411,8 +411,24 @@
     `Core.Sim`, `Sim.*`, `AI.*`, `Net`, `Mod.API`) ; `Tests.Unit.csproj` compile la logique de la caméra (sans le
     composant Unity). Rouge (types absents) puis vert ; `tools/check` vert (86 s).
 
+- T-S2-07 Calques de debug (branche `claude/blissful-fermi-njrtxk`, qui fusionne T-S2-01 à T-S2-05 et T-S2-06), deux commits :
+  - Partie a : `sim/Sim.Tactical/Debug/` : `OverlayKind` (8 calques), `DebugOverlayStyle` (`data/base/render/debug_overlays.json`
+    + schéma : couleurs, grille, coût de navigation et vue provisoires), `Viewshed` (rayons de Bresenham vers le bord du
+    carré, pentes comparées par produits croisés, obstacles à la vue), `OverlayScene` (copie de la carte générée : arbres
+    posés en décors, maisons bloquantes), `OverlayRasterizer` (RVB, rangée y = 0 d'abord). `Tools.Headless` : `PngWriter`
+    (C# pur : blocs zlib stockés, CRC-32, Adler-32, nord en haut) et verbe `export-overlay <calque> <png> [--profile]
+    [--seed] [--at X,Y] [--dirty X,Y] [--data]` (JSON : `map_hash`, `image_hash`, octets).
+  - Partie b : `DebugOverlayView` (Unity) : F1 grille, F2 hauteur, F3 pente, F4 navigation, F5 couverture, F6 obstacles,
+    F7 vue depuis le point visé par le centre de l'écran, F8 zones sales ; même touche = éteint. Texture point par
+    cellule posée par `GSR/Ground` (`_GsrOverlay`, `_GsrOverlayOn`, `_GsrOverlaySize`) ; branché par `TerrainDemo`.
+  - Tests d'acceptation (écrits d'abord, rouges : types et verbe absents) : `tests/unit/DebugOverlayTests.cs` (15) et
+    section 6 de `tools/test-headless.sh` (PNG validé par `check-png.py`, 512×512, octets identiques, graine, calque,
+    observateur, zone sale, nord en haut, erreurs JSON et codes 2). Verts ; `tools/check` vert (125 s).
+
 ## En cours
-- Sprint S2 : T-S2-01 fait sur `claude/nice-tesla-zb62bv`, T-S2-02 sur `claude/relaxed-lamport-yg6pui` (qui contient
+- Sprint S2 : T-S2-01 à T-S2-07 sur `claude/blissful-fermi-njrtxk` (fusion des branches `claude/determined-keller-fuw6nm`
+  et `claude/beautiful-cray-6q5tqc`), pas de PR ouverte. Reste T-S2-08 puis la clôture.
+- Historique : T-S2-01 fait sur `claude/nice-tesla-zb62bv`, T-S2-02 sur `claude/relaxed-lamport-yg6pui` (qui contient
   T-S2-01), T-S2-03 sur `claude/blissful-cray-zl21k0` (qui contient T-S2-02), T-S2-04 sur `claude/laughing-cannon-s0oky1` (qui
   contient T-S2-03), T-S2-05 partie a sur `claude/determined-keller-fuw6nm` (qui contient T-S2-04) ; suivant : T-S2-05
   parties a à c, poussées ; CI verte (run 47701835987, six jobs ; journal `unity` : `CAPTURE OK` pour
@@ -430,6 +446,19 @@
   registre T-S0-10) : un asset sous licence non commerciale bloquerait une sortie Steam.
 
 ## Décisions à valider par l'humain
+- (T-S2-07) Huit calques pour F1 à F8 : les six du ticket plus la pente (F3) et les obstacles (F6), déjà calculés par T-S2-04.
+- (T-S2-07) Rendu des calques dans `Sim.Tactical.Debug` (couleurs en entiers, sans Unity) pour que la ligne de commande et
+  Unity montrent la même image ; seul `PngWriter` est dans `Tools.Headless`.
+- (T-S2-07) Coût de navigation et vue provisoires (`incertain`), en attendant pathfinding et vision (S3) : coût du sol +
+  3 par point de pente, infranchissable au-delà de 60 %, en eau profonde ou si le passage est bloqué ; œil à 170 cm,
+  portée 300 m, cible au ras du sol. Valeurs de conception, pas historiques.
+- (T-S2-07) `OverlayScene` : maisons du générateur = cellules bloquant passage et vue (sans couverture, pas encore de
+  `BuildingLayer`) ; arbres = décors `prop.tree_deciduous`. La carte générée n'est pas modifiée (copie).
+- (T-S2-07) PNG sans compression (blocs stockés, ~770 Ko pour 512×512) : pur C#, identique partout ; compresser plus tard
+  si la taille gêne.
+- (T-S2-07) Taille : ~1 000 lignes neuves en deux commits (a : simulation et CLI ; b : Unity et docs) ; fichiers existants
+  modifiés : `Program.cs`, `Tools.Headless.csproj`, `test-headless.sh`, `Ground.shader`, `TerrainDemo.cs`, 3 `CLAUDE.md`,
+  `S2.md`, `HANDOFF.md`, et la note de T-S2-06 (section « Mesures » manquante, `check-modeles` rouge après fusion).
 - (T-S2-06) Les tickets T-S2-01 à T-S2-05, annoncés « faits », ne sont pas dans le dépôt (pas de `TacticalMap`, pas de
   rendu, pas de brief `docs/sprints/S2.md`) : caméra faite sans eux. Limites par défaut = carré `map_extent` (512 m,
   cellule de 1 m supposée) ; le rendu de carte devra appeler `RtsCameraRig.SetBounds`. Focus à hauteur 0 (pas de relief).
@@ -834,6 +863,9 @@
 - Piège (S0), à fusionner avec la ligne existante sur le SDK : « `apt-get update` avant `apt-get install -y dotnet-sdk-8.0`. »
 
 ## Dette connue
+- (T-S2-07) `DebugOverlayView` non essayé dans l'éditeur (Unity absent du conteneur ; compilé contre `UnityEngine.Modules`
+  2021.3.33 hors dépôt) : à vérifier à la main (F1 à F8 sur la scène `Terrain`), démo à enregistrer.
+- (T-S2-07) Vue F7 : rayons tracés jusqu'au sol (cible de hauteur nulle) ; les arbres isolés coupent beaucoup de rayons.
 - (T-S2-03) Sur les cuvettes comblées par l'inondation prioritaire, les rivières coulent en lignes droites (diagonales) :
   lisible mais peu naturel ; piste : départager les plats par la distance au bord le plus bas (Barnes 2014). Les lits ne
   sont pas creusés (hauteur inchangée sous l'eau).
@@ -874,6 +906,8 @@
   et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
 
 ## Mesures
+- T-S2-07 : `tools/check` 125 s ; 15 NUnit ajoutés (448 au total) + 23 FsCheck ; `test-headless.sh` +30 contrôles.
+  `export-overlay` 512×512 : < 1 s par calque (génération comprise), PNG de 787 072 octets.
 - T-S2-06 : `tools/check` 86 s ; 321 NUnit (+17) + 23 FsCheck. ~560 lignes neuves (10 fichiers), 3 fichiers existants
   modifiés (`HANDOFF.md`, `unity/CLAUDE.md`, `tests/unit/Tests.Unit.csproj`) + note de session.
 - T-S2-05 a : `tools/check` 115 s ; 22 NUnit ajoutés. 8 fichiers neufs (~690 lignes), 3 modifiés.
@@ -944,6 +978,9 @@
 - `tools/determinisme.sh [--threads N]` (harnais, ~7 s, après build) ; `tools/test-determinisme.sh` (~25 s).
 - `tools/perf.py [--update]` (bancs d'essai, ~5 s, après build) ; `tools/test-perf.sh` (~10 s). `bench --repeat N`.
 - `tools/test-sprint-s1.sh` (critères du sprint S1, ~3 min) ; `hash --reload-at K` (snapshot rechargé au tick K).
+- `dotnet run --project tools/Headless -- export-overlay <grid|height|slope|navigation|cover|blockers|view|dirty> <png>
+  [--profile ID] [--seed N] [--at X,Y] [--dirty X,Y]` (T-S2-07, < 1 s par calque).
 
 ## Prochain ticket recommandé
-(remplacé par T-S2-07)
+T-S2-08 Format de carte (`.tmap`, `bake-map`, hash de carte : premier golden). Avant : ouvrir la PR de S2 (T-S2-01 à
+T-S2-07) et essayer F1 à F8 dans l'éditeur ; valider les décisions de T-S2-01 à T-S2-07.

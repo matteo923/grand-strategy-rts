@@ -28,6 +28,10 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
 - Calques dérivés (`Map/DerivedLayers`, T-S2-04) : pente (%), couverture, obstacles par cellule, recalculés par zones
   sales de 32×32. Toute modification de hauteur, d'obstacle, de décor ou de bâtiment doit marquer sa zone
   (`MarkCellDirty`, `MarkPropDirty`, `MarkBuildingDirty`) avant `RecomputeDirty()` : rien n'est marqué automatiquement.
+- Calques de debug (`Debug/`, sous-espace `Sim.Tactical.Debug`, T-S2-07) : `OverlayRasterizer.Render` écrit un des
+  8 calques (`OverlayKind`) en RVB, rangée y = 0 d'abord, sans Unity ; partagé par `export-overlay` et F1 à F8.
+  Réglages `data/base/render/debug_overlays.json` (`DebugOverlayStyle`). `Viewshed` et le coût de navigation sont
+  provisoires (S3 les remplace) ; `OverlayScene` copie la carte générée, ne la modifie jamais.
 - Boucles chaudes : passer par les `Span` (`Heights`, `Grounds`…), pas par `GetX`/`SetX` qui vérifient les bornes.
 - (à compléter : ordre des systèmes, formats)
 
