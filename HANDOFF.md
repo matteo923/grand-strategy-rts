@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-06, sprint S2 en cours (dernier ticket : T-S2-07)
+# HANDOFF : état au 2026-12-07, sprint S2 en cours (dernier ticket : T-S2-08)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -425,9 +425,23 @@
     section 6 de `tools/test-headless.sh` (PNG validé par `check-png.py`, 512×512, octets identiques, graine, calque,
     observateur, zone sale, nord en haut, erreurs JSON et codes 2). Verts ; `tools/check` vert (125 s).
 
+- T-S2-08 Format de carte (branche `claude/pensive-meitner-6g1sp2`, avance rapide sur T-S2-07) :
+  - `sim/Sim.Tactical/MapGen/TacticalMapFile.cs` : `.tmap` = `TMAP` + longueur (int32 LE) + en-tête JSON UTF-8 (format,
+    version 1, taille, profil, graine en texte, `map_hash`, noms des calques et des listes, `payload_bytes`) + bloc LE
+    (calques plans : hauteur i32, sol, humidité, obstacles, bois ; puis listes arbres, maisons, points d'intérêt,
+    apparitions, fortifications). Lecture stricte : signature, version, disposition, longueurs, sols, indices, octets en
+    trop ; hash recalculé = `map_hash`, sinon `InvalidDataException`. Hash de carte = `GeneratedMap.ComputeHash`.
+  - Verbe `bake-map <fichier.tmap> [--profile] [--seed] [--data]` (`tools/Headless/BakeMap.cs`) : génère, écrit, relit,
+    vérifie le hash ; JSON (`map_hash`, `bytes`, `format_version`). ~0,45 s, 2,1 Mo pour 512×512.
+  - Premier golden : `tests/golden/map_hashes.json` (4 profils × graines 0 et 1) + `tests/golden/README.md`.
+  - Tests d'acceptation (écrits d'abord) : `tests/unit/TacticalMapFileTests.cs` (11 : aller-retour, octets identiques,
+    en-tête, graine 64 bits, corruption, sol inconnu, troncature, octet en trop, signature et version, JSON invalide,
+    golden ; rouge : type absent puis golden absent) et section 4b de `tools/test-headless.sh`. Verts.
+
 ## En cours
 - Sprint S2 : T-S2-01 à T-S2-07 sur `claude/blissful-fermi-njrtxk` (fusion des branches `claude/determined-keller-fuw6nm`
-  et `claude/beautiful-cray-6q5tqc`), pas de PR ouverte. Reste T-S2-08 puis la clôture.
+  et `claude/beautiful-cray-6q5tqc`), pas de PR ouverte ; T-S2-08 sur
+  `claude/pensive-meitner-6g1sp2` (avance rapide sur T-S2-07). Reste la clôture du sprint.
 - Historique : T-S2-01 fait sur `claude/nice-tesla-zb62bv`, T-S2-02 sur `claude/relaxed-lamport-yg6pui` (qui contient
   T-S2-01), T-S2-03 sur `claude/blissful-cray-zl21k0` (qui contient T-S2-02), T-S2-04 sur `claude/laughing-cannon-s0oky1` (qui
   contient T-S2-03), T-S2-05 partie a sur `claude/determined-keller-fuw6nm` (qui contient T-S2-04) ; suivant : T-S2-05
@@ -446,6 +460,15 @@
   registre T-S0-10) : un asset sous licence non commerciale bloquerait une sortie Steam.
 
 ## Décisions à valider par l'humain
+- (T-S2-08) Le `.tmap` stocke la `GeneratedMap` (calques + listes en indices de cellule), pas de `PropLayer`/`BuildingLayer` :
+  les types de décors des arbres et maisons ne sont pas encore choisis (voir T-S2-04). Version 2 du format quand ils le seront.
+- (T-S2-08) Hash de carte = `GeneratedMap.ComputeHash` existant (profil, graine, taille, calques, listes), sans le format :
+  même carte relue d'un `.tmap` ou régénérée, même hash. L'en-tête porte le hash ; la lecture refuse tout écart.
+- (T-S2-08) Graine et hash en texte dans l'en-tête JSON (un nombre JSON > 2^53 perd des chiffres dans beaucoup de lecteurs).
+- (T-S2-08) Pas de compression (2,1 Mo pour 512×512) : simple et identique partout ; à revoir avec l'éditeur (T-S37-01) ou
+  le chargement dans Unity (StreamingAssets, pas fait ici).
+- (T-S2-08) Golden : 8 hashes (4 profils × graines 0 et 1) testés par NUnit dans `tools/check` (~2,5 s) ; plus de graines
+  restent au critère de sprint (`MAP_SEEDS=50`).
 - (T-S2-07) Huit calques pour F1 à F8 : les six du ticket plus la pente (F3) et les obstacles (F6), déjà calculés par T-S2-04.
 - (T-S2-07) Rendu des calques dans `Sim.Tactical.Debug` (couleurs en entiers, sans Unity) pour que la ligne de commande et
   Unity montrent la même image ; seul `PngWriter` est dans `Tools.Headless`.
@@ -980,7 +1003,9 @@
 - `tools/test-sprint-s1.sh` (critères du sprint S1, ~3 min) ; `hash --reload-at K` (snapshot rechargé au tick K).
 - `dotnet run --project tools/Headless -- export-overlay <grid|height|slope|navigation|cover|blockers|view|dirty> <png>
   [--profile ID] [--seed N] [--at X,Y] [--dirty X,Y]` (T-S2-07, < 1 s par calque).
+- `dotnet run --project tools/Headless -- bake-map <fichier.tmap> [--profile ID] [--seed N] [--data dossier]` (T-S2-08,
+  ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S2-08 Format de carte (`.tmap`, `bake-map`, hash de carte : premier golden). Avant : ouvrir la PR de S2 (T-S2-01 à
-T-S2-07) et essayer F1 à F8 dans l'éditeur ; valider les décisions de T-S2-01 à T-S2-07.
+Clôture du sprint S2 : `tools/test-sprint-s2.sh` (50 graines × 4 profils avec `MAP_SEEDS=50`, génération < 1,5 s via
+`bake-map`, même graine même hash via le golden), démo, PR de S2 (T-S2-01 à T-S2-08) ; valider les décisions de S2.

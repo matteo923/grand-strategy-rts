@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# T-S1-11, T-S2-07 : test d'acceptation de Tools.Headless : verbes validate-data, replay, hash, bench et export-overlay,
+# T-S1-11, T-S2-07, T-S2-08 : test d'acceptation de Tools.Headless : verbes validate-data, replay, hash, bench, export-overlay et bake-map,
 # sortie JSON (un document par exécution, sur stdout), option --seed, codes de sortie 0 (succès), 1 (échec), 2 (usage).
 # Usage : tools/test-headless.sh   (code 0 = vert, ~10 s)
 set -u -o pipefail
@@ -136,6 +136,31 @@ v=$(th export-overlay height "$tmp/x.png" --profile region_profile.lune)
 v=$(th export-overlay height "$tmp/absent/x.png")
 [ $? -eq 1 ] && json_ok "$v" || ko "export-overlay : dossier de sortie absent sans erreur JSON ($v)"
 
+# 4b. bake-map (T-S2-08) : fichier .tmap (signature TMAP, en-tête JSON), même hash de carte que export-overlay,
+#     octets identiques pour la même graine, autre graine autre hash ; profil inconnu et dossier absent : code 1.
+m=$(th bake-map "$tmp/a.tmap" --profile region_profile.urban --seed 7) || ko "bake-map : code non nul ($m)"
+json_ok "$m" || ko "bake-map : sortie non JSON ($m)"
+[ "$(champ "$m" verb)" = bake-map ] || ko "bake-map : champ verb ($m)"
+mh=$(champ "$m" map_hash)
+[[ "$mh" =~ ^[0-9a-f]{16}$ ]] || ko "bake-map : map_hash non hexadécimal ($m)"
+[ "$(champ "$m" bytes)" = "$(stat -c %s "$tmp/a.tmap")" ] || ko "bake-map : taille annoncée différente du fichier ($m)"
+[ "$(head -c 4 "$tmp/a.tmap")" = TMAP ] || ko "bake-map : signature TMAP absente"
+python3 -c '
+import json, sys
+d = open(sys.argv[1], "rb").read(); n = int.from_bytes(d[4:8], "little"); h = json.loads(d[8:8+n].decode("utf-8"))
+assert h["format"] == "tmap" and h["map_hash"] == sys.argv[2] and h["seed"] == "7" and h["payload_bytes"] == len(d) - 8 - n, h
+' "$tmp/a.tmap" "$mh" 2>/dev/null || ko "bake-map : en-tête JSON du fichier"
+[ "$(champ "$(th export-overlay height "$tmp/u.png" --profile region_profile.urban --seed 7)" map_hash)" = "$mh" ] \
+  || ko "bake-map : hash de carte différent de celui d'export-overlay"
+th bake-map "$tmp/b.tmap" --profile region_profile.urban --seed 7 >/dev/null
+cmp -s "$tmp/a.tmap" "$tmp/b.tmap" || ko "bake-map : même graine, fichiers différents"
+[ "$(champ "$(th bake-map "$tmp/c.tmap" --profile region_profile.urban --seed 8)" map_hash)" != "$mh" ] \
+  || ko "bake-map : autre graine, même hash"
+v=$(th bake-map "$tmp/x.tmap" --profile region_profile.lune)
+[ $? -eq 1 ] && json_ok "$v" || ko "bake-map : profil inconnu sans erreur JSON ($v)"
+v=$(th bake-map "$tmp/absent/x.tmap")
+[ $? -eq 1 ] && json_ok "$v" || ko "bake-map : dossier de sortie absent sans erreur JSON ($v)"
+
 # 5. Lignes de commande incorrectes : code 2.
 usage "sans verbe"
 usage "verbe inconnu" simulate-tout
@@ -156,5 +181,8 @@ usage "export-overlay sans fichier" export-overlay height
 usage "export-overlay calque inconnu" export-overlay brouillard "$tmp/x.png"
 usage "export-overlay --at mal formé" export-overlay view "$tmp/x.png" --at 10
 usage "export-overlay option inconnue" export-overlay height "$tmp/x.png" --ticks 3
+usage "bake-map sans fichier" bake-map
+usage "bake-map deux fichiers" bake-map "$tmp/x.tmap" "$tmp/y.tmap"
+usage "bake-map option inconnue" bake-map "$tmp/x.tmap" --at 1,1
 
 [ $echecs -eq 0 ] && echo "test-headless : OK" || { echo "test-headless : $echecs échec(s)"; exit 1; }
