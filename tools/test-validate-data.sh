@@ -10,8 +10,10 @@ trap 'rm -rf "$tmp"' EXIT
 echecs=0
 ko() { echo "ÉCHEC : $*"; echecs=$((echecs + 1)); }
 
-dotnet build tools/Headless -warnaserror -v quiet -nologo >/dev/null || { echo "ÉCHEC : build de Tools.Headless"; exit 1; }
-vd() { dotnet run --no-build --project tools/Headless -- validate-data "$@"; }
+# HEADLESS_COMPILE=1 : Tools.Headless vient d'être compilé (tools/check, étape build) ; pas de build concurrent.
+[ -n "${HEADLESS_COMPILE:-}" ] || dotnet build tools/Headless -warnaserror -v quiet -nologo >/dev/null \
+  || { echo "ÉCHEC : build de Tools.Headless"; exit 1; }
+vd() { dotnet artifacts/bin/Tools.Headless/debug/Tools.Headless.dll validate-data "$@"; }
 
 d="$tmp/data"
 mkdir -p "$d/schemas" "$d/base/armes" "$d/base/unites" "$d/loc/fr" "$d/loc/en"

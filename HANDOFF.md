@@ -568,6 +568,21 @@
     supprimé) → rouges.
   - Code Unity compilé hors dépôt contre `UnityEngine.Modules` 2021.3.33 (avertissements = erreurs) : vert ; `Capture.cs`
     (éditeur) relu seulement. Rendu réel : capture CI `Soldiers.png`.
+- Durée de `tools/check` (hors ticket, branche `claude/eager-brown-1p2u1f`, partie de `main` à `afa837f`) : le budget de
+  180 s cassait la CI sur les runners lents (239 à 245 s, tous tests verts). Sans retirer de test ni assouplir de contrôle :
+  - étape `tests` : `dotnet test` et les quatre tests de scripts (`test-validate-data`, `test-headless`, `test-determinisme`,
+    `test-perf`) lancés en parallèle, scripts en `nice -n 19` (NUnit et son test chronométré `Generate_512` gardent le
+    processeur) ; sorties recueillies puis imprimées dans l'ordre, échec si l'un échoue (nom du script affiché) ;
+  - `HEADLESS_COMPILE=1` : les scripts sautent leur `dotnet build tools/Headless` (fait par l'étape `build`), quatre
+    builds redondants et concurrents évités ; lancés seuls, ils compilent comme avant. `test-validate-data` appelle la DLL
+    au lieu de `dotnet run --no-build` ;
+  - étape `determinisme` : les deux recompilations `--no-incremental` se limitent aux 10 assemblies de `sim/` (filtre de
+    solution temporaire), les seules dont les empreintes sont comparées ; le harnais `tools/determinisme.sh`, déjà joué
+    deux fois par `test-determinisme.sh` sur le même build (sortie identique exigée), n'est pas rejoué : sa sortie est
+    reprise (`DETERMINISME_SORTIE`), et il est rejoué si elle manque.
+  - Vérifié : `tools/check` vert, `tools/test-check.sh` vert ; script saboté (`test-headless`) → `ÉCHEC à l'étape tests`
+    avec le message du script ; `test-validate-data.sh` et `test-perf.sh` verts lancés seuls.
+
 
 ## En cours
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
@@ -590,6 +605,9 @@
   `claude/eloquent-meitner-zv4455`, PR vers `main` (fusion « Rebase and merge » après CI verte). Les autres branches
   `claude/*` sont dépassées et peuvent être supprimées.
 
+- `tools/check` accéléré (étape `tests` en parallèle, recompilations de `sim/` seules) sur `claude/eager-brown-1p2u1f`,
+  PR vers `main` ; à vérifier sur un runner lent de la CI (attendu ~150 à 160 s, voir « Mesures »).
+
 ## Décisions prises (utilisateur, 2026-12-02)
 - Protection de `main` non appliquée : GitHub l'exige payante (Pro) pour un dépôt privé. Repoussée ; en
   attendant, discipline manuelle : jamais de push direct sur `main`, une branche et une PR par ticket,
@@ -611,6 +629,7 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   jouet, qui sera remplacée. Le premier golden de simulation viendra avec les soldats (S3 ou S4).
 - **Budget de `tools/check`** : 180 s, toujours bloquant. Le contrôle de durée a mis la PR 16 au rouge sur un runner lent
   (239 s) : à traiter avant que S3 n'ajoute des tests (piste : paralléliser les tests de scripts de l'étape `tests`).
+  Traité sur `claude/eager-brown-1p2u1f` (voir « Fait » et « Mesures »).
 - **Bornes de carte (S2)** : 512 à 1 024 par côté, rectangulaires admises (on garde).
 - **Vitesses et multiplicateurs de T-S3-02** : valeurs de départ de la roadmap, dans `data/`, source « roadmap ch. 6 »,
   marquées `incertain` jusqu'à une source historique.
@@ -856,6 +875,14 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
 - (T-S3-02) Taille : ~930 lignes neuves (code ~530, tests ~390, données ~50), au-delà de 800. Un seul commit : avance et
   séparation partagent `SoldierMovement.Step` et les tests de croisement ; découpage possible à la revue (a : données et
   `MovementRules`, b : `SoldierMovement`) si l'humain le préfère.
+- (Durée de `tools/check`) L'étape `determinisme` reprend la sortie du harnais jouée (deux fois) par `test-determinisme.sh`
+  au lieu de le rejouer une troisième fois ; les recompilations de reproductibilité ne recompilent plus les tests ni
+  `Tools.Headless` (leurs DLL n'étaient pas comparées). Alternative : tout rejouer (~+15 s sur runner lent).
+- (Durée de `tools/check`) NUnit en parallèle des scripts, scripts en `nice -n 19` : sur 2 cœurs, `Generate_512` (< 1,5 s
+  par carte) passe de 3,5 s à 2,0 s pour ses 8 cartes grâce à la priorité (1,8 s seul). Si la CI le montre instable :
+  NUnit d'abord, puis les scripts en parallèle (~+10 s sur 2 cœurs).
+- (Durée de `tools/check`) Si un runner lent dépasse encore 180 s : budget exprimé relativement à la vitesse de la
+  machine (par ex. 180 s × ns par tick de `jouet_100k` / 5 ms, plancher 180 s), à décider par l'utilisateur.
 - (T-S3-01) Uid de soldat attribué par `Soldiers` (1, 2, 3… jamais réutilisés, compteur sauvegardé), pas fourni par
   l'appelant ; uid stratégique d'origine en `long` fourni à l'ajout (0 = aucune unité). Un mort reste dans les tableaux.
 - (T-S3-01) Rôle = entier opaque (rang d'un futur registre `data/base/units/`) et points de vie initiaux fournis par
@@ -1183,6 +1210,7 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
 - (Clôture S2) Sprint S2 hors de `main` (PR 15 ouverte, T-S2-08 et clôture sans PR) : rien n'est livré tant que ce n'est pas
   fusionné ; les branches de S3 doivent partir de `main` après la fusion.
 - (Clôture S2) `tools/check` à 126 s (budget 180 s, ch. 16 : « moins de 2 min ») : dépassé de peu ; 64 s de tests.
+  Ramené à ~55 s en local (4 cœurs) par la parallélisation (voir « Mesures ») ; reste à confirmer sur runner lent.
 - (Clôture S2) Référence des bancs absente pour cette machine du conteneur (`perf : comparaison sautée`).
 - (T-S2-07) `DebugOverlayView` non essayé dans l'éditeur (Unity absent du conteneur ; compilé contre `UnityEngine.Modules`
   2021.3.33 hors dépôt) : à vérifier à la main (F1 à F8 sur la scène `Terrain`), démo à enregistrer.
@@ -1242,6 +1270,17 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   0,47 à 0,65 ms par tick (séparation comprise). Croisement de 2 × 150 soldats : chevauchement > 0,3 m au plus 5 ticks
   d'affilée, 0,15 m au plus après 30 s. 13 fichiers neufs, 3 existants modifiés (`HANDOFF.md`, `docs/sprints/S3.md`,
   `sim/Sim.Tactical/CLAUDE.md`) + note de session.
+- Durée de `tools/check`, avant → après, à froid (`artifacts/` supprimé, processus `dotnet` arrêtés, comme un runner neuf),
+  conteneur Intel Xeon 2,3 GHz :
+  - 2 cœurs (`taskset -c 0,1`) : 114-115 s → 73-74 s (−36 %) ; `tests` 73-75 → 39-40 s, `determinisme` 10-12 → 4-5 s ;
+    les autres étapes inchangées (données 6-8, dépôt 1-2, formatage 13-15, build 3, perf 3-4).
+  - 4 cœurs : 54 s après (tests 26, déterminisme 3) ; avant : 92 s à chaud, 129 s au premier passage.
+  - CI, runner lent (EPYC 7763, 2 cœurs) avant : 239 s (données 20, dépôt 5, formatage 25, build 5, tests 144,
+    déterminisme 25, perf ~10) ; runner rapide : 127 s. Projection après (rapport 2 cœurs : −36 %) : ~150 à 160 s.
+  - Sur 2 cœurs, les tests en parallèle occupent ~87 % du processeur : la marge suivante passera par moins de travail
+    (tests plus courts), pas par plus de parallélisme.
+  - `tools/test-check.sh` : 110 s (dont `tools/check` propre en 51 s). Taille : 5 scripts modifiés (+~60 lignes) +
+    `HANDOFF.md` + note de session.
 - T-S3-01 : `tools/check` 112 s ; 16 NUnit ajoutés ; 4 fichiers neufs de code et tests (~560 lignes), 3 fichiers existants modifiés
   (`HANDOFF.md`, `docs/sprints/S3.md`, `sim/Sim.Tactical/CLAUDE.md`) + note de session.
 - Clôture S2 : `tools/check` 126 s (données 12, dépôt 1, formatage 34, build 2, tests 64, déterminisme 10, perf 3) ;
@@ -1312,7 +1351,7 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   que le pull d'image domine ; marge restante ≈ 3 min 30 sous le plafond de 10 min.
 
 ## Commandes utiles
-- `tools/check` (tout, ~30 s à chaud dans le conteneur cloud) ; `tools/test-sprint-s0.sh` (critères du sprint, ~35 s) ; `tools/check-adr.sh` (ADR, < 1 s) ; `tools/check-modeles.sh` (gabarits, < 1 s) ; `tools/check-licences.py` (registre, < 1 s) ; `tools/test-licences.sh` (~1 s) ; `tools/test-capture.sh` (~1 s) ; `tools/check-png.py <png>` ; `tools/check-design-docs.sh <source>` (copie conforme) ; `tools/test-check.sh` (test du script, ~50 s) ; `tools/test-analyseurs.sh` (~12 s).
+- `tools/check` (tout, ~55 s dans le conteneur cloud ; `tests` en parallèle) ; `tools/test-sprint-s0.sh` (critères du sprint, ~35 s) ; `tools/check-adr.sh` (ADR, < 1 s) ; `tools/check-modeles.sh` (gabarits, < 1 s) ; `tools/check-licences.py` (registre, < 1 s) ; `tools/test-licences.sh` (~1 s) ; `tools/test-capture.sh` (~1 s) ; `tools/check-png.py <png>` ; `tools/check-design-docs.sh <source>` (copie conforme) ; `tools/test-check.sh` (test du script, ~50 s) ; `tools/test-analyseurs.sh` (~12 s).
 - `dotnet build sim/Sim.sln -warnaserror` puis `dotnet test sim/Sim.sln --no-build`.
 - `dotnet run --project tools/Headless -- validate-data [dossier]` ; `tools/test-validate-data.sh` (~7 s).
 - `dotnet run --project tools/Headless -- hash|bench [--seed N] [--ticks N] [--entities N]` ;

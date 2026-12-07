@@ -10,7 +10,9 @@ trap 'rm -rf "$tmp"' EXIT
 echecs=0
 ko() { echo "ÉCHEC : $*"; echecs=$((echecs + 1)); }
 
-dotnet build tools/Headless -warnaserror -v quiet -nologo >/dev/null || { echo "ÉCHEC : build de Tools.Headless"; exit 1; }
+# HEADLESS_COMPILE=1 : Tools.Headless vient d'être compilé (tools/check, étape build) ; pas de build concurrent.
+[ -n "${HEADLESS_COMPILE:-}" ] || dotnet build tools/Headless -warnaserror -v quiet -nologo >/dev/null \
+  || { echo "ÉCHEC : build de Tools.Headless"; exit 1; }
 dll=$(ls artifacts/bin/Tools.Headless/debug/Tools.Headless.dll 2>/dev/null) || { echo "ÉCHEC : Tools.Headless.dll absent"; exit 1; }
 th() { dotnet "$dll" "$@"; }
 # champ <json> <clé> : valeur d'un champ racine (JSON strict exigé, sinon ÉCHEC).
