@@ -37,6 +37,12 @@ namespace Core.Sim
 
         public CommandQueue Queue => _queue;
 
+        /// <summary>
+        /// Part du prochain tick déjà écoulée par <see cref="Advance"/>, en millionièmes de tick, dans [0, 1 000 000) :
+        /// la vue s'en sert pour interpoler entre les deux derniers ticks (T-S3-07). Sans effet sur la simulation.
+        /// </summary>
+        public long TickProgressMillionths => _accumulated;
+
         /// <summary>Joue un tick : les commandes de <see cref="ISimulation.CurrentTick"/>, puis la simulation.</summary>
         public void Step()
         {

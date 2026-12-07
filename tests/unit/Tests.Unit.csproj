@@ -27,4 +27,10 @@
     <Compile Include="../../unity/Assets/Game.Presentation/Selection/*.cs"
              Exclude="../../unity/Assets/Game.Presentation/Selection/SelectionController.cs" LinkBase="Presentation/Selection" />
   </ItemGroup>
+  <!-- T-S3-07 : logique pure de la vue des soldats (interpolation, animation, démo) ; composants Unity exclus. -->
+  <ItemGroup>
+    <Compile Include="../../unity/Assets/Game.Presentation/Units/*.cs"
+             Exclude="../../unity/Assets/Game.Presentation/Units/SoldierView.cs;../../unity/Assets/Game.Presentation/Units/TacticalDemo.cs"
+             LinkBase="Presentation/Units" />
+  </ItemGroup>
 </Project>

@@ -1,0 +1,31 @@
+{
+  "entries": [
+    {
+      "id": "render.soldier_view.default",
+      "source": "Réglage de conception T-S3-07 (lisibilité du rendu, pas une donnée historique) ; incertain, à régler en démo.",
+      "certainty": "incertain",
+      "radius_cm": 25,
+      "standing_cm": 180,
+      "crouched_cm": 120,
+      "wounded_tilt_deg": 30,
+      "crossfade_s": 0.2,
+      "bob": [
+        {"gait": "walk", "height_cm": 4, "steps_per_s": 2},
+        {"gait": "run", "height_cm": 8, "steps_per_s": 3},
+        {"gait": "crawl", "height_cm": 2, "steps_per_s": 1}
+      ],
+      "snap_distance_m": 5,
+      "max_ticks_per_frame": 4,
+      "demo": {
+        "profile": "region_profile.hilly",
+        "seed": 1933,
+        "squads": 4,
+        "squad_roles": ["role.squad_leader", "role.machine_gunner", "role.rifleman", "role.rifleman", "role.rifleman",
+          "role.rifleman", "role.rifleman", "role.rifleman", "role.rifleman", "role.rifleman"],
+        "spacing_m": 2,
+        "squad_gap_m": 12,
+        "hit_points": 100
+      }
+    }
+  ]
+}

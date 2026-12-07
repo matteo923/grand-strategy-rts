@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "T-S3-07 : vue des soldats (présentation, sans effet sur la simulation) et disposition de la démo du sprint S3 (40 soldats, 4 escouades).",
+  "type": "object",
+  "required": ["entries"],
+  "additionalProperties": false,
+  "properties": {
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "source", "certainty", "radius_cm", "standing_cm", "crouched_cm", "wounded_tilt_deg", "crossfade_s", "bob",
+          "snap_distance_m", "max_ticks_per_frame", "demo"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string"},
+          "source": {"type": "string", "minLength": 1, "description": "Origine des valeurs (réglage de conception ou référence)."},
+          "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+          "radius_cm": {"type": "integer", "minimum": 5, "maximum": 100, "description": "Rayon de la capsule d'un soldat (cm)."},
+          "standing_cm": {"type": "integer", "minimum": 50, "maximum": 300, "description": "Hauteur de la capsule debout ; longueur de la capsule couchée (cm)."},
+          "crouched_cm": {"type": "integer", "minimum": 50, "maximum": 300, "description": "Hauteur de la capsule accroupie ou blessée (cm)."},
+          "wounded_tilt_deg": {"type": "integer", "minimum": 0, "maximum": 90, "description": "Inclinaison d'un soldat blessé (degrés depuis la verticale)."},
+          "crossfade_s": {"type": "number", "minimum": 0.01, "maximum": 2, "description": "Durée du fondu d'une pose d'animation à la suivante (s)."},
+          "bob": {
+            "type": "array",
+            "minItems": 3,
+            "description": "Balancement vertical d'un pas, par allure : marche (aussi accroupi), course, reptation.",
+            "items": {
+              "type": "object",
+              "required": ["gait", "height_cm", "steps_per_s"],
+              "additionalProperties": false,
+              "properties": {
+                "gait": {"enum": ["walk", "run", "crawl"]},
+                "height_cm": {"type": "integer", "minimum": 0, "maximum": 50, "description": "Amplitude du balancement (cm)."},
+                "steps_per_s": {"type": "number", "minimum": 0.1, "maximum": 10, "description": "Pas par seconde."}
+              }
+            }
+          },
+          "snap_distance_m": {"type": "number", "minimum": 0.5, "maximum": 100, "description": "Déplacement d'un tick au-delà duquel la vue saute au lieu d'interpoler (téléportation)."},
+          "max_ticks_per_frame": {"type": "integer", "minimum": 1, "maximum": 20, "description": "Ticks joués au plus par image ; au-delà, le retard est abandonné (SimRunner.Advance)."},
+          "demo": {
+            "type": "object",
+            "description": "Disposition de la démo du sprint S3 (scène TacticalDemo).",
+            "required": ["profile", "seed", "squads", "squad_roles", "spacing_m", "squad_gap_m", "hit_points"],
+            "additionalProperties": false,
+            "properties": {
+              "profile": {"type": "string", "x-ref": "region_profile", "description": "Profil de région de la carte générée."},
+              "seed": {"type": "integer", "minimum": 0, "description": "Graine de la carte."},
+              "squads": {"type": "integer", "minimum": 1, "maximum": 32, "description": "Nombre d'escouades."},
+              "squad_roles": {"type": "array", "minItems": 1, "items": {"type": "string", "x-ref": "role"}, "description": "Rôles des membres d'une escouade, chef en premier."},
+              "spacing_m": {"type": "number", "minimum": 0.5, "maximum": 20, "description": "Écart entre deux membres au placement initial (m)."},
+              "squad_gap_m": {"type": "number", "minimum": 1, "maximum": 200, "description": "Écart entre deux escouades au placement initial (m)."},
+              "hit_points": {"type": "integer", "minimum": 1, "description": "Points de vie de départ de chaque soldat (provisoire, avant les dégâts de S4)."}
+            }
+          }
+        }
+      }
+    }
+  }
+}
