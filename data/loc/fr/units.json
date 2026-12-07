@@ -1,0 +1,7 @@
+{
+  "role": {
+    "rifleman": {"name": "Fusilier"},
+    "squad_leader": {"name": "Chef de groupe"},
+    "machine_gunner": {"name": "Mitrailleur"}
+  }
+}

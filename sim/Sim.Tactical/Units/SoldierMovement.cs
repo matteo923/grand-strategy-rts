@@ -1,0 +1,368 @@
+using System;
+using System.IO;
+using Core.Math;
+using Core.Sim;
+using Sim.Tactical.Map;
+
+namespace Sim.Tactical.Units
+{
+    /// <summary>
+    /// Mouvement des soldats (T-S3-02) : chaque soldat a au plus une destination et une allure ; <see cref="Step"/> le
+    /// fait avancer en ligne droite vers elle (le chemin viendra de la navigation, T-S3-03), puis écarte les soldats qui se
+    /// chevauchent (pas d'évitement). Vitesses et multiplicateurs : <see cref="MovementRules"/>, lus à la cellule de départ
+    /// du pas (sol, masque des bois denses, pente des calques dérivés, rôle). Une cellule infranchissable (sol de
+    /// multiplicateur nul, obstacle au passage, hors carte) n'est jamais entrée : le soldat attend devant.
+    /// <para>
+    /// Ordre d'un tick, fixe : 1) avance de chaque soldat vivant, par indice croissant (indépendants) ; 2) séparation :
+    /// poussées de toutes les paires sommées (Jacobi, sommes de <c>Fix</c> exactes, donc indépendantes de l'ordre), puis
+    /// appliquées si la cellule d'arrivée est franchissable. Les morts, et les soldats posés hors de la carte, ne bougent pas
+    /// et ne repoussent personne.
+    /// Aucune allocation par tick (seaux de séparation préalloués, listes chaînées dans des tableaux).
+    /// </para>
+    /// </summary>
+    public sealed class SoldierMovement
+    {
+        /// <summary>Cadence de la simulation tactique (chapitre 3) : les vitesses en m/s sont divisées par ce nombre.</summary>
+        public const int TicksPerSecond = 20;
+
+        /// <summary>Taille d'un enregistrement dans un snapshot, en octets (borne de <see cref="SnapshotReader.ReadCount"/>).</summary>
+        private const int RecordSize = 1 + 16 + 1;
+
+        private readonly Soldiers _soldiers;
+        private readonly TacticalMap _map;
+        private readonly DerivedLayers _layers;
+        private readonly MovementRules _rules;
+        private readonly byte[] _denseWoods;
+        private readonly bool[] _hasDestination;
+        private readonly FVec2[] _destination;
+        private readonly Gait[] _gait;
+        private readonly Fix[] _groundMultiplier;
+        private readonly Fix _diameter;
+        private readonly Fix _diameterSquared;
+        private readonly Fix _halfPush;
+        private readonly Fix _sidestep;
+        private readonly int _bucketSize;
+        private readonly int _bucketsX;
+        private readonly int[] _head;
+        private readonly int[] _next;
+        private readonly int[] _bucketOf;
+        private readonly FVec2[] _push;
+
+        /// <param name="denseWoods">Masque des bois denses (non nul : bois), une valeur par cellule, ou vide.</param>
+        public SoldierMovement(Soldiers soldiers, TacticalMap map, DerivedLayers layers, ReadOnlySpan<byte> denseWoods,
+            MovementRules rules)
+        {
+            _soldiers = soldiers ?? throw new ArgumentNullException(nameof(soldiers));
+            _map = map ?? throw new ArgumentNullException(nameof(map));
+            _layers = layers ?? throw new ArgumentNullException(nameof(layers));
+            _rules = rules ?? throw new ArgumentNullException(nameof(rules));
+            if (denseWoods.Length != 0 && denseWoods.Length != map.CellCount)
+            {
+                throw new ArgumentException($"masque des bois : {denseWoods.Length} valeurs pour {map.CellCount} cellules", nameof(denseWoods));
+            }
+            _denseWoods = denseWoods.ToArray();
+            int capacity = soldiers.Capacity;
+            _hasDestination = new bool[capacity];
+            _destination = new FVec2[capacity];
+            _gait = new Gait[capacity];
+            _groundMultiplier = new Fix[(int)GroundType.Cobblestone + 1];
+            for (int g = 0; g < _groundMultiplier.Length; g++)
+            {
+                _groundMultiplier[g] = rules.GroundMultiplier((GroundType)g);
+            }
+            _diameter = rules.SeparationRadius + rules.SeparationRadius;
+            _diameterSquared = _diameter * _diameter;
+            _halfPush = rules.SeparationPushFraction / (Fix)2;
+            _sidestep = rules.SeparationSidestepFraction;
+            _bucketSize = (int)Fix.Ceiling(_diameter);
+            _bucketsX = (map.Width + _bucketSize - 1) / _bucketSize;
+            int bucketsY = (map.Height + _bucketSize - 1) / _bucketSize;
+            _head = new int[_bucketsX * bucketsY];
+            _head.AsSpan().Fill(-1);
+            _next = new int[capacity];
+            _bucketOf = new int[capacity];
+            _push = new FVec2[capacity];
+        }
+
+        public bool HasDestination(int soldier) => _hasDestination[Check(soldier)];
+
+        public FVec2 DestinationOf(int soldier) => _destination[Check(soldier)];
+
+        public Gait GaitOf(int soldier) => _gait[Check(soldier)];
+
+        /// <summary>Donne au soldat une destination dans la carte et une allure ; prise en compte au prochain <see cref="Step"/>.</summary>
+        public void SetDestination(int soldier, FVec2 destination, Gait gait)
+        {
+            Check(soldier);
+            if ((byte)gait > (byte)Gait.Run)
+            {
+                throw new ArgumentOutOfRangeException(nameof(gait), gait, "allure inconnue");
+            }
+            if (!InMap(destination))
+            {
+                throw new ArgumentOutOfRangeException(nameof(destination), destination, "destination hors de la carte");
+            }
+            if ((uint)_soldiers.RoleOf(soldier) >= (uint)_rules.RoleCount)
+            {
+                throw new ArgumentOutOfRangeException(nameof(soldier), soldier, $"rôle {_soldiers.RoleOf(soldier)} inconnu des règles");
+            }
+            _hasDestination[soldier] = true;
+            _destination[soldier] = destination;
+            _gait[soldier] = gait;
+        }
+
+        /// <summary>Retire la destination : le soldat s'arrête au prochain <see cref="Step"/>.</summary>
+        public void Stop(int soldier) => _hasDestination[Check(soldier)] = false;
+
+        /// <summary>Un tick : avance puis séparation (ordre documenté sur la classe).</summary>
+        public void Step()
+        {
+            int count = _soldiers.Count;
+            Span<FVec2> positions = _soldiers.Positions;
+            Span<FVec2> velocities = _soldiers.Velocities;
+            Fix ticks = (Fix)TicksPerSecond;
+            for (int i = 0; i < count; i++)
+            {
+                SoldierState state = _soldiers.StateOf(i);
+                if (state == SoldierState.Dead)
+                {
+                    continue;
+                }
+                velocities[i] = FVec2.Zero;
+                FVec2 position = positions[i];
+                if (!_hasDestination[i] || !InMap(position))
+                {
+                    continue;
+                }
+                FVec2 toGoal = _destination[i] - position;
+                Fix step = _rules.BaseSpeed(_soldiers.PostureOf(i), _gait[i]) * Multiplier(position, _soldiers.RoleOf(i)) / ticks;
+                bool arrives = toGoal.LengthSquared <= step * step;
+                FVec2 next = arrives ? _destination[i] : position + (toGoal * (step / toGoal.Length));
+                bool movable = state == SoldierState.Idle || state == SoldierState.Moving;
+                if (!Passable(next))
+                {
+                    if (movable)
+                    {
+                        _soldiers.SetState(i, SoldierState.Moving);
+                    }
+                    continue;
+                }
+                positions[i] = next;
+                velocities[i] = next - position;
+                if (toGoal != FVec2.Zero)
+                {
+                    _soldiers.SetFacing(i, Angle(toGoal));
+                }
+                if (arrives)
+                {
+                    _hasDestination[i] = false;
+                }
+                if (movable)
+                {
+                    _soldiers.SetState(i, arrives ? SoldierState.Idle : SoldierState.Moving);
+                }
+            }
+            Separate(count, positions, velocities);
+        }
+
+        /// <summary>Écrit destinations et allures des <see cref="Soldiers.Count"/> soldats dans le hash.</summary>
+        public void WriteHash(StateHasher hasher)
+        {
+            int count = _soldiers.Count;
+            hasher.Write(count);
+            for (int i = 0; i < count; i++)
+            {
+                hasher.Write(_hasDestination[i]);
+                hasher.Write(_destination[i].X);
+                hasher.Write(_destination[i].Y);
+                hasher.Write((byte)_gait[i]);
+            }
+        }
+
+        /// <summary>Écrit l'état dans l'ordre que relit <see cref="Load"/>.</summary>
+        public void Save(SnapshotWriter writer)
+        {
+            int count = _soldiers.Count;
+            writer.WriteCount(count);
+            for (int i = 0; i < count; i++)
+            {
+                writer.WriteBool(_hasDestination[i]);
+                writer.WriteFix(_destination[i].X);
+                writer.WriteFix(_destination[i].Y);
+                writer.WriteByte((byte)_gait[i]);
+            }
+        }
+
+        /// <summary>
+        /// Relit ce qu'a écrit <see cref="Save"/> dans ce système, construit sur les soldats déjà chargés (même nombre) ;
+        /// tout invariant violé : <see cref="InvalidDataException"/>, état inchangé.
+        /// </summary>
+        public void Load(SnapshotReader reader)
+        {
+            int count = reader.ReadCount(RecordSize);
+            if (count != _soldiers.Count)
+            {
+                throw new InvalidDataException($"mouvement : {count} soldats pour {_soldiers.Count} chargés");
+            }
+            var has = new bool[count];
+            var destination = new FVec2[count];
+            var gait = new Gait[count];
+            for (int i = 0; i < count; i++)
+            {
+                has[i] = reader.ReadBool();
+                destination[i] = new FVec2(reader.ReadFix(), reader.ReadFix());
+                gait[i] = (Gait)reader.ReadByte();
+                if ((byte)gait[i] > (byte)Gait.Run || (has[i] && !InMap(destination[i])))
+                {
+                    throw new InvalidDataException($"mouvement : enregistrement {i} invalide");
+                }
+            }
+            has.CopyTo(_hasDestination, 0);
+            destination.CopyTo(_destination, 0);
+            gait.CopyTo(_gait, 0);
+        }
+
+        private void Separate(int count, Span<FVec2> positions, Span<FVec2> velocities)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                _push[i] = FVec2.Zero;
+                if (_soldiers.StateOf(i) == SoldierState.Dead || !InMap(positions[i]))
+                {
+                    _bucketOf[i] = -1;
+                    continue;
+                }
+                int b = BucketOf(positions[i]);
+                _bucketOf[i] = b;
+                _next[i] = _head[b];
+                _head[b] = i;
+            }
+            int bucketsY = _head.Length / _bucketsX;
+            for (int i = 0; i < count; i++)
+            {
+                int b = _bucketOf[i];
+                if (b < 0)
+                {
+                    continue;
+                }
+                int bx = b % _bucketsX;
+                int by = b / _bucketsX;
+                for (int y = Math.Max(by - 1, 0); y <= Math.Min(by + 1, bucketsY - 1); y++)
+                {
+                    for (int x = Math.Max(bx - 1, 0); x <= Math.Min(bx + 1, _bucketsX - 1); x++)
+                    {
+                        for (int j = _head[y * _bucketsX + x]; j >= 0; j = _next[j])
+                        {
+                            if (j > i)
+                            {
+                                Pair(i, j, positions);
+                            }
+                        }
+                    }
+                }
+            }
+            for (int i = 0; i < count; i++)
+            {
+                if (_bucketOf[i] < 0)
+                {
+                    continue;
+                }
+                _head[_bucketOf[i]] = -1;
+                FVec2 push = _push[i];
+                if (push != FVec2.Zero && Passable(positions[i] + push))
+                {
+                    positions[i] += push;
+                    velocities[i] += push;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Chevauchement de deux soldats : chacun recule de la moitié de la part corrigée, à l'opposé de l'autre ; si l'un
+        /// des deux se déplace, s'y ajoute un pas de côté (<see cref="MovementRules.SeparationSidestepFraction"/>).
+        /// </summary>
+        private void Pair(int i, int j, Span<FVec2> positions)
+        {
+            FVec2 delta = positions[j] - positions[i];
+            Fix distanceSquared = delta.LengthSquared;
+            if (distanceSquared >= _diameterSquared)
+            {
+                return;
+            }
+            FVec2 push;
+            if (distanceSquared == Fix.Zero)
+            {
+                push = new FVec2(_diameter * _halfPush, Fix.Zero); // superposés : écart le long de l'axe x, i vers l'ouest
+            }
+            else
+            {
+                Fix distance = FixMath.Sqrt(distanceSquared);
+                push = delta * ((_diameter - distance) * _halfPush / distance);
+            }
+            if (_hasDestination[i] || _hasDestination[j])
+            {
+                // Pas de côté : chacun tient sa droite (rotation d'un quart de tour du recul), pour que deux soldats
+                // face à face se contournent au lieu de se bloquer.
+                push += new FVec2(-push.Y, push.X) * _sidestep;
+            }
+            _push[i] -= push;
+            _push[j] += push;
+        }
+
+        private Fix Multiplier(FVec2 position, int role)
+        {
+            int x = (int)position.X;
+            int y = (int)position.Y;
+            int cell = y * _map.Width + x;
+            Fix m = _groundMultiplier[(int)_map.Grounds[cell]];
+            if (_denseWoods.Length != 0 && _denseWoods[cell] != 0)
+            {
+                m *= _rules.DenseWoodMultiplier;
+            }
+            if (_layers.Slopes[cell] > _rules.SteepSlopeAbovePercent)
+            {
+                m *= _rules.SteepSlopeMultiplier;
+            }
+            if (_rules.IsHeavy(role))
+            {
+                m *= _rules.HeavyRoleMultiplier;
+            }
+            return m;
+        }
+
+        private bool Passable(FVec2 position)
+        {
+            if (!InMap(position))
+            {
+                return false;
+            }
+            int cell = (int)position.Y * _map.Width + (int)position.X;
+            return _groundMultiplier[(int)_map.Grounds[cell]] > Fix.Zero
+                && (_layers.Blockers[cell] & BlockerFlags.Movement) == 0;
+        }
+
+        private bool InMap(FVec2 p) =>
+            p.X >= Fix.Zero && p.Y >= Fix.Zero && p.X < (Fix)_map.Width && p.Y < (Fix)_map.Height;
+
+        private int BucketOf(FVec2 p) => ((int)p.Y / _bucketSize * _bucketsX) + ((int)p.X / _bucketSize);
+
+        private static Fix Angle(FVec2 direction)
+        {
+            Fix a = FixMath.Atan2(direction.Y, direction.X);
+            if (a < Fix.Zero)
+            {
+                a += Fix.TwoPi;
+            }
+            return a >= Fix.TwoPi ? Fix.Zero : a;
+        }
+
+        private int Check(int soldier)
+        {
+            if ((uint)soldier >= (uint)_soldiers.Count)
+            {
+                throw new ArgumentOutOfRangeException(nameof(soldier), soldier, $"soldat inconnu ({_soldiers.Count} présents)");
+            }
+            return soldier;
+        }
+    }
+}
