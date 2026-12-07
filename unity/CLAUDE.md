@@ -63,3 +63,12 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
   Limites : `RtsCameraRig.SetBounds` (à appeler par le rendu de carte), sinon carré `map_extent`.
 - Entrées : gestionnaire historique `UnityEngine.Input` (axes Horizontal/Vertical, Q/E, molette, bouton du milieu) ;
   « Active Input Handling » doit valoir *Input Manager* ou *Both*.
+
+## Sélection et ordres (T-S3-06)
+- `Assets/Game.Presentation/Selection/` (asmdef `Game.Presentation.Selection`) : logique pure `SelectionModel`, `OrderPlanner`,
+  `PathTrace`, `ScreenPositions`, `SelectionSettings`, `ITacticalScene`, sans `UnityEngine`, compilée aussi par `tests/unit`
+  (`SelectionTests`). Seul composant Unity : `SelectionController` (exclu des tests), branché par `Bind(ITacticalScene)`.
+- L'interface n'écrit dans la simulation que des `Order` (via `ITacticalScene.Submit`, horodatés au prochain tick) ; un point
+  cliqué est arrondi au centimètre avant de devenir un `Fix`. Réglages : `data/base/ui/selection.json`.
+- Souris : gauche = clic, cadre, double-clic (même rôle) ; droit = ordre ; Maj = ajout ou file. Clavier : Ctrl+1..9, 1..9,
+  F, C, T (armés), H, X (immédiats), Échap.

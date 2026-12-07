@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "T-S3-06 : réglages de la sélection et des ordres à la souris (présentation). Pixels d'écran, secondes réelles, mètres.",
+  "type": "object",
+  "required": ["entries"],
+  "additionalProperties": false,
+  "properties": {
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "source", "certainty", "drag_threshold_px", "double_click_s", "double_click_px", "pick_radius_px",
+          "retreat_edge_inset_m"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string"},
+          "source": {"type": "string", "minLength": 1, "description": "Origine des valeurs (réglage de conception ou référence)."},
+          "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+          "drag_threshold_px": {"type": "number", "minimum": 1, "maximum": 100, "description": "Glissé minimal pour tracer un cadre plutôt qu'un clic (pixels)."},
+          "double_click_s": {"type": "number", "minimum": 0.05, "maximum": 0.95, "description": "Délai maximal entre deux clics d'un double-clic (s, temps réel)."},
+          "double_click_px": {"type": "number", "minimum": 1, "maximum": 100, "description": "Écart maximal entre deux clics d'un double-clic (pixels)."},
+          "pick_radius_px": {"type": "number", "minimum": 1, "maximum": 100, "description": "Rayon de prise d'un soldat sous le curseur (pixels)."},
+          "retreat_edge_inset_m": {"type": "number", "minimum": 0.5, "maximum": 50, "description": "Retrait du point de repli par rapport au bord de carte le plus proche (m)."}
+        }
+      }
+    }
+  }
+}

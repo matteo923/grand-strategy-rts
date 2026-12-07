@@ -1,0 +1,19 @@
+{
+  "name": "Game.Presentation.Selection",
+  "rootNamespace": "Game.Presentation.Selection",
+  "references": [
+    "Core.Data",
+    "Core.Math",
+    "Core.Sim",
+    "Sim.Tactical"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

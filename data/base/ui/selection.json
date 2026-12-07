@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "ui.selection.default",
+      "source": "Réglage de conception T-S3-06 (confort de l'interface, pas une donnée historique) ; incertain, à régler en démo.",
+      "certainty": "incertain",
+      "drag_threshold_px": 6,
+      "double_click_s": 0.35,
+      "double_click_px": 8,
+      "pick_radius_px": 12,
+      "retreat_edge_inset_m": 2
+    }
+  ]
+}

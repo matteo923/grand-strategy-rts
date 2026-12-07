@@ -108,6 +108,9 @@ namespace Sim.Tactical.Navigation
         public FVec2 Waypoint(int soldier, int k) =>
             (uint)k < (uint)_count[Check(soldier)] ? _waypoints[soldier][k] : throw new ArgumentOutOfRangeException(nameof(k));
 
+        /// <summary>Rang du prochain point de passage suivi, ou -1 (pas de chemin, champ de flux ou arrivé) ; tracé de l'interface (T-S3-06).</summary>
+        public int CurrentWaypoint(int soldier) => _field[Check(soldier)] != NoField ? -1 : _current[soldier];
+
         /// <summary>Demande un chemin vers <paramref name="goal"/> ; le soldat s'arrête jusqu'à la réponse.</summary>
         public void RequestPath(int soldier, FVec2 goal, Gait gait)
         {

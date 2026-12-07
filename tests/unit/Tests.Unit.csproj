@@ -22,4 +22,9 @@
     <Compile Include="../../unity/Assets/Game.Presentation/Cameras/*.cs"
              Exclude="../../unity/Assets/Game.Presentation/Cameras/RtsCameraRig.cs" LinkBase="Presentation/Cameras" />
   </ItemGroup>
+  <!-- T-S3-06 : logique pure de la sélection et des ordres à la souris ; le composant Unity SelectionController.cs en est exclu. -->
+  <ItemGroup>
+    <Compile Include="../../unity/Assets/Game.Presentation/Selection/*.cs"
+             Exclude="../../unity/Assets/Game.Presentation/Selection/SelectionController.cs" LinkBase="Presentation/Selection" />
+  </ItemGroup>
 </Project>

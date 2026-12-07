@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-07, sprint S3 en cours (dernier ticket : T-S3-05)
+# HANDOFF : état au 2026-12-07, sprint S3 en cours (dernier ticket : T-S3-06)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -527,6 +527,25 @@
     soldats que de fenêtres, Retreat (sortie, file vidée, course), Follow, hash sur deux exécutions, snapshot, zéro
     allocation. 2 sabotages (file jamais dépilée, garnison non maintenue immobile) → rouges.
 
+- T-S3-06 Sélection et interface (branche `claude/peaceful-hypatia-kvd9ug`, avance rapide sur T-S3-05, un commit) :
+  - Données : `data/base/ui/selection.json` (+ schéma) : seuil de glissé (6 px), double-clic (0,35 s, 8 px), rayon de prise
+    (12 px), retrait du point de repli au bord (2 m). `incertain` (réglages de conception).
+  - `unity/Assets/Game.Presentation/Selection/` (asmdef `Game.Presentation.Selection` → `Core.Data`, `Core.Math`, `Core.Sim`,
+    `Sim.Tactical`) : logique pure compilée aussi par `tests/unit` : `SelectionModel` (clic, cadre au-delà du seuil, double-clic
+    = même rôle parmi les visibles, Maj ajoute ou retire, groupes 1 à 9, morts retirés), `ScreenPositions` (projection fournie
+    par la vue), `OrderPlanner` (un ordre par unité à son exécutant : Follow sur un soldat d'une autre unité, Garrison sur un
+    bâtiment, sinon Move/MoveFast/Sneak/Face armé ; Hold et Retreat immédiats, repli au bord le plus proche), `PathTrace`
+    (points de passage restants, départ de l'aperçu, but franchissable), `ITacticalScene`, `SelectionSettings`. Composant Unity
+    `SelectionController` (entrées, projection, tir de rayon sur le relief, lignes GL : anneaux, cadre, chemins, aperçu vert/rouge).
+  - `Navigator.CurrentWaypoint` (rang du prochain point de passage) pour le tracé.
+  - Tests d'acceptation `tests/unit/SelectionTests.cs` (14 cas, écrits d'abord, non compilables tant que les types manquaient) :
+    réglages, cadre (morts et invisibles exclus, Maj, sens inverse), clic sous le seuil, clic dans le vide, double-clic (même rôle,
+    trop lent, autre soldat, Maj), groupes, un ordre par unité au chef, verbes armés, bâtiment, Follow, Hold et Retreat, de bout en
+    bout (l'escouade arrive), tracé qui contourne un mur et raccourcit, aperçu franchissable, exécutants, isolement sans
+    `UnityEngine`. 2 sabotages (double-clic sans filtre de rôle, ordre au membre au lieu du chef) → rouges.
+  - Composant Unity compilé hors dépôt contre `UnityEngine.Modules` 2021.3.33 (avertissements = erreurs) : vert. Non essayé dans
+    l'éditeur : aucune scène ne fait encore tourner la simulation tactique (`ITacticalScene` à implémenter par la démo de T-S3-07).
+
 ## En cours
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
   valider ») ; T-S2-08, la clôture et le brief S3 dans `main` par la PR 16 (« Rebase and merge », `0329aa4`).
@@ -534,7 +553,8 @@
   un seul commit, pour « Rebase and merge »). T-S3-02 fait sur `claude/zen-edison-0qrs5k` (poussée, pas de PR ouverte).
   T-S3-03 fait sur `claude/compassionate-ritchie-ah2zkw` (avance rapide sur T-S3-02). T-S3-04 fait sur
   `claude/tender-franklin-go6x1w` (avance rapide sur T-S3-03). T-S3-05 fait sur `claude/zealous-wright-2cbkxq` (avance
-  rapide sur T-S3-04). Suivant : T-S3-06 Sélection et interface.
+  rapide sur T-S3-04). T-S3-06 fait sur `claude/peaceful-hypatia-kvd9ug` (avance rapide sur T-S3-05). Suivant : T-S3-07
+  Vue des soldats.
 - Ancien état : T-S2-01 à T-S2-07 sur `claude/blissful-fermi-njrtxk` (fusion des branches `claude/determined-keller-fuw6nm`
   et `claude/beautiful-cray-6q5tqc`), pas de PR ouverte ; T-S2-08 sur
   `claude/pensive-meitner-6g1sp2` (avance rapide sur T-S2-07). Reste la clôture du sprint.
@@ -706,6 +726,23 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S3-06) « Même type » du double-clic = même rôle (`roles.json`), parmi les soldats vivants visibles à l'écran ; un clic
+  sélectionne un soldat (pas l'escouade), mais tout ordre vaut pour sa formation (T-S3-05).
+- (T-S3-06) Clic droit : un ordre par unité, toutes vers le même point (aucun étalement des escouades autour du but : la
+  séparation et l'arrivée en foule s'en chargent). Soldat d'une autre unité sous le curseur → `Follow` (amis comme ennemis, pas
+  de camp avant S4) ; bâtiment sous le curseur → `Garrison` ; sinon le verbe armé.
+- (T-S3-06) Touches : F course, C discret (`Sneak`), T faire face (armés pour un clic droit, puis retour à `Move`) ; H tenir,
+  X retraite (immédiats) ; Échap désarme puis vide la sélection ; Ctrl+n assigne, n rappelle, Maj+n ajoute. Pas de double
+  appui sur n pour centrer la caméra. Touches dans le code (pas de fichier de raccourcis avant l'écran d'options).
+- (T-S3-06) Retraite : point de repli = projection sur le bord de carte le plus proche de chaque exécutant, à 2 m du bord.
+- (T-S3-06) Aperçu du trajet = segment droit du départ (position, ou fin du trajet en cours avec Maj) au curseur, vert si la
+  cellule est franchissable, rouge sinon ; aucune recherche de chemin côté présentation. Le vrai chemin s'affiche dès que le
+  `Navigator` l'a calculé (points de passage restants ; rien pour un champ de flux).
+- (T-S3-06) Point cliqué → simulation : arrondi au centimètre puis `Fix.FromRatio` (la commande ne porte aucun résidu flottant).
+- (T-S3-06) Couleurs des lignes : champs sérialisés du composant (inspecteur), pas dans `data/` (présentation, pas de gameplay).
+- (T-S3-06) Taille : ~1 500 lignes neuves (code ~830 dont composant Unity ~300, tests ~490, données ~45), au-delà de 800. Un
+  seul commit ; découpage proposé : a) `SelectionModel`, `ScreenPositions`, réglages et tests de sélection ; b) `OrderPlanner`,
+  `PathTrace`, `Navigator.CurrentWaypoint`, `SelectionController`.
 - (T-S3-05) Un ordre vise un soldat (uid) et vaut pour toute sa formation ; le chef l'exécute, les membres suivent leurs
   emplacements. Pas d'ordre à un membre seul tant qu'il est en formation (pas de détachement).
 - (T-S3-05) Horodatage : l'interface met l'ordre au prochain tick joué (`CurrentTick`) ; il agit donc au tick suivant.
@@ -1097,6 +1134,8 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
 - Piège (S0), à fusionner avec la ligne existante sur le SDK : « `apt-get update` avant `apt-get install -y dotnet-sdk-8.0`. »
 
 ## Dette connue
+- (T-S3-06) Interface jamais lancée dans Unity : il manque la scène qui assemble la simulation tactique et implémente
+  `ITacticalScene` (démo de T-S3-07). Le tir de rayon sur le relief marche par pas de 0,5 m (jusqu'à 6 000 pas par image).
 - (T-S3-05) Toujours pas de `Save`/`Load` du `Navigator` (ni d'`ISimulation` tactique qui assemble les systèmes) : un
   snapshot en cours de déplacement ne rejoue pas à l'identique. À faire avant le replay tactique (T-S3-06 ou S4).
 - (T-S3-05) `tools/check` à 157 s à chaud (budget 180 s) : la marge fond ticket après ticket.
@@ -1151,6 +1190,8 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
 
 ## Mesures
+- T-S3-06 : `tools/check` 153 s (à chaud, après installation du SDK) ; 14 NUnit ajoutés (576 au total). 8 fichiers neufs, 5
+  existants modifiés (`Navigator.cs`, `Tests.Unit.csproj`, `HANDOFF.md`, `docs/sprints/S3.md`, `unity/CLAUDE.md`) + note de session.
 - T-S3-05 : `tools/check` 157 s (à chaud) ; 23 NUnit ajoutés (562 au total). 7 fichiers neufs, 4 existants modifiés
   (`Navigator.cs`, `HANDOFF.md`, `docs/sprints/S3.md`, `sim/Sim.Tactical/CLAUDE.md`) + note de session.
 - T-S3-03 : `tools/check` 147 s (à chaud) ; 14 NUnit ajoutés. 50 demandes au même tick sur carte 512 générée : 310 ticks,
@@ -1245,6 +1286,6 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S3-06 Sélection et interface (cadre, double-clic, Ctrl+1 à 9, clic droit, tracé et aperçu du trajet) : l'interface
-construit des `Order` et les horodate au prochain tick ; Maj = `queued`. Avant : fusionner T-S3-01 à T-S3-05 ; prévoir
-l'`ISimulation` tactique (ordre des systèmes de `sim/Sim.Tactical/CLAUDE.md`) et le snapshot du `Navigator`.
+T-S3-07 Vue des soldats (capsules, machine d'états d'animation, interpolation entre deux ticks à 60 images/s) : y assembler la
+simulation tactique dans une scène de démo (40 soldats, 4 escouades) qui implémente `ITacticalScene` et pose
+`SelectionController.Bind` ; prévoir l'`ISimulation` tactique et le snapshot du `Navigator` (dette).
