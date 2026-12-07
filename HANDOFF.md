@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-07, sprint S2 clos (clôture après T-S2-08), S3 à venir
+# HANDOFF : état au 2026-12-07, sprint S3 en cours (dernier ticket : T-S3-01)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -456,11 +456,21 @@
     Play : caméra clavier/bord d'écran/molette/rotation (`unity/CLAUDE.md`, « Caméra RTS »), F1 à F8 ;
     sans Unity : artefact `captures` du run 47728262390 (`Terrain.png`).
 
+- T-S3-01 Entités (branche `claude/laughing-faraday-m2u37c`, partie de `main` après la PR 15, puis fusion de `claude/determined-turing-4j80zq` : T-S2-08, clôture S2, brief S3) :
+  - `sim/Sim.Tactical/Units/` : `Posture` (debout, accroupi, couché), `SoldierState` (inactif, marche, visée, tir,
+    rechargement, blessé, mort) et `Soldiers` (tableaux parallèles de capacité fixe : uid, uid de l'unité stratégique
+    d'origine, position, vitesse, orientation, posture, état, escouade, rôle, points de vie ; `Positions`/`Velocities` en
+    `Span`, `IndexOf(uid)`, `ApplyDamage` (mort à 0, définitif), `WriteHash`, `Save`/`Load` avec contrôle des invariants).
+  - Brief `docs/sprints/S3.md` : celui de la clôture S2 est gardé, seul le statut de T-S3-01 passe à `fait`.
+  - Tests d'acceptation `tests/unit/SoldiersTests.cs` (16 cas, rouges : types absents ; puis verts). Sabotage (compteur
+    d'uid non relu au chargement) → 2 rouges.
+
+
 ## En cours
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
-  valider ») ; T-S2-08, la clôture et le brief S3 dans une PR depuis `claude/determined-turing-4j80zq`, à fusionner
-  après CI verte.
-- Sprint S3 : brief `docs/sprints/S3.md` écrit (copie conforme, `tools/check-sprints.sh` vert) ; aucun ticket commencé.
+  valider ») ; T-S2-08, la clôture et le brief S3 dans `main` par la PR 16 (« Rebase and merge », `0329aa4`).
+- Sprint S3 : T-S3-01 fait sur `claude/laughing-faraday-m2u37c`, PR 17 vers `main` (branche recréée depuis `main` en
+  un seul commit, pour « Rebase and merge »). Suivant : T-S3-02 Mouvement.
 - Ancien état : T-S2-01 à T-S2-07 sur `claude/blissful-fermi-njrtxk` (fusion des branches `claude/determined-keller-fuw6nm`
   et `claude/beautiful-cray-6q5tqc`), pas de PR ouverte ; T-S2-08 sur
   `claude/pensive-meitner-6g1sp2` (avance rapide sur T-S2-07). Reste la clôture du sprint.
@@ -632,6 +642,12 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S3-01) Uid de soldat attribué par `Soldiers` (1, 2, 3… jamais réutilisés, compteur sauvegardé), pas fourni par
+  l'appelant ; uid stratégique d'origine en `long` fourni à l'ajout (0 = aucune unité). Un mort reste dans les tableaux.
+- (T-S3-01) Rôle = entier opaque (rang d'un futur registre `data/base/units/`) et points de vie initiaux fournis par
+  l'appelant : aucune donnée de jeu créée tant qu'aucun système ne lit d'attribut de rôle (T-S3-02, rôle lourd).
+- (T-S3-01) Vitesse stockée en m par tick (`FVec2`) ; « blessé » est un état posé par un futur système (aucun seuil ici) ;
+  seule règle codée : 0 point de vie → mort, définitif.
 - (T-S0-01) Le test du ticket est un script bash, pas un test .NET : le cadre C# est fixé par l'ADR (T-S0-08).
 - (T-S0-01) Types de commit autorisés : `feat fix chore docs test refactor perf build ci data` ; système en `[a-z0-9.-]`.
 - (T-S0-01) Seuls fbx/png/wav/psd passent par LFS ; `.tga`, `.ogg`, `.exr`… à ajouter si besoin.
@@ -984,6 +1000,8 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
 
 ## Mesures
+- T-S3-01 : `tools/check` 112 s ; 16 NUnit ajoutés ; 4 fichiers neufs de code et tests (~560 lignes), 3 fichiers existants modifiés
+  (`HANDOFF.md`, `docs/sprints/S3.md`, `sim/Sim.Tactical/CLAUDE.md`) + note de session.
 - Clôture S2 : `tools/check` 126 s (données 12, dépôt 1, formatage 34, build 2, tests 64, déterminisme 10, perf 3) ;
   459 NUnit + 23 FsCheck. `tools/test-sprint-s2.sh` 97 s. `bake-map` 512×512 (processus complet) : plaine 364 ms,
   vallonné 430, urbain 367, montagne 446. 50 graines × 4 profils : 48 s. Bancs : `jouet_100k` 3,97 ms par tick,
@@ -1067,5 +1085,5 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-Fusionner la PR de clôture S2 (T-S2-08, clôture, brief S3) après CI verte ; essayer F1 à F8 dans l'éditeur (scène
-`Terrain`). Puis T-S3-01 Entités, en partant de `main` à jour (lire `docs/sprints/S3.md`, « Héritage »).
+T-S3-02 Mouvement (vitesses et multiplicateurs de terrain en données, séparation en point fixe), sur `Soldiers`.
+Avant : fusionner la PR 17 (T-S3-01) après CI verte ; valider les décisions de T-S3-01 ; essayer F1 à F8 dans l'éditeur.

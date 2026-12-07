@@ -32,6 +32,11 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
   8 calques (`OverlayKind`) en RVB, rangée y = 0 d'abord, sans Unity ; partagé par `export-overlay` et F1 à F8.
   Réglages `data/base/render/debug_overlays.json` (`DebugOverlayStyle`). `Viewshed` et le coût de navigation sont
   provisoires (S3 les remplace) ; `OverlayScene` copie la carte générée, ne la modifie jamais.
+- Soldats (`Units/`, sous-espace `Sim.Tactical.Units`, T-S3-01) : `Soldiers`, tableaux parallèles de capacité fixe
+  (uid, uid stratégique d'origine, position, vitesse, orientation, `Posture`, `SoldierState`, escouade, rôle, points de vie).
+  Uid attribués de 1 en 1, jamais réutilisés ; un mort n'est jamais retiré (indice stable, uid croissants : `IndexOf`
+  par dichotomie). Points de vie et rôle fournis par l'appelant (aucune valeur de jeu). `Save`/`Load`, `WriteHash`.
+  Valeurs de `Posture` et `SoldierState` stables ; mort définitif.
 - Boucles chaudes : passer par les `Span` (`Heights`, `Grounds`…), pas par `GetX`/`SetX` qui vérifient les bornes.
 - Format de carte (`MapGen/TacticalMapFile`, T-S2-08) : `.tmap` = `TMAP`, longueur, en-tête JSON, bloc binaire
   little-endian (disposition sur la classe). Toute modification de la disposition ou de `GeneratedMap` impose une
