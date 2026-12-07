@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-07, sprint S3 en cours (dernier ticket : T-S3-06)
+# HANDOFF : état au 2026-12-07, sprint S3 en cours (dernier ticket : T-S3-07)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -546,6 +546,29 @@
   - Composant Unity compilé hors dépôt contre `UnityEngine.Modules` 2021.3.33 (avertissements = erreurs) : vert. Non essayé dans
     l'éditeur : aucune scène ne fait encore tourner la simulation tactique (`ITacticalScene` à implémenter par la démo de T-S3-07).
 
+- T-S3-07 Vue des soldats (branche `claude/relaxed-gauss-8elwbx`, avance rapide sur T-S3-06, deux commits a et b) :
+  - Données : `data/base/render/soldier_view.json` (+ schéma) : capsule (rayon 25 cm, 180 cm debout, 120 accroupi), fondu
+    0,2 s, balancement par allure (marche, course, reptation), saut au-delà de 5 m par tick, 4 ticks au plus par image ;
+    démo : profil vallonné, graine 1933, 4 escouades de 10 (chef, mitrailleur, 8 fusiliers), 100 points de vie. `incertain`.
+  - `unity/Assets/Game.Presentation/Units/` (asmdef `Game.Presentation.Units`), logique pure compilée par `tests/unit` :
+    `TickFrames` (état des deux derniers ticks en flottants, `Sample(alpha)` linéaire, orientation par l'arc le plus court,
+    saut pour un soldat neuf ou téléporté), `SoldierAnimator` (12 `SoldierAnimState` déduits de `SoldierState`, `Posture`,
+    `Gait` ; fondu de pose ; mort définitive ; `StepAll` sans allocation), `SoldierPose`, `SoldierViewStyle`, `DemoBattle`
+    (`ISimulation` + `ITacticalScene` : 40 soldats en 4 formations en ligne au centre de la carte, `SimRunner` à 20 Hz,
+    `Advance`, `Alpha`, capture des positions après chaque tick). `SimRunner.TickProgressMillionths` (part du tick suivant écoulée).
+  - Unity : `SoldierView` (capsules instanciées par escouade dans un `CommandBuffer` de la caméra, inclinées autour des pieds,
+    sol interpolé), `TacticalDemo` (carte de `TerrainDemo`, bataille, vue, `SelectionController.Bind`, caméra RTS) ;
+    `TerrainDemo.Map` et `Configure`. Capture CI de la scène `Soldiers` (`-captureSoldiersOut`, `Soldiers.png` vérifiée et
+    publiée ; `tools/test-capture.sh` complété, rouge avant le branchement CI).
+  - Tests d'acceptation (écrits d'abord, non compilables tant que les types manquaient) : `tests/unit/SoldierViewTests.cs`
+    (réglages, `TickProgressMillionths`, interpolation linéaire, arc le plus court, apparition et téléportation, table de
+    `Classify`, fondu, balancement, mort définitive) et `tests/unit/DemoBattleTests.cs` (40 soldats sur sol franchissable et
+    hash identique sur deux exécutions, 60 images/s à 20 Hz sans image figée ni à-coup, animation pilotée par Move, MoveFast,
+    Sneak, Hold, `ITacticalScene`, image sans allocation, isolement sans `UnityEngine`). 2 sabotages (alpha ignoré, fondu
+    supprimé) → rouges.
+  - Code Unity compilé hors dépôt contre `UnityEngine.Modules` 2021.3.33 (avertissements = erreurs) : vert ; `Capture.cs`
+    (éditeur) relu seulement. Rendu réel : capture CI `Soldiers.png`.
+
 ## En cours
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
   valider ») ; T-S2-08, la clôture et le brief S3 dans `main` par la PR 16 (« Rebase and merge », `0329aa4`).
@@ -553,8 +576,8 @@
   un seul commit, pour « Rebase and merge »). T-S3-02 fait sur `claude/zen-edison-0qrs5k` (poussée, pas de PR ouverte).
   T-S3-03 fait sur `claude/compassionate-ritchie-ah2zkw` (avance rapide sur T-S3-02). T-S3-04 fait sur
   `claude/tender-franklin-go6x1w` (avance rapide sur T-S3-03). T-S3-05 fait sur `claude/zealous-wright-2cbkxq` (avance
-  rapide sur T-S3-04). T-S3-06 fait sur `claude/peaceful-hypatia-kvd9ug` (avance rapide sur T-S3-05). Suivant : T-S3-07
-  Vue des soldats.
+  rapide sur T-S3-04). T-S3-06 fait sur `claude/peaceful-hypatia-kvd9ug` (avance rapide sur T-S3-05). T-S3-07 fait sur `claude/relaxed-gauss-8elwbx` (avance rapide sur T-S3-06).
+  Suivant : clôture du sprint S3.
 - Ancien état : T-S2-01 à T-S2-07 sur `claude/blissful-fermi-njrtxk` (fusion des branches `claude/determined-keller-fuw6nm`
   et `claude/beautiful-cray-6q5tqc`), pas de PR ouverte ; T-S2-08 sur
   `claude/pensive-meitner-6g1sp2` (avance rapide sur T-S2-07). Reste la clôture du sprint.
@@ -726,6 +749,16 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S3-07) Un soldat `Moving` dont la vitesse du dernier tick est nulle est montré au repos : la simulation laisse l'état
+  `Moving` après `Hold` (`SoldierMovement.Step` ne repasse à `Idle` qu'à l'arrivée), et un chef qui attend ou un soldat bloqué
+  sont aussi `Moving`. Plus simple que de toucher la simulation hors périmètre ; à corriger dans `SoldierMovement` (S4 ?).
+- (T-S3-07) Interpolation entre les deux derniers ticks joués : l'image a un tick (50 ms) de retard, sans extrapolation.
+- (T-S3-07) Pas de modèle ni de clip : capsule dont la pose (longueur, inclinaison, balancement) suit 12 états ; visée, tir et
+  rechargement ne diffèrent que par la posture avant les armes (S4). Couleurs d'escouade dans l'inspecteur (présentation).
+- (T-S3-07) `DemoBattle` dans la présentation, pas dans `Sim.Tactical` : `Save`/`Load` lèvent `NotSupportedException` tant que le
+  `Navigator` n'a pas de snapshot ; la démo n'a ni bâtiments ni camp. Placement de démo (écarts, points de vie) dans `data/`.
+- (T-S3-07) Taille : ~1 400 lignes neuves, au-delà de 800 ; deux commits : a) interpolation, animation, données, `SimRunner`
+  (~730) ; b) démo, composants Unity, capture (~700).
 - (T-S3-06) « Même type » du double-clic = même rôle (`roles.json`), parmi les soldats vivants visibles à l'écran ; un clic
   sélectionne un soldat (pas l'escouade), mais tout ordre vaut pour sa formation (T-S3-05).
 - (T-S3-06) Clic droit : un ordre par unité, toutes vers le même point (aucun étalement des escouades autour du but : la
@@ -1134,6 +1167,10 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
 - Piège (S0), à fusionner avec la ligne existante sur le SDK : « `apt-get update` avant `apt-get install -y dotnet-sdk-8.0`. »
 
 ## Dette connue
+- (T-S3-07) `tools/check` à 173 s (budget 180 s) : plus de marge ; à traiter avant la clôture S3 (tests de scripts en
+  parallèle, `MapGenerator` mis en cache entre fixtures : `DemoBattleTests` génère 7 cartes 512×512).
+- (T-S3-07) Vue des soldats jamais vue dans l'éditeur (Unity absent) : preuve par la capture CI `Soldiers.png` ; jeu à
+  60 images/s, sélection et caméra sur la scène `Soldiers` à essayer à la main. `Capture.cs` non compilé hors Unity.
 - (T-S3-06) Interface jamais lancée dans Unity : il manque la scène qui assemble la simulation tactique et implémente
   `ITacticalScene` (démo de T-S3-07). Le tir de rayon sur le relief marche par pas de 0,5 m (jusqu'à 6 000 pas par image).
 - (T-S3-05) Toujours pas de `Save`/`Load` du `Navigator` (ni d'`ISimulation` tactique qui assemble les systèmes) : un
@@ -1190,6 +1227,9 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
 
 ## Mesures
+- T-S3-07 : `tools/check` 173 s (à froid, juste après l'installation du SDK ; budget 180 s) ; 17 NUnit ajoutés (593 au total). 60 images/s à 20 Hz : 80 ticks en 240 images, 0,020 m par image en marche
+  établie (écart min/max < 2). Partie a : 8 fichiers neufs, 2 modifiés ; partie b : 6 fichiers neufs, 5 modifiés ; docs à part (HANDOFF, brief,
+  `unity/CLAUDE.md`, note de session).
 - T-S3-06 : `tools/check` 153 s (à chaud, après installation du SDK) ; 14 NUnit ajoutés (576 au total). 8 fichiers neufs, 5
   existants modifiés (`Navigator.cs`, `Tests.Unit.csproj`, `HANDOFF.md`, `docs/sprints/S3.md`, `unity/CLAUDE.md`) + note de session.
 - T-S3-05 : `tools/check` 157 s (à chaud) ; 23 NUnit ajoutés (562 au total). 7 fichiers neufs, 4 existants modifiés
@@ -1286,6 +1326,6 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S3-07 Vue des soldats (capsules, machine d'états d'animation, interpolation entre deux ticks à 60 images/s) : y assembler la
-simulation tactique dans une scène de démo (40 soldats, 4 escouades) qui implémente `ITacticalScene` et pose
-`SelectionController.Bind` ; prévoir l'`ISimulation` tactique et le snapshot du `Navigator` (dette).
+Clôture du sprint S3 : `tools/test-sprint-s3.sh` (300 soldats en mouvement sous 1,5 ms par tick, 1 000 paires de chemins,
+chevauchement, hash), scénario de banc dans `tests/perf/`, démo de moins de 3 minutes sur la scène `Soldiers` (40 soldats,
+sélection, ordres, 60 images/s). Avant le replay tactique : snapshot du `Navigator` et `ISimulation` tactique dans `sim/`.
