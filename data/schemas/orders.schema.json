@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "orders.schema.json",
+  "title": "Ordres des fantassins (T-S3-05)",
+  "description": "Réglages des ordres donnés aux soldats et aux escouades : taille de la file d'ordres (Maj), distance de suivi (Follow) et recherche de l'entrée d'un bâtiment (Garrison). Vitesses et postures : movement.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["queue_capacity", "follow_distance_m", "follow_repath_m", "garrison_entrance_radius_m", "certainty", "sources"],
+  "properties": {
+    "queue_capacity": {"type": "integer", "minimum": 1, "maximum": 64, "description": "Ordres en attente au plus par unité (soldat isolé ou escouade), derrière l'ordre en cours ; au-delà, l'ordre ajouté avec Maj est refusé."},
+    "follow_distance_m": {"type": "number", "minimum": 0.5, "maximum": 50, "description": "Distance (m) à laquelle l'unité qui suit (Follow) s'arrête derrière sa cible."},
+    "follow_repath_m": {"type": "number", "minimum": 0.1, "maximum": 50, "description": "Déplacement (m) de la cible depuis la dernière demande de chemin au-delà duquel l'unité qui suit redemande un chemin."},
+    "garrison_entrance_radius_m": {"type": "integer", "minimum": 1, "maximum": 64, "description": "Rayon (m, en anneaux de cellules) de la recherche de l'entrée d'un bâtiment : cellule franchissable la plus proche du centre de l'emprise."},
+    "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+    "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
+  }
+}

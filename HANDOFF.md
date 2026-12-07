@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-07, sprint S3 en cours (dernier ticket : T-S3-04)
+# HANDOFF : état au 2026-12-07, sprint S3 en cours (dernier ticket : T-S3-05)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -513,13 +513,28 @@
     facteur de vitesse ignoré) → rouges.
 
 
+- T-S3-05 Ordres (branche `claude/zealous-wright-2cbkxq`, avance rapide sur T-S3-04, un commit) :
+  - Données : `data/base/units/orders.json` (+ schéma) : file de 8 ordres (Maj), suivi à 3 m et nouveau chemin quand la
+    cible a bougé de 2 m (`Follow`), entrée d'un bâtiment cherchée dans 8 anneaux. `incertain` (valeurs de conception).
+  - `sim/Sim.Tactical/Units/` : `OrderKind` (8 verbes), `Order` (codage strict dans une `Core.Sim.Command` : type
+    0x100 + verbe, A = uid + bit Maj, B/C = arguments, D = 0 ; `TryFrom` refuse tout le reste), `OrderRules`, `Orders`
+    (`Apply` des commandes du tick, `Step` après `Formations.Step` ; unité = formation du soldat, sinon lui ; exécutant =
+    chef ; file Maj ; garnison aux fenêtres ; `WriteHash`, `Save`/`Load`, sans allocation). `Navigator` : `Cancel`, `HasArrived`.
+  - Tests d'acceptation `tests/unit/OrderTests.cs` (23 cas, écrits d'abord, non compilables tant que les types manquaient) :
+    données, aller-retour des 8 verbes par un `Replay`, commandes mal formées, appliqué au tick suivant, posture et allure
+    de Move/MoveFast/Sneak, Hold, Face, file Maj dans l'ordre, ordre sans Maj qui vide la file, file pleine, cible morte ou
+    inconnue, ordre à un membre qui déplace l'escouade, chef tué en route, garnison (fenêtres, immobile, sortie), plus de
+    soldats que de fenêtres, Retreat (sortie, file vidée, course), Follow, hash sur deux exécutions, snapshot, zéro
+    allocation. 2 sabotages (file jamais dépilée, garnison non maintenue immobile) → rouges.
+
 ## En cours
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
   valider ») ; T-S2-08, la clôture et le brief S3 dans `main` par la PR 16 (« Rebase and merge », `0329aa4`).
 - Sprint S3 : T-S3-01 fait sur `claude/laughing-faraday-m2u37c`, PR 17 vers `main` (branche recréée depuis `main` en
   un seul commit, pour « Rebase and merge »). T-S3-02 fait sur `claude/zen-edison-0qrs5k` (poussée, pas de PR ouverte).
   T-S3-03 fait sur `claude/compassionate-ritchie-ah2zkw` (avance rapide sur T-S3-02). T-S3-04 fait sur
-  `claude/tender-franklin-go6x1w` (avance rapide sur T-S3-03). Suivant : T-S3-05 Ordres.
+  `claude/tender-franklin-go6x1w` (avance rapide sur T-S3-03). T-S3-05 fait sur `claude/zealous-wright-2cbkxq` (avance
+  rapide sur T-S3-04). Suivant : T-S3-06 Sélection et interface.
 - Ancien état : T-S2-01 à T-S2-07 sur `claude/blissful-fermi-njrtxk` (fusion des branches `claude/determined-keller-fuw6nm`
   et `claude/beautiful-cray-6q5tqc`), pas de PR ouverte ; T-S2-08 sur
   `claude/pensive-meitner-6g1sp2` (avance rapide sur T-S2-07). Reste la clôture du sprint.
@@ -691,6 +706,27 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S3-05) Un ordre vise un soldat (uid) et vaut pour toute sa formation ; le chef l'exécute, les membres suivent leurs
+  emplacements. Pas d'ordre à un membre seul tant qu'il est en formation (pas de détachement).
+- (T-S3-05) Horodatage : l'interface met l'ordre au prochain tick joué (`CurrentTick`) ; il agit donc au tick suivant.
+  Le délai du lockstep (T-S7) s'ajoutera à l'horodatage, pas au système d'ordres.
+- (T-S3-05) Fin d'un ordre : `Hold` et `Face` instantanés (la file passe aussitôt au suivant) ; déplacement et `Retreat` à
+  l'arrivée ou si le but est inaccessible ; `Garrison` à l'entrée ; `Follow` jamais (jusqu'à nouvel ordre ou mort de la
+  cible). Ordre refusé (soldat inconnu ou mort, point hors carte, bâtiment inconnu, file pleine, mal formé) : compté et
+  ignoré, jamais d'exception (un pair hostile ne doit pas faire planter tout le monde).
+- (T-S3-05) `Sneak` = accroupi au pas ; `Move`, `MoveFast`, `Retreat`, `Follow`, `Garrison` remettent debout ; `Hold` et
+  `Face` gardent la posture. `Retreat` = course vers le point donné, vide la file, jamais mis en file (Maj refusé) ; pas
+  de bonus de vitesse ni d'immunité (S5/S6, moral). Le point de repli est fourni par l'appelant (bord de carte : T-S3-06).
+- (T-S3-05) Garnison : entrée = cellule franchissable la plus proche du centre de l'emprise (anneaux de Chebyshev) ; à
+  l'arrivée du chef, chaque membre vivant prend la première fenêtre libre des segments intacts (étages compris) et y est
+  téléporté, immobile ; les surnuméraires restent dehors avec la formation. Sortie = téléport à l'entrée. Pas de temps
+  d'entrée, pas de portes (aucune donnée de porte dans `buildings.json`) ; le générateur ne pose toujours pas de `BuildingLayer`.
+- (T-S3-05) `Follow` : le chef de l'unité marche vers la position de la cible, s'arrête à 3 m, redemande un chemin quand
+  la cible a bougé de plus de 2 m. Au pas : une cible qui court distance le suiveur.
+- (T-S3-05) Code de type des commandes d'ordre : 0x101 à 0x108 (`Order.CommandTypeBase`), réservés à `Sim.Tactical`.
+- (T-S3-05) Taille : ~1 450 lignes neuves (code ~880, tests ~530, données ~30), au-delà de 800. Un seul commit ;
+  découpage proposé : a) `OrderKind`, `Order`, `OrderRules`, données, Move/MoveFast/Sneak/Hold/Face et file Maj ;
+  b) Garrison, Retreat, Follow, snapshot.
 - (T-S3-04) Chef = premier membre vivant de la liste donnée à `Create` (le chef de groupe en premier, à l'appelant) ;
   un mort libère son rang, les suivants remontent. Un soldat appartient à une seule formation (pas de dissolution).
 - (T-S3-04) « Vitesse réglée sur le plus lent » : vitesse propre (posture, allure du chef, rôle lourd), terrain exclu car
@@ -1061,6 +1097,9 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
 - Piège (S0), à fusionner avec la ligne existante sur le SDK : « `apt-get update` avant `apt-get install -y dotnet-sdk-8.0`. »
 
 ## Dette connue
+- (T-S3-05) Toujours pas de `Save`/`Load` du `Navigator` (ni d'`ISimulation` tactique qui assemble les systèmes) : un
+  snapshot en cours de déplacement ne rejoue pas à l'identique. À faire avant le replay tactique (T-S3-06 ou S4).
+- (T-S3-05) `tools/check` à 157 s à chaud (budget 180 s) : la marge fond ticket après ticket.
 - (T-S3-03) Budget de 0,5 ms tenu avec peu de marge (p95 0,40 à 0,46 ms sur le conteneur) : à surveiller en CI ; pistes :
   nœuds plus compacts, heuristique par poids moyen du couloir, build Release/IL2CPP.
 - (T-S3-03) `tools/check` à 147 s à chaud, 189 s au premier passage à froid (budget 180 s) ; NavigationTests ~10 s.
@@ -1112,6 +1151,8 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
 
 ## Mesures
+- T-S3-05 : `tools/check` 157 s (à chaud) ; 23 NUnit ajoutés (562 au total). 7 fichiers neufs, 4 existants modifiés
+  (`Navigator.cs`, `HANDOFF.md`, `docs/sprints/S3.md`, `sim/Sim.Tactical/CLAUDE.md`) + note de session.
 - T-S3-03 : `tools/check` 147 s (à chaud) ; 14 NUnit ajoutés. 50 demandes au même tick sur carte 512 générée : 310 ticks,
   médiane 0,27 à 0,29 ms, p95 0,40 à 0,46 ms. 1 000 paires : 1 000 chemins trouvés. 9 fichiers neufs, 3 existants modifiés
   (`HANDOFF.md`, `docs/sprints/S3.md`, `sim/Sim.Tactical/CLAUDE.md`) + note de session.
@@ -1204,7 +1245,6 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S3-04 Formations (ligne, colonne, coin, échelon, dispersion ; vitesse du plus lent ; cohésion 12 m ; colonne sur pont) :
-places calculées autour du chef, déplacement du groupe par `Navigator.RequestGroup` puis dernière approche vers la place.
-Avant : fusionner T-S3-01, T-S3-02 puis T-S3-03 ; valider les décisions de T-S3-03 (budget compté, heuristique pondérée,
-lecture de « plus de 8 destinations »).
+T-S3-06 Sélection et interface (cadre, double-clic, Ctrl+1 à 9, clic droit, tracé et aperçu du trajet) : l'interface
+construit des `Order` et les horodate au prochain tick ; Maj = `queued`. Avant : fusionner T-S3-01 à T-S3-05 ; prévoir
+l'`ISimulation` tactique (ordre des systèmes de `sim/Sim.Tactical/CLAUDE.md`) et le snapshot du `Navigator`.

@@ -119,6 +119,33 @@ namespace Sim.Tactical.Navigation
             }
         }
 
+        /// <summary>Vrai si le soldat a fini de suivre son chemin (arrivé au but, ou tenu pour arrivé dans une foule).</summary>
+        public bool HasArrived(int soldier) => _status[Check(soldier)] == PathStatus.Found && _current[soldier] < 0;
+
+        /// <summary>
+        /// Abandonne la demande ou le chemin du soldat (ordres <c>Hold</c>, <c>Face</c>, garnison, T-S3-05) et l'arrête :
+        /// statut <see cref="PathStatus.None"/>, entrée en file caduque, recherche en cours abandonnée.
+        /// </summary>
+        public void Cancel(int soldier)
+        {
+            Check(soldier);
+            Detach(soldier);
+            if (_smoothing == soldier)
+            {
+                _smoothing = None;
+            }
+            if (_active == soldier)
+            {
+                _active = None;
+            }
+            _queued[soldier] = false;
+            _status[soldier] = PathStatus.None;
+            _count[soldier] = 0;
+            _current[soldier] = -1;
+            _stuck[soldier] = 0;
+            _movement.Stop(soldier);
+        }
+
         /// <summary>Même but pour tout le groupe : champ de flux commun au-delà du seuil, sinon un chemin chacun.</summary>
         public void RequestGroup(ReadOnlySpan<int> soldiers, FVec2 goal, Gait gait)
         {

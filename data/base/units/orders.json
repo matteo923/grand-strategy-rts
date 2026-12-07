@@ -1,0 +1,11 @@
+{
+  "queue_capacity": 8,
+  "follow_distance_m": 3.0,
+  "follow_repath_m": 2.0,
+  "garrison_entrance_radius_m": 8,
+  "certainty": "incertain",
+  "sources": [
+    "docs/design/roadmap.md (ch. 6, T-S3-05 : Move, MoveFast, Sneak, Hold, Face, Garrison, Retreat, Follow, file d'ordres avec Maj)",
+    "queue_capacity, follow_distance_m, follow_repath_m, garrison_entrance_radius_m : valeurs de conception, sans source historique"
+  ]
+}
