@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "region_profiles.schema.json",
+  "title": "Profils de région du générateur de carte (T-S2-03)",
+  "description": "Paramètres de MapGenerator.Generate(RegionProfile, graine) : relief, climat, saison, sols, rivières, bois, villages, routes, fortifications. Valeurs de calibrage sans source historique : certainty incertain (ADR-004).",
+  "type": "object",
+  "required": ["entries"],
+  "additionalProperties": false,
+  "properties": {"entries": {"type": "array", "minItems": 1, "items": {
+    "type": "object", "additionalProperties": false,
+    "required": ["id", "name", "size_m", "climate", "season", "relief", "ground", "rivers", "woods", "towns", "roads", "fortifications", "certainty", "sources"],
+    "properties": {
+      "id": {"type": "string", "description": "Identifiant stable, forme region_profile.<nom>."},
+      "name": {"type": "string", "x-loc": true, "description": "Clé de localisation du nom affiché."},
+      "size_m": {"type": "integer", "minimum": 512, "maximum": 1024, "description": "Côté de la carte carrée, en mètres (une cellule par mètre)."},
+      "climate": {"enum": ["temperate", "continental", "mediterranean", "alpine"], "description": "Climat ; ses effets sont portés par les seuils de sol et l'humidité du profil."},
+      "season": {"enum": ["spring", "summer", "autumn", "winter"], "description": "Saison ; ses effets sont portés par les seuils de sol et l'humidité du profil."},
+      "relief": {"type": "object", "additionalProperties": false, "description": "Relief : bruit fractal à hachage entier.",
+        "required": ["base_cm", "amplitude_cm", "wavelength_m", "octaves"], "properties": {
+          "base_cm": {"type": "integer", "description": "Altitude moyenne, en centimètres."},
+          "amplitude_cm": {"type": "integer", "minimum": 0, "maximum": 1000000, "description": "Écart maximal à l'altitude moyenne, en centimètres."},
+          "wavelength_m": {"type": "integer", "minimum": 2, "maximum": 1024, "description": "Longueur d'onde de la première octave, en mètres."},
+          "octaves": {"type": "integer", "minimum": 1, "maximum": 8, "description": "Nombre d'octaves (chacune deux fois plus fine et deux fois moins ample)."}
+        }},
+      "ground": {"type": "object", "additionalProperties": false, "description": "Sols et humidité.",
+        "required": ["wetness", "mud_wetness", "rock_line_cm", "snow_line_cm"], "properties": {
+          "wetness": {"type": "integer", "minimum": 0, "maximum": 255, "description": "Humidité de base de chaque cellule (0 sec, 255 détrempé)."},
+          "mud_wetness": {"type": "integer", "minimum": 0, "maximum": 256, "description": "Humidité à partir de laquelle l'herbe devient boue."},
+          "rock_line_cm": {"type": "integer", "description": "Altitude à partir de laquelle le sol est rocheux, en centimètres."},
+          "snow_line_cm": {"type": "integer", "description": "Altitude à partir de laquelle le sol est enneigé, en centimètres (prime sur la roche)."}
+        }},
+      "rivers": {"type": "object", "additionalProperties": false, "description": "Rivières par accumulation d'écoulement.",
+        "required": ["threshold_cells", "deep_factor", "width_m", "bank_m", "bank_wetness"], "properties": {
+          "threshold_cells": {"type": "integer", "minimum": 0, "description": "Surface drainée (en cellules) à partir de laquelle une cellule est une rivière ; 0 : aucune rivière."},
+          "deep_factor": {"type": "integer", "minimum": 1, "description": "Multiple du seuil à partir duquel l'eau est profonde."},
+          "width_m": {"type": "integer", "minimum": 1, "maximum": 32, "description": "Largeur du lit, en mètres."},
+          "bank_m": {"type": "integer", "minimum": 0, "maximum": 32, "description": "Largeur des berges humides de chaque côté, en mètres."},
+          "bank_wetness": {"type": "integer", "minimum": 0, "maximum": 255, "description": "Humidité des berges."}
+        }},
+      "woods": {"type": "object", "additionalProperties": false, "description": "Bois : masque par quantile de bruit, arbres par échantillonnage de Poisson.",
+        "required": ["percent", "tree_spacing_m"], "properties": {
+          "percent": {"type": "integer", "minimum": 0, "maximum": 100, "description": "Part de la carte couverte de bois, en pour cent."},
+          "tree_spacing_m": {"type": "integer", "minimum": 1, "maximum": 64, "description": "Distance minimale entre deux arbres, en mètres."}
+        }},
+      "towns": {"type": "object", "additionalProperties": false, "description": "Villages par découpage de parcelles.",
+        "required": ["count", "radius_m", "lot_size_m", "street_width_m", "house_margin_m"], "properties": {
+          "count": {"type": "integer", "minimum": 0, "maximum": 16, "description": "Nombre de villages (chacun est un point d'intérêt)."},
+          "radius_m": {"type": "integer", "minimum": 8, "maximum": 256, "description": "Demi-côté de l'emprise d'un village, en mètres."},
+          "lot_size_m": {"type": "integer", "minimum": 4, "maximum": 128, "description": "Côté maximal d'une parcelle, en mètres."},
+          "street_width_m": {"type": "integer", "minimum": 1, "maximum": 16, "description": "Largeur des rues entre parcelles, en mètres."},
+          "house_margin_m": {"type": "integer", "minimum": 0, "maximum": 16, "description": "Retrait d'une maison par rapport au bord de sa parcelle, en mètres."}
+        }},
+      "roads": {"type": "object", "additionalProperties": false, "description": "Routes par A* entre points d'intérêt.",
+        "required": ["entries", "width_m", "step_cost", "slope_cost", "water_cost", "reuse_percent"], "properties": {
+          "entries": {"type": "integer", "minimum": 0, "maximum": 16, "description": "Nombre d'entrées de route sur les bords de la carte (points d'intérêt)."},
+          "width_m": {"type": "integer", "minimum": 1, "maximum": 16, "description": "Largeur d'une route, en mètres."},
+          "step_cost": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "Coût d'un pas d'un mètre en terrain plat."},
+          "slope_cost": {"type": "integer", "minimum": 0, "maximum": 1000, "description": "Coût ajouté par centimètre de dénivelé entre deux cellules."},
+          "water_cost": {"type": "integer", "minimum": 0, "maximum": 1000000, "description": "Coût ajouté par cellule d'eau franchie (pont)."},
+          "reuse_percent": {"type": "integer", "minimum": 1, "maximum": 100, "description": "Coût d'un pas sur une route existante, en pour cent du coût plat."}
+        }},
+      "fortifications": {"type": "integer", "minimum": 0, "maximum": 64, "description": "Nombre de positions fortifiées."},
+      "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+      "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers docs/historical/ ; vide si incertain."}
+    }
+  }}}
+}

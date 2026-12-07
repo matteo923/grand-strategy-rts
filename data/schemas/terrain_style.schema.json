@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "terrain_style.schema.json",
+  "title": "Style du rendu de la carte tactique (T-S2-05)",
+  "description": "Présentation seulement, sans effet sur la simulation : distances de LOD, couleurs franches des sols, de l'eau et des silhouettes, éclairage simple. Choix de lisibilité sans source historique : certainty incertain (ADR-004).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["lod_distances_m", "texture_tile_m", "texture_variation_percent", "skirt_cm", "water_surface_cm", "sun_direction", "ambient_percent", "grounds", "water", "tree", "house", "certainty", "sources"],
+  "properties": {
+    "lod_distances_m": {"type": "array", "minItems": 1, "items": {"type": "integer", "minimum": 1}, "description": "Distances croissantes (m) de la caméra au centre d'un bloc à partir desquelles on passe au niveau de détail suivant ; 3 au plus (pas de 1, 2, 4 puis 8 m)."},
+    "texture_tile_m": {"type": "integer", "minimum": 1, "description": "Côté d'une répétition de la texture d'un sol, en mètres."},
+    "texture_variation_percent": {"type": "integer", "minimum": 0, "maximum": 100, "description": "Variation de luminosité d'un texel à l'autre dans la texture d'un sol."},
+    "skirt_cm": {"type": "integer", "minimum": 0, "description": "Profondeur des jupes de bord de bloc qui cachent les fissures entre niveaux de détail."},
+    "water_surface_cm": {"type": "integer", "minimum": 0, "description": "Hauteur du plan d'eau au-dessus du sol d'une cellule d'eau."},
+    "sun_direction": {"type": "array", "minItems": 3, "items": {"type": "integer"}, "description": "Vecteur vers le soleil (x, y vers le haut, z), non normalisé."},
+    "ambient_percent": {"type": "integer", "minimum": 0, "maximum": 100, "description": "Part de lumière ambiante, le reste vient du soleil."},
+    "grounds": {"type": "array", "minItems": 1, "description": "Une couleur par type de sol (les 9 de GroundType, chacun une fois).", "items": {
+      "type": "object", "additionalProperties": false, "required": ["ground", "color"], "properties": {
+        "ground": {"enum": ["grass", "road", "mud", "snow", "sand", "rock", "shallow_water", "deep_water", "cobblestone"], "description": "Type de sol."},
+        "color": {"type": "array", "minItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 255}, "description": "Couleur RVB franche."}
+      }}},
+    "water": {"type": "object", "additionalProperties": false, "required": ["shallow_color", "deep_color"], "description": "Plan d'eau.", "properties": {
+      "shallow_color": {"type": "array", "minItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 255}, "description": "Couleur RVB de l'eau peu profonde."},
+      "deep_color": {"type": "array", "minItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 255}, "description": "Couleur RVB de l'eau profonde."}
+    }},
+    "tree": {"type": "object", "additionalProperties": false, "required": ["prop", "width_cm", "color"], "description": "Silhouette conique des arbres du générateur, instanciée sur GPU.", "properties": {
+      "prop": {"type": "string", "x-ref": "prop", "description": "Type de décor dont la hauteur est reprise."},
+      "width_cm": {"type": "integer", "minimum": 1, "description": "Diamètre de la base du cône."},
+      "color": {"type": "array", "minItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 255}, "description": "Couleur RVB."}
+    }},
+    "house": {"type": "object", "additionalProperties": false, "required": ["height_cm", "color"], "description": "Silhouette en boîte des maisons du générateur, instanciée sur GPU.", "properties": {
+      "height_cm": {"type": "integer", "minimum": 1, "description": "Hauteur de la boîte."},
+      "color": {"type": "array", "minItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 255}, "description": "Couleur RVB."}
+    }},
+    "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+    "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers docs/historical/ ; vide si incertain."}
+  }
+}

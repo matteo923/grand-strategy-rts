@@ -1,0 +1,98 @@
+{
+  "entries": [
+    {
+      "id": "building.farmhouse",
+      "name": "building.farmhouse.name",
+      "width_cm": 1000,
+      "depth_cm": 800,
+      "segments": [
+        {
+          "kind": "wall",
+          "level": 0,
+          "hit_points": 1500,
+          "windows": [
+            {"x_cm": 250, "y_cm": 0},
+            {"x_cm": 750, "y_cm": 0},
+            {"x_cm": 250, "y_cm": 800},
+            {"x_cm": 750, "y_cm": 800},
+            {"x_cm": 0, "y_cm": 400},
+            {"x_cm": 1000, "y_cm": 400}
+          ]
+        },
+        {"kind": "floor", "level": 1, "hit_points": 400, "windows": []},
+        {
+          "kind": "wall",
+          "level": 1,
+          "hit_points": 1200,
+          "windows": [{"x_cm": 500, "y_cm": 0}, {"x_cm": 500, "y_cm": 800}]
+        },
+        {"kind": "roof", "level": 2, "hit_points": 300, "windows": []}
+      ],
+      "certainty": "incertain",
+      "sources": []
+    },
+    {
+      "id": "building.barn",
+      "name": "building.barn.name",
+      "width_cm": 1600,
+      "depth_cm": 900,
+      "segments": [
+        {
+          "kind": "wall",
+          "level": 0,
+          "hit_points": 800,
+          "windows": [{"x_cm": 800, "y_cm": 0}, {"x_cm": 800, "y_cm": 900}]
+        },
+        {"kind": "roof", "level": 1, "hit_points": 250, "windows": []}
+      ],
+      "certainty": "incertain",
+      "sources": []
+    },
+    {
+      "id": "building.town_house",
+      "name": "building.town_house.name",
+      "width_cm": 800,
+      "depth_cm": 1000,
+      "segments": [
+        {
+          "kind": "wall",
+          "level": 0,
+          "hit_points": 2000,
+          "windows": [
+            {"x_cm": 200, "y_cm": 0},
+            {"x_cm": 600, "y_cm": 0},
+            {"x_cm": 200, "y_cm": 1000},
+            {"x_cm": 600, "y_cm": 1000}
+          ]
+        },
+        {"kind": "floor", "level": 1, "hit_points": 500, "windows": []},
+        {
+          "kind": "wall",
+          "level": 1,
+          "hit_points": 1800,
+          "windows": [
+            {"x_cm": 200, "y_cm": 0},
+            {"x_cm": 600, "y_cm": 0},
+            {"x_cm": 200, "y_cm": 1000},
+            {"x_cm": 600, "y_cm": 1000}
+          ]
+        },
+        {"kind": "floor", "level": 2, "hit_points": 500, "windows": []},
+        {
+          "kind": "wall",
+          "level": 2,
+          "hit_points": 1600,
+          "windows": [
+            {"x_cm": 200, "y_cm": 0},
+            {"x_cm": 600, "y_cm": 0},
+            {"x_cm": 200, "y_cm": 1000},
+            {"x_cm": 600, "y_cm": 1000}
+          ]
+        },
+        {"kind": "roof", "level": 3, "hit_points": 300, "windows": []}
+      ],
+      "certainty": "incertain",
+      "sources": []
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- T-S1-08, T-S1-11 : ligne de commande hors Unity (validate-data, hash, bench, replay). -->
+  <!-- T-S1-08, T-S1-11, T-S2-07 : ligne de commande hors Unity (validate-data, hash, bench, replay, export-overlay). -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
@@ -11,5 +11,6 @@
     <ProjectReference Include="../../sim/Core.Data/Core.Data.csproj" />
     <ProjectReference Include="../../sim/Core.Math/Core.Math.csproj" />
     <ProjectReference Include="../../sim/Core.Sim/Core.Sim.csproj" />
+    <ProjectReference Include="../../sim/Sim.Tactical/Sim.Tactical.csproj" />
   </ItemGroup>
 </Project>

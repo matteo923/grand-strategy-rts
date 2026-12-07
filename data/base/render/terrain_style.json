@@ -1,0 +1,25 @@
+{
+  "lod_distances_m": [120, 240, 480],
+  "texture_tile_m": 4,
+  "texture_variation_percent": 18,
+  "skirt_cm": 300,
+  "water_surface_cm": 20,
+  "sun_direction": [-40, 80, -30],
+  "ambient_percent": 45,
+  "grounds": [
+    {"ground": "grass", "color": [96, 156, 64]},
+    {"ground": "road", "color": [168, 142, 104]},
+    {"ground": "mud", "color": [112, 84, 52]},
+    {"ground": "snow", "color": [236, 240, 245]},
+    {"ground": "sand", "color": [222, 200, 138]},
+    {"ground": "rock", "color": [128, 124, 118]},
+    {"ground": "shallow_water", "color": [88, 120, 104]},
+    {"ground": "deep_water", "color": [52, 80, 96]},
+    {"ground": "cobblestone", "color": [110, 110, 120]}
+  ],
+  "water": {"shallow_color": [70, 150, 200], "deep_color": [30, 80, 160]},
+  "tree": {"prop": "prop.tree_deciduous", "width_cm": 500, "color": [40, 104, 44]},
+  "house": {"height_cm": 600, "color": [196, 84, 60]},
+  "certainty": "incertain",
+  "sources": []
+}

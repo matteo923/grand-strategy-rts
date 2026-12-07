@@ -5,8 +5,10 @@
 //       [-captureWidth 1280] [-captureHeight 720]
 // Il faut un périphérique graphique : pas de -nographics (sous Linux sans écran : xvfb-run).
 // Vérification du PNG produit : tools/check-png.py ; test d'acceptation : tools/test-capture.sh.
+// T-S2-05 : [-captureTerrainOut Build/Captures/Terrain.png] capture en plus la scène Terrain (carte générée et rendue).
 using System;
 using System.IO;
+using Game.Presentation.Terrain;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -18,6 +20,7 @@ namespace Game.Presentation.EditorTools
     public static class Capture
     {
         public const string BootstrapScenePath = "Assets/Scenes/Bootstrap.unity";
+        public const string TerrainScenePath = "Assets/Scenes/Terrain.unity";
         public const string Marker = "CAPTURE OK";
 
         // Résolution par défaut de l'outil (pas une valeur de jeu) : 720p, lisible en revue de PR.
@@ -55,12 +58,22 @@ namespace Game.Presentation.EditorTools
             {
                 EnsureBootstrapScene();
             }
+            else if (scenePath == TerrainScenePath)
+            {
+                EnsureTerrainScene();
+            }
 
             EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
             Camera camera = Camera.main != null ? Camera.main : Object.FindFirstObjectByType<Camera>();
             if (camera == null)
             {
                 throw new InvalidOperationException($"aucune caméra dans {scenePath}");
+            }
+
+            // T-S2-05 : rien ne tourne en mode édition ; la carte est générée et ses maillages envoyés avant le rendu.
+            foreach (TerrainDemo demo in Object.FindObjectsByType<TerrainDemo>(FindObjectsSortMode.None))
+            {
+                demo.Build(camera, true);
             }
 
             byte[] png = Render(camera, width, height);
@@ -116,6 +129,24 @@ namespace Game.Presentation.EditorTools
             }
         }
 
+        // Scène Terrain du sprint S2 : caméra par défaut et un objet Carte (TerrainView + TerrainDemo). Créée si absente.
+        private static void EnsureTerrainScene()
+        {
+            if (File.Exists(TerrainScenePath))
+            {
+                return;
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(TerrainScenePath));
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            var map = new GameObject("Carte", typeof(TerrainView), typeof(TerrainDemo));
+            map.transform.position = Vector3.zero;
+            if (!EditorSceneManager.SaveScene(scene, TerrainScenePath))
+            {
+                throw new InvalidOperationException($"Impossible d'écrire {TerrainScenePath}");
+            }
+        }
+
         private static bool CaptureFromArguments()
         {
             try
@@ -126,6 +157,11 @@ namespace Game.Presentation.EditorTools
                 int width = IntArgument("-captureWidth", DefaultWidth);
                 int height = IntArgument("-captureHeight", DefaultHeight);
                 CaptureScene(scene, output, width, height);
+                string terrain = Argument("-captureTerrainOut");
+                if (terrain != null)
+                {
+                    CaptureScene(TerrainScenePath, terrain, width, height);
+                }
                 return true;
             }
             catch (Exception e)

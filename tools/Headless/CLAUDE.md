@@ -8,7 +8,9 @@ Ligne de commande hors Unity (T-S1-08, T-S1-11). Règles générales :
 - Faits (S1) : `validate-data [dossier]`, `hash`, `bench`, `replay record|verify <fichier>` ; options `--seed`,
   `--ticks`, `--entities`, `--threads` (T-S1-12 : vitesse seulement, jamais le hash) ; `bench --repeat N` (T-S1-13 :
   N parties, meilleure durée retenue, hash identique exigé) ; `hash --reload-at K` (clôture S1 : snapshot au tick K
-  rechargé dans un monde neuf d'une autre graine). Les autres verbes arrivent avec
+  rechargé dans un monde neuf d'une autre graine). T-S2-07 : `export-overlay <calque> <png>` (`ExportOverlay`,
+  `PngWriter` en C# pur, sans compression, nord en haut ; `--profile`, `--seed`, `--at X,Y`, `--dirty X,Y`, `--data`).
+  Les autres verbes arrivent avec
   leurs systèmes.
 
 ## Dépendances

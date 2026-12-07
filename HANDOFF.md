@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-06, sprint S1 clos (dernier ticket : T-S1-13)
+# HANDOFF : état au 2026-12-06, sprint S2 en cours (dernier ticket : T-S2-07)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -318,7 +318,121 @@
     Linux, puis « Hash identique sous Windows et Linux » ; 4) `tools/perf.py` (bancs, écart à la référence) ;
     5) sabotage : `"weapon": "weapon.ger.mg_42"` dans un arbre de données → `validate-data` rouge avec `fichier:ligne`.
 
+- T-S2-01 `TacticalMap` :
+  - Brief `docs/sprints/S2.md` (copie conforme du ch. 6, `tools/check-sprints.sh` vert), écrit avant le ticket.
+  - `sim/Sim.Tactical/Map/` : `TacticalMap` (4 calques en tableaux plats, `Span` exposés, accès par coordonnées
+    bornés), `GroundType` (9 sols, octet, valeurs stables), `BlockerFlags` (masque d'un octet : passage, vue).
+  - Tests d'acceptation `tests/unit/TacticalMapTests.cs` (26 cas), rouges (type absent) puis verts.
+
+- T-S2-02 Décors et bâtiments (branche `claude/relaxed-lamport-yg6pui`, avance rapide sur T-S2-01) :
+  - Données : `data/base/props/props.json` (9 types de décors : arbres, buisson, haie, muret, clôture, sacs de sable,
+    meule, poteau ; les trois niveaux de couverture) et `buildings.json` (ferme, grange, maison de ville), schémas
+    `data/schemas/{props,buildings}.schema.json`, noms dans `data/loc/{fr,en}/props.json`. Toutes les valeurs
+    `certainty: incertain`, `sources: []` (calibrage provisoire, aucune source historique).
+  - `sim/Sim.Tactical/Props/` : `CoverLevel` (0 aucune, 1 légère, 2 lourde), `PropDefinition` (points de vie, couverture,
+    hauteur en cm, drapeaux vue/passage rangés en `BlockerFlags`), `SegmentKind` (mur, toit, étage), `WindowSlot`
+    (repère local en cm), `BuildingSegment`, `BuildingDefinition` (emprise, segments ; fenêtre sur un mur et dans
+    l'emprise seulement), chargés par `DataRegistry` ; `PropLayer` et `BuildingLayer` : décors et bâtiments posés
+    (type, position `FVec2` en m, orientation `Fix` en rad dans [0, 2π), points de vie par décor ou par segment),
+    dégâts bornés à 0, fenêtres utilisables = celles des murs debout, `WriteHash`.
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/PropDataTests.cs` (lecture, bornes,
+    refus avec `fichier:ligne`, données du dépôt chargées et validées par `DataValidator`) et `PropLayerTests.cs`
+    (pose, dégâts, garnison, hash) : 32 cas, verts. 2 sabotages (fenêtre sur un étage admise, fenêtres des murs
+    détruits comptées) → rouges.
+- T-S2-03 Générateur de carte (branche `claude/blissful-cray-zl21k0`, avance rapide sur T-S2-02), en deux commits :
+  - Partie a : `data/base/map/region_profiles.json` (plaine, vallonné, urbain, montagne ; relief, climat, saison, sols,
+    rivières, bois, villages, routes, fortifications ; tout `incertain`), schéma `region_profiles`, noms fr/en
+    (`data/loc/*/map.json`). `sim/Sim.Tactical/MapGen/` : `RegionProfile`, `GeneratedMap` (carte + bois, arbres, maisons,
+    points d'intérêt, apparitions, fortifications ; `ComputeHash`), `ValueNoise` (bruit fractal à hachage entier),
+    `MinHeap`, `Rivers` (inondation prioritaire depuis les bords + accumulation d'écoulement), `Woodland` (masque par
+    quantile exact d'un bruit, arbres par échantillonnage de Poisson à tirs aléatoires).
+  - Partie b : `RoadPlanner` (A* 8 voisins, coût plat/pente/eau, réemploi des routes), `Settlements` (découpage récursif
+    de parcelles, rues pavées, maisons en retrait), `MapGenerator.Generate(RegionProfile, seed)` (ordre fixe, flux PCG32
+    `carte`).
+  - Tests d'acceptation `tests/unit/MapGeneratorTests.cs` (17 cas, rouges sur un générateur vide : 8 échecs) : même
+    graine même hash, graines × 4 profils sans carte invalide (routes reliant les points d'intérêt, apparitions hors de
+    l'eau, bois à ±5 %), relief, rivières, neige, espacement des arbres, maisons, 512×512 < 1,5 s. `MAP_SEEDS=50`
+    (critère complet du sprint, ~1 min) : 200 cartes valides.
+- T-S2-04 Calques dérivés (branche `claude/laughing-cannon-s0oky1`, avance rapide sur T-S2-03) :
+  - `sim/Sim.Tactical/Map/DerivedLayers.cs` : pente (% , `ushort` saturé ; gradient par différences centrées, décentrées
+    au bord ; racine entière), couverture (`CoverLevel` maximal des décors debout de la cellule ; lourde dans l'emprise
+    d'un bâtiment), obstacles (`BlockerFlags` de la carte ∪ décors debout ∪ emprise des bâtiments, vue et passage).
+    Emprise orientée rastérisée en `Fix` (centre de cellule dans le rectangle local). Zones de 32×32 (dernière rangée
+    partielle) : `MarkCellDirty` (voisinage 3×3, la pente lit les voisins), `MarkPropDirty`, `MarkBuildingDirty`,
+    `MarkAllDirty`, `RecomputeDirty()` (zones sales seules, ordre des indices, sans allocation), `RecomputeAll`, `WriteHash`.
+  - `BuildingLayer.DefinitionOf(b)` ajouté (emprise et segments pour les calques).
+  - Tests d'acceptation `tests/unit/DerivedLayersTests.cs` (16 cas, rouges : type absent ; puis verts) : plans inclinés
+    (50 % exact, bords compris), falaise saturée, couverture et obstacles des décors, bâtiment droit et tourné d'un quart
+    de tour, nombre de zones, marquage 1 / 4 zones, zone non marquée inchangée, décor détruit, mur du rez détruit,
+    équivalence recalcul incrémental = recalcul complet après 300 éditions aléatoires, hash, zéro allocation, refus.
+    2 sabotages (voisinage de pente non marqué ; tout mur debout compte) → rouges.
+
+- T-S2-05 Rendu Unity, partie a (branche `claude/determined-keller-fuw6nm`, avance rapide sur T-S2-04) :
+  - Style du rendu dans `data/base/render/terrain_style.json` (schéma `terrain_style.schema.json`) : distances de LOD,
+    tuilage et variation des textures, jupes, surface de l'eau, soleil, ambiante, couleurs franches des 9 sols, de l'eau,
+    silhouettes arbre (hauteur reprise de `prop.tree_deciduous`, `x-ref`) et maison. `incertain`, sans source.
+  - Code C# pur (sans `UnityEngine`) dans `unity/Assets/Game.Presentation/Terrain/Core/`, compilé aussi par
+    `tests/unit/Tests.Unit.csproj` : `TerrainStyle`, `RgbColor`, `ChunkMesh` (tampon réutilisable), `TerrainMesher`
+    (blocs de 64×64, LOD 0 à 3 = pas de 1 à 8 m, sommets aux coins de cellule, poids de mélange des 9 sols, jupes,
+    plan d'eau par cellule d'eau ; sans allocation, appelable en parallèle), `LodPolicy`.
+  - Tests d'acceptation `tests/unit/TerrainRenderTests.cs` (écrits d'abord, rouges : types absents) : 22 cas verts.
+    2 sabotages (sens des triangles, jupes non abaissées) → rouges.
+- T-S2-05 Rendu Unity, partie b (même branche) :
+  - Décors instanciés : `InstanceSet` (lots de 1 023 au plus) et `SceneryInstances` (un cône par arbre de `GeneratedMap`,
+    une boîte par maison) dans `Terrain/Core` ; test ajouté à `TerrainRenderTests` (23 cas).
+  - Côté Unity (`Game.Presentation/Terrain`) : `TerrainView` (maillages de tous les blocs et LOD calculés par
+    `Task.Run` + `Parallel.For` hors du thread principal, envoi dans `Update`, LOD par distance dans `LateUpdate`,
+    décors par `CommandBuffer.DrawMeshInstanced` sur la caméra), `GroundTextures` (`Texture2DArray` des 9 sols),
+    `SilhouetteMeshes` (cône, boîte) ; shaders `GSR/Ground` (mélange des 9 sols) et `GSR/Flat` (instancié, eau).
+  - `Game.Presentation.asmdef` référence `Core.Data`, `Core.Math`, `Core.Sim`, `Sim.Tactical` (fermeture complète).
+    Shaders inscrits au registre `docs/assets-licences.csv` (dossier, interne).
+  - Unity absent du conteneur : code Unity compilé hors dépôt contre le paquet NuGet `UnityEngine.Modules` 2021.3.33
+    (C# 9, avertissements = erreurs) : vert. Rendu réel non vérifié avant la capture CI (partie c).
+- T-S2-05 Rendu Unity, partie c (même branche) :
+  - `Terrain/TerrainDemo` : carte `region_profile.hilly`, graine 1933, lue depuis `data/`, vue d'ensemble fixe.
+  - `Capture.cs` : scène `Assets/Scenes/Terrain.unity` créée si absente, carte construite avant le rendu (rien ne tourne
+    en mode édition), option `-captureTerrainOut` ; job CI `unity` : `Terrain.png` capturée, vérifiée
+    (`tools/check-png.py`) et publiée avec `Bootstrap.png`.
+  - Test d'acceptation `tools/test-capture.sh` complété (écrit d'abord, rouge : 5 échecs ; pas de cas existant modifié).
+  - Démo (< 3 min) : CI, job `unity`, artefact `captures` → `Terrain.png` ; en local avec Unity :
+    `Unity -batchmode -quit -projectPath unity -executeMethod Game.Presentation.EditorTools.Capture.Run
+    -captureTerrainOut Build/Captures/Terrain.png`, ou ouvrir la scène `Terrain` et lancer (Play).
+
+- T-S2-06 Caméra RTS (branche `claude/beautiful-cray-6q5tqc`) :
+  - `unity/Assets/Game.Presentation/Cameras/` (asmdef `Game.Presentation.Cameras` → `Core.Math`, `Core.Data` seules) :
+    logique pure `RtsCameraController` (`Initial`, `Step`, `Pose`), `RtsCameraState`, `RtsCameraInput`, `RtsCameraBounds`,
+    `RtsCameraPose`, `RtsCameraSettings` (lecture par `StrictJsonReader`) ; composant `RtsCameraRig` (entrées Unity,
+    `Time.unscaledDeltaTime`, n'écrit que son `Transform`, limites par `SetBounds`).
+  - Déplacement clavier (relatif au cap, diagonale non accélérée, vitesse croissante avec le zoom), défilement au bord
+    d'écran (option, inactif souris hors fenêtre), zoom multiplicatif borné, inclinaison liée au zoom, rotation clavier et
+    bouton du milieu, focus borné aux limites de la carte.
+  - Réglages `data/base/camera/rts_camera.json` + `data/schemas/rts_camera.schema.json` (champ `source`).
+  - Tests d'acceptation `tests/unit/RtsCameraControllerTests.cs` (17, dont isolement : asmdef et sources sans
+    `Core.Sim`, `Sim.*`, `AI.*`, `Net`, `Mod.API`) ; `Tests.Unit.csproj` compile la logique de la caméra (sans le
+    composant Unity). Rouge (types absents) puis vert ; `tools/check` vert (86 s).
+
+- T-S2-07 Calques de debug (branche `claude/blissful-fermi-njrtxk`, qui fusionne T-S2-01 à T-S2-05 et T-S2-06), deux commits :
+  - Partie a : `sim/Sim.Tactical/Debug/` : `OverlayKind` (8 calques), `DebugOverlayStyle` (`data/base/render/debug_overlays.json`
+    + schéma : couleurs, grille, coût de navigation et vue provisoires), `Viewshed` (rayons de Bresenham vers le bord du
+    carré, pentes comparées par produits croisés, obstacles à la vue), `OverlayScene` (copie de la carte générée : arbres
+    posés en décors, maisons bloquantes), `OverlayRasterizer` (RVB, rangée y = 0 d'abord). `Tools.Headless` : `PngWriter`
+    (C# pur : blocs zlib stockés, CRC-32, Adler-32, nord en haut) et verbe `export-overlay <calque> <png> [--profile]
+    [--seed] [--at X,Y] [--dirty X,Y] [--data]` (JSON : `map_hash`, `image_hash`, octets).
+  - Partie b : `DebugOverlayView` (Unity) : F1 grille, F2 hauteur, F3 pente, F4 navigation, F5 couverture, F6 obstacles,
+    F7 vue depuis le point visé par le centre de l'écran, F8 zones sales ; même touche = éteint. Texture point par
+    cellule posée par `GSR/Ground` (`_GsrOverlay`, `_GsrOverlayOn`, `_GsrOverlaySize`) ; branché par `TerrainDemo`.
+  - Tests d'acceptation (écrits d'abord, rouges : types et verbe absents) : `tests/unit/DebugOverlayTests.cs` (15) et
+    section 6 de `tools/test-headless.sh` (PNG validé par `check-png.py`, 512×512, octets identiques, graine, calque,
+    observateur, zone sale, nord en haut, erreurs JSON et codes 2). Verts ; `tools/check` vert (125 s).
+
 ## En cours
+- Sprint S2 : T-S2-01 à T-S2-07 sur `claude/blissful-fermi-njrtxk` (fusion des branches `claude/determined-keller-fuw6nm`
+  et `claude/beautiful-cray-6q5tqc`), pas de PR ouverte. Reste T-S2-08 puis la clôture.
+- Historique : T-S2-01 fait sur `claude/nice-tesla-zb62bv`, T-S2-02 sur `claude/relaxed-lamport-yg6pui` (qui contient
+  T-S2-01), T-S2-03 sur `claude/blissful-cray-zl21k0` (qui contient T-S2-02), T-S2-04 sur `claude/laughing-cannon-s0oky1` (qui
+  contient T-S2-03), T-S2-05 partie a sur `claude/determined-keller-fuw6nm` (qui contient T-S2-04) ; suivant : T-S2-05
+  parties a à c, poussées ; CI verte (run 47701835987, six jobs ; journal `unity` : `CAPTURE OK` pour
+  `Bootstrap.png` et `Terrain.png`, 641 645 octets, `check-png` vert). Suivant : T-S2-06 ou T-S2-07.
 - Sprint S1 clos (jalon M0). T-S1-01 à T-S1-12 dans `main` (PR 9 à 13) ; T-S1-13 et la clôture sur
   `claude/eloquent-meitner-zv4455`, PR vers `main` (fusion « Rebase and merge » après CI verte). Les autres branches
   `claude/*` sont dépassées et peuvent être supprimées.
@@ -332,6 +446,29 @@
   registre T-S0-10) : un asset sous licence non commerciale bloquerait une sortie Steam.
 
 ## Décisions à valider par l'humain
+- (T-S2-07) Huit calques pour F1 à F8 : les six du ticket plus la pente (F3) et les obstacles (F6), déjà calculés par T-S2-04.
+- (T-S2-07) Rendu des calques dans `Sim.Tactical.Debug` (couleurs en entiers, sans Unity) pour que la ligne de commande et
+  Unity montrent la même image ; seul `PngWriter` est dans `Tools.Headless`.
+- (T-S2-07) Coût de navigation et vue provisoires (`incertain`), en attendant pathfinding et vision (S3) : coût du sol +
+  3 par point de pente, infranchissable au-delà de 60 %, en eau profonde ou si le passage est bloqué ; œil à 170 cm,
+  portée 300 m, cible au ras du sol. Valeurs de conception, pas historiques.
+- (T-S2-07) `OverlayScene` : maisons du générateur = cellules bloquant passage et vue (sans couverture, pas encore de
+  `BuildingLayer`) ; arbres = décors `prop.tree_deciduous`. La carte générée n'est pas modifiée (copie).
+- (T-S2-07) PNG sans compression (blocs stockés, ~770 Ko pour 512×512) : pur C#, identique partout ; compresser plus tard
+  si la taille gêne.
+- (T-S2-07) Taille : ~1 000 lignes neuves en deux commits (a : simulation et CLI ; b : Unity et docs) ; fichiers existants
+  modifiés : `Program.cs`, `Tools.Headless.csproj`, `test-headless.sh`, `Ground.shader`, `TerrainDemo.cs`, 3 `CLAUDE.md`,
+  `S2.md`, `HANDOFF.md`, et la note de T-S2-06 (section « Mesures » manquante, `check-modeles` rouge après fusion).
+- (T-S2-06) Les tickets T-S2-01 à T-S2-05, annoncés « faits », ne sont pas dans le dépôt (pas de `TacticalMap`, pas de
+  rendu, pas de brief `docs/sprints/S2.md`) : caméra faite sans eux. Limites par défaut = carré `map_extent` (512 m,
+  cellule de 1 m supposée) ; le rendu de carte devra appeler `RtsCameraRig.SetBounds`. Focus à hauteur 0 (pas de relief).
+- (T-S2-06) Réglages de caméra dans `data/` (règle 7 lue largement) ; valeurs de conception, pas historiques.
+- (T-S2-06) Gestionnaire d'entrées historique `UnityEngine.Input` (pas de package Input System dans le manifeste) ;
+  touches WASD/flèches et Q/E figées (QWERTY ; AZERTY et remappage à prévoir avec les entrées de S6). Non vérifié
+  dans l'éditeur (pas d'Unity dans le conteneur), ni composant posé dans une scène (démo à faire à la main).
+- (T-S2-06) Logique de caméra testée dans `Tests.Unit` (liens de fichiers) plutôt que dans un nouveau projet de test :
+  `MontageTests` fige le nombre de projets de la solution.
+- (T-S2-06) SDK .NET 8 réinstallé par apt dans ce conteneur (absent au démarrage).
 - (T-S0-01) Le test du ticket est un script bash, pas un test .NET : le cadre C# est fixé par l'ADR (T-S0-08).
 - (T-S0-01) Types de commit autorisés : `feat fix chore docs test refactor perf build ci data` ; système en `[a-z0-9.-]`.
 - (T-S0-01) Seuls fbx/png/wav/psd passent par LFS ; `.tga`, `.ogg`, `.exr`… à ajouter si besoin.
@@ -627,6 +764,62 @@
 - (T-S1-13) Taille : ~360 lignes ajoutées ; 5 fichiers existants modifiés (`Program.cs`, `tools/check`, `CLAUDE.md`,
   `tools/Headless/CLAUDE.md`, `HANDOFF.md`) + `docs/sprints/S1.md` (statut) ; `tests/perf/.gitkeep` supprimé (dossier non vide).
 
+- (T-S2-01) Bornes 512 et 1 024 en constantes de `TacticalMap` (contrainte technique de la roadmap, pas une valeur
+  de jeu) ; cartes rectangulaires admises (chaque côté dans les bornes), aucune puissance de deux imposée.
+- (T-S2-01) `blockers` sur un octet, deux bits définis (`Movement`, `Vision`) d'après les drapeaux des décors de T-S2-02 ;
+  les bits 2 à 7 sont libres. `ushort` si plus de 8 obstacles distincts apparaissent.
+- (T-S2-01) Hauteur en `int` (centimètres) : un `short` plafonnerait à 327 m. Carte neuve : plate, herbe, sèche.
+- (T-S2-01) `SetGround` refuse un sol inconnu ; les `Span` ne contrôlent rien (boucles chaudes). Pas de snapshot ni de
+  hash de la carte dans ce ticket : hash de carte en T-S2-08, état modifiable (humidité, obstacles) au snapshot plus tard.
+- (S2) Le ch. 6 est cité comme source du brief S2 (S1 citait le ch. 5).
+- (T-S2-02) Toutes les valeurs des décors et bâtiments (points de vie, hauteurs, emprises) sont des calibrages provisoires
+  marqués `incertain`, `sources` vide : 100 % `incertain` dans ce domaine, à sourcer ou équilibrer avant une release
+  (seuil de 15 %, ADR-004). Champs `certainty` + `sources` par entrée, d'après l'ADR-004 (aucune donnée antérieure).
+- (T-S2-02) Orientation en `Fix` radians dans [0, 2π) (convention de `FixMath`), position en `FVec2` mètres ; hauteur
+  des décors en centimètres comme `TacticalMap`. Un décor n'est jamais retiré : à 0 point de vie, il est détruit.
+- (T-S2-02) Segments sans géométrie : un segment = nature, niveau, points de vie, fenêtres ; le bâtiment a une emprise
+  rectangulaire (largeur, profondeur). Géométrie des murs (pour la vue et la couverture) à ajouter avec T-S2-04 si besoin.
+  Fenêtre = point (x, y) local en cm sur un mur ; le niveau est celui du mur. Fenêtres utilisables = murs non détruits.
+- (T-S2-02) Couverture, hauteur et drapeaux lus sur le type : un décor détruit garde ceux de son type (règle de jeu
+  de l'épave à fixer avec la destruction, S5 ou T-S2-04). Les décors ne remplissent pas encore `TacticalMap.Blockers`
+  (rastérisation : T-S2-03/T-S2-04).
+- (T-S2-02) Identifiants `prop.<nom>` et `building.<nom>`, sans pays (les décors ne sont pas nationaux).
+- (T-S2-02) Le loader refuse aussi ce que le schéma refuse (bornes, nature de segment) : un mod chargé sans
+  `validate-data` échoue quand même avec `fichier:ligne`. Clés inconnues : seul le schéma les refuse.
+- (T-S2-02) Taille : ~1 240 lignes neuves, dont ~530 de code, ~340 de tests et ~370 de données, schémas et
+  localisation : au-delà des 800 lignes, à cause des données (inhérent au ticket « données dans `data/base/props/` »).
+  Découpage possible si refusé : données à part (`data`) et code (`feat`).
+
+- (T-S2-03) Climat et saison sont des étiquettes du profil : leurs effets (neige, roche, boue) passent par les seuils
+  `snow_line_cm`, `rock_line_cm`, `mud_wetness` et l'humidité de chaque profil, pas par une table climat × saison.
+- (T-S2-03) « Densité de bois » lue comme part de la surface totale de la carte couverte de bois (masque par cellule),
+  pas comme nombre d'arbres ; ±5 % lu en relatif (15 % demandés → 14,25 à 15,75 %). Le masque est obtenu par quantile
+  exact d'un bruit ; Poisson ne sert qu'à poser les arbres dedans. Le bruit des bois reprend la longueur d'onde du relief.
+- (T-S2-03) Le générateur rend des listes (arbres, maisons, points d'intérêt, apparitions, fortifications) en indices de
+  cellule, pas des `PropLayer`/`BuildingLayer` : choisir le type de décor ou de bâtiment et poser les obstacles par
+  cellule relève de T-S2-04/T-S2-08. Le calque `blockers` reste vide.
+- (T-S2-03) Deux points d'apparition (ouest et est, au milieu du bord, cellule sèche la plus proche) ; fortifications
+  = positions tirées hors routes, villages et bois ; points d'intérêt = centres de villages + entrées de route sur les
+  bords (ouest, est, sud, nord à tour de rôle). Routes : chaque point relié au plus proche déjà relié.
+- (T-S2-03) Constantes d'algorithme gardées dans le code (pas des valeurs de jeu) : 64 tentatives de placement, coupe des
+  parcelles entre 2/5 et 3/5, √2 ≈ 1414/1000, pente d'1 cm de l'inondation prioritaire. Tous les coûts, tailles et
+  seuils sont dans le profil.
+- (T-S2-03) « 512×512 sous 1,5 s en ligne de commande » vérifié par un test NUnit (~0,3 s par carte) : pas de verbe
+  Headless de génération avant `bake-map` (T-S2-08). `tools/check` lance 3 graines par profil ; le critère complet
+  (`MAP_SEEDS=50`) est pour `tools/test-sprint-s2.sh` à la clôture.
+- (T-S2-03) Taille : ~1 420 lignes neuves (dont ~150 de données et ~290 de tests), découpées en deux commits de moins de
+  800 lignes (parties a et b) sur la même branche ; une PR par partie si l'on veut s'en tenir à la règle.
+- (T-S2-04) Un bâtiment bloque vue et passage et donne une couverture lourde sur toute son emprise tant qu'un mur du
+  rez-de-chaussée tient (garnison à l'abri) ; l'emprise entière tombe avec le dernier mur du rez. Aucune donnée ajoutée :
+  `CoverLevel.Heavy` est une catégorie, pas un chiffre. Couverture directionnelle (ch. 5.3) : plus tard, avec le tir.
+- (T-S2-04) « Obstacles à la vue » = masque `BlockerFlags.Vision` par cellule, sans hauteur d'obstacle : la ligne de vue
+  (S3+) combinera ce masque et la hauteur du terrain. Ajouter une hauteur d'obstacle quand la vision la demandera.
+- (T-S2-04) Un décor occupe la seule cellule de sa position (pas d'emprise : les types n'en ont pas). Les arbres et
+  maisons de `GeneratedMap` ne sont pas encore posés en `PropLayer`/`BuildingLayer` : choisir le type de décor d'un
+  arbre est une question de données, à régler avec `bake-map` (T-S2-08) ou avant les calques de debug (T-S2-07).
+- (T-S2-04) Le marquage des zones sales est à la charge de l'appelant (pas de rappel depuis `PropLayer`) : couplage
+  minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
+
 ## Pièges rencontrés et règles ajoutées à CLAUDE.md
 - (T-S1-06) Sabotage par copie `.bak` puis `mv` : la date d'origine revient, la compilation incrémentale garde le binaire
   saboté. Restaurer puis `touch` les sources (ou `--no-incremental`) avant `tools/check`.
@@ -656,6 +849,8 @@
   reste vert en silence ; `[Property]` est ambigu avec `NUnit.Framework.PropertyAttribute`.
 
 ## Règles proposées pour CLAUDE.md (à valider, non appliquées)
+- (T-S2-05) Piège : code Unity vérifiable sans Unity en le compilant contre le paquet NuGet `UnityEngine.Modules`
+  (projet jetable hors dépôt, `netstandard2.1`, C# 9).
 - Méthode : « Clôture de sprint : `tools/test-sprint-sxx.sh` reprend mot pour mot les tests d'acceptation du sprint ;
   il est vert, ou chaque écart est nommé dans `HANDOFF.md` sous « Dette connue ». »
 - Méthode : « Un brief `docs/sprints/Sxx.md` existe avant le premier ticket du sprint. »
@@ -668,6 +863,12 @@
 - Piège (S0), à fusionner avec la ligne existante sur le SDK : « `apt-get update` avant `apt-get install -y dotnet-sdk-8.0`. »
 
 ## Dette connue
+- (T-S2-07) `DebugOverlayView` non essayé dans l'éditeur (Unity absent du conteneur ; compilé contre `UnityEngine.Modules`
+  2021.3.33 hors dépôt) : à vérifier à la main (F1 à F8 sur la scène `Terrain`), démo à enregistrer.
+- (T-S2-07) Vue F7 : rayons tracés jusqu'au sol (cible de hauteur nulle) ; les arbres isolés coupent beaucoup de rayons.
+- (T-S2-03) Sur les cuvettes comblées par l'inondation prioritaire, les rivières coulent en lignes droites (diagonales) :
+  lisible mais peu naturel ; piste : départager les plats par la distance au bord le plus bas (Barnes 2014). Les lits ne
+  sont pas creusés (hauteur inchangée sous l'eau).
 - (Clôture S1) `tools/check` dure ~95 à 125 s (local et CI) pour un budget de 180 s : la marge fond ; le ch. 16 dit
   « moins de 2 min ». Pistes : tests de scripts en parallèle, `test-perf.sh` sans rebuild.
 - (Clôture S1) Bancs comparés seulement sur le conteneur cloud (référence unique) ; aucun banc nocturne à référence fixe.
@@ -685,7 +886,41 @@
 - (T-S1-07) Hash des données pour l'en-tête de replay (T-S1-05) pas encore calculé : à faire quand les couches de mods
   (T-S1-09) fixent l'ensemble chargé. Aucun fichier dans `data/base/` encore : `DataRegistry` n'est utilisé que par les tests.
 
+- (T-S2-05) Le style du rendu (couleurs, distances de LOD, soleil) est en données (`data/base/render/`) bien que ce ne
+  soit pas du gameplay : modable comme le reste. Le code pur de `Game.Presentation` qui ne touche pas Unity est sous
+  `Terrain/Core/` et compilé par `Tests.Unit` (glob `Compile Include`) : pas d'assembly .NET de plus.
+- (T-S2-05) Mélange des sols : 9 poids par sommet (moyenne des 4 cellules du coin), envoyés en trois `Vector4` ; le
+  shader échantillonne un `Texture2DArray` de 9 textures. Fissures entre LOD : jupes (le plus simple), pas de couture.
+- (T-S2-05) Plan d'eau : un quadrilatère par cellule d'eau à `water_surface_cm` au-dessus du sol de la cellule (le
+  générateur ne creuse pas les lits) ; un plan unique par bloc donnerait des marches le long des rivières en pente.
+- (T-S2-05) Taille : ~1 600 lignes neuves, découpées en trois commits (parties a, b, c) de moins de 800 lignes et
+  6 fichiers modifiés chacun.
+- (T-S2-05) Shaders écrits pour le pipeline intégré (le manifeste n'a pas URP, contrairement à ce qu'annonce
+  `unity/CLAUDE.md`, « Rôle ») : à réécrire si l'on passe à URP. Éclairage propre, sans dépendre des lumières.
+- (T-S2-05) `TerrainDemo` lit `data/` à côté du projet Unity : éditeur et capture seulement ; embarquer les données
+  dans le joueur (StreamingAssets ou `.tmap`, T-S2-08) reste à faire. `Shader.Find` exige aussi, pour un joueur, que
+  les shaders soient inclus (« Always Included » ou référencés par un matériau).
+- (T-S2-05) Arbres : une seule silhouette (cône) dont la hauteur vient de `prop.tree_deciduous` ; maisons : boîtes de la
+  taille de leur rectangle. Les décors posés dans `PropLayer` ne sont pas encore affichés (aucun n'est posé, cf. T-S2-04).
+- (T-S2-05) Preuve : Unity absent du conteneur ; code compilé contre `UnityEngine.Modules` 2021.3.33 (NuGet, hors dépôt)
+  et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
+
 ## Mesures
+- T-S2-07 : `tools/check` 125 s ; 15 NUnit ajoutés (448 au total) + 23 FsCheck ; `test-headless.sh` +30 contrôles.
+  `export-overlay` 512×512 : < 1 s par calque (génération comprise), PNG de 787 072 octets.
+- T-S2-06 : `tools/check` 86 s ; 321 NUnit (+17) + 23 FsCheck. ~560 lignes neuves (10 fichiers), 3 fichiers existants
+  modifiés (`HANDOFF.md`, `unity/CLAUDE.md`, `tests/unit/Tests.Unit.csproj`) + note de session.
+- T-S2-05 a : `tools/check` 115 s ; 22 NUnit ajoutés. 8 fichiers neufs (~690 lignes), 3 modifiés.
+- T-S2-05 b : 1 NUnit ajouté. 7 fichiers neufs (~650 lignes), 3 modifiés.
+- T-S2-05 c : 1 fichier neuf + note (~110 lignes), 6 modifiés. `tools/check` 152 s (budget 180 s).
+- T-S2-04 : `tools/check` 100 s ; 16 NUnit ajoutés. Calques d'une carte vallonnée 512×512 : 16 ms (premier appel, JIT
+  compris) ; une zone 32×32 ~56 µs. 2 fichiers neufs (~690 lignes), 4 modifiés + note de session.
+- T-S2-03 : `tools/check` 110 s (tests 60 s, +12 s) ; 17 NUnit ajoutés. Génération 512×512 ~0,3 s (montagne la plus
+  lente) ; 50 graines × 4 profils ~1 min. 12 fichiers neufs (~1 420 lignes), 4 existants modifiés + note de session.
+- T-S2-02 : `tools/check` 93 s (tests 48 s) ; 32 NUnit ajoutés. 17 fichiers neufs (~1 240 lignes), 3 fichiers existants
+  modifiés (`HANDOFF.md`, `docs/sprints/S2.md`, `sim/Sim.Tactical/CLAUDE.md`) + note de session.
+- T-S2-01 : `tools/check` 76 s (tests 39 s) ; 26 NUnit ajoutés. Carte 1 024×1 024 : ~7 Mo (4 + 1 + 1 + 1 octets par
+  cellule). ~380 lignes neuves (6 fichiers), 2 fichiers existants modifiés (`HANDOFF.md`, `sim/Sim.Tactical/CLAUDE.md`).
 - Clôture S1 : `tools/test-sprint-s1.sh` 175 s (dont `tools/check` 126 s ; 100 processus ~60 s ; replay d'un million de
   ticks < 10 s). CI T-S1-13 (run 47692115474) : `tools/check` 122 s, bancs 10 s sur le runner (`jouet_100k` 8,1 ms par tick).
 - T-S1-13 : `tools/check` 96 s (dont `tools/perf.py` 4 s, `tools/test-perf.sh` ~10 s). Référence du conteneur : `jouet_100k`
@@ -743,8 +978,9 @@
 - `tools/determinisme.sh [--threads N]` (harnais, ~7 s, après build) ; `tools/test-determinisme.sh` (~25 s).
 - `tools/perf.py [--update]` (bancs d'essai, ~5 s, après build) ; `tools/test-perf.sh` (~10 s). `bench --repeat N`.
 - `tools/test-sprint-s1.sh` (critères du sprint S1, ~3 min) ; `hash --reload-at K` (snapshot rechargé au tick K).
+- `dotnet run --project tools/Headless -- export-overlay <grid|height|slope|navigation|cover|blockers|view|dirty> <png>
+  [--profile ID] [--seed N] [--at X,Y] [--dirty X,Y]` (T-S2-07, < 1 s par calque).
 
 ## Prochain ticket recommandé
-Sprint S2 : écrire d'abord le brief `docs/sprints/S2.md` (copie conforme du ch. 5, `tools/check-sprints.sh`), puis son
-premier ticket. Avant : valider ou rejeter les « Décisions à valider » de S1 (surtout machine de référence des bancs,
-golden de hash, budget de `tools/check` à 120 s environ sur 180).
+T-S2-08 Format de carte (`.tmap`, `bake-map`, hash de carte : premier golden). Avant : ouvrir la PR de S2 (T-S2-01 à
+T-S2-07) et essayer F1 à F8 dans l'éditeur ; valider les décisions de T-S2-01 à T-S2-07.

@@ -18,6 +18,7 @@ namespace Tools.Headless
     /// <c>hash</c>, <c>--reload-at K</c> (clôture S1 : snapshot au tick K rechargé dans un monde neuf). <c>--threads</c> (T-S1-12, défaut 1) ne change que la vitesse, jamais le hash.
     /// Une ligne JSON sur la sortie standard (<see cref="JsonOutput"/>) ; code 0 (succès), 1 (échec : données
     /// invalides, replay divergent ou illisible), 2 (ligne de commande incorrecte, message sur la sortie d'erreur).
+    /// <c>export-overlay &lt;calque&gt; &lt;fichier.png&gt;</c> (T-S2-07, <see cref="ExportOverlay"/>).
     /// Seul <c>bench</c> lit une horloge, pour mesurer : jamais pour simuler.
     /// </summary>
     public static class Program
@@ -34,7 +35,8 @@ namespace Tools.Headless
             + "       Tools.Headless hash [--seed N] [--ticks N] [--entities N] [--threads N] [--reload-at K]\n"
             + "       Tools.Headless bench [--seed N] [--ticks N] [--entities N] [--threads N] [--repeat N]\n"
             + "       Tools.Headless replay record <fichier> [--seed N] [--ticks N] [--entities N] [--threads N]\n"
-            + "       Tools.Headless replay verify <fichier> [--entities N] [--threads N]";
+            + "       Tools.Headless replay verify <fichier> [--entities N] [--threads N]\n"
+            + ExportOverlay.Usage;
 
         private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
 
@@ -76,6 +78,8 @@ namespace Tools.Headless
                         return Verify(Options.Parse(args, 2, 1, "--entities", "--threads"));
                     }
                     throw new UsageException($"replay : sous-verbe inconnu « {sub} »");
+                case "export-overlay":
+                    return ExportOverlay.Run(args, 1);
                 default:
                     throw new UsageException($"verbe inconnu « {verb} »");
             }
@@ -257,7 +261,7 @@ namespace Tools.Headless
             return messages.Count == 0 ? 0 : 1;
         }
 
-        private sealed class UsageException : Exception
+        internal sealed class UsageException : Exception
         {
             public UsageException(string message)
                 : base(message)

@@ -1,0 +1,32 @@
+{
+  "tint_percent": 60,
+  "relief": {"low_color": [40, 40, 40], "high_color": [200, 200, 200]},
+  "grid": {"spacing_m": 10, "major_spacing_m": 100, "color": [90, 90, 90], "major_color": [255, 255, 255]},
+  "height": {"low_color": [20, 80, 40], "high_color": [250, 240, 200]},
+  "slope": {"max_percent": 100, "flat_color": [40, 160, 60], "steep_color": [220, 30, 30]},
+  "navigation": {
+    "grounds": [
+      {"ground": "grass", "passable": true, "cost_percent": 100},
+      {"ground": "road", "passable": true, "cost_percent": 60},
+      {"ground": "mud", "passable": true, "cost_percent": 250},
+      {"ground": "snow", "passable": true, "cost_percent": 200},
+      {"ground": "sand", "passable": true, "cost_percent": 150},
+      {"ground": "rock", "passable": true, "cost_percent": 130},
+      {"ground": "shallow_water", "passable": true, "cost_percent": 300},
+      {"ground": "deep_water", "passable": false, "cost_percent": 0},
+      {"ground": "cobblestone", "passable": true, "cost_percent": 80}
+    ],
+    "slope_cost_percent": 3,
+    "max_slope_percent": 60,
+    "max_cost_percent": 400,
+    "cheap_color": [40, 200, 80],
+    "expensive_color": [230, 60, 30],
+    "blocked_color": [0, 0, 0]
+  },
+  "cover": {"tree_prop": "prop.tree_deciduous", "light_color": [240, 200, 40], "heavy_color": [200, 40, 200]},
+  "blockers": {"movement_color": [230, 120, 30], "vision_color": [40, 120, 230], "both_color": [200, 20, 20]},
+  "view": {"eye_height_cm": 170, "radius_m": 300, "visible_color": [60, 220, 60], "hidden_color": [30, 30, 90], "observer_color": [255, 0, 0]},
+  "dirty": {"border_color": [255, 255, 255], "dirty_color": [255, 40, 40]},
+  "certainty": "incertain",
+  "sources": []
+}

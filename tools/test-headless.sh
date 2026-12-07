@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# T-S1-11 : test d'acceptation de la ligne de commande Tools.Headless : verbes validate-data, replay, hash et bench,
+# T-S1-11, T-S2-07 : test d'acceptation de Tools.Headless : verbes validate-data, replay, hash, bench et export-overlay,
 # sortie JSON (un document par exécution, sur stdout), option --seed, codes de sortie 0 (succès), 1 (échec), 2 (usage).
 # Usage : tools/test-headless.sh   (code 0 = vert, ~10 s)
 set -u -o pipefail
@@ -94,6 +94,48 @@ f=$(th validate-data "$tmp/data") && ko "validate-data : référence cassée acc
 python3 -c 'import json,sys; e=json.loads(sys.argv[1])["errors"]; assert len(e)==1 and "t.json:2:" in e[0]' \
   "$f" 2>/dev/null || ko "validate-data : erreur JSON sans fichier:ligne ($f)"
 
+# 6. export-overlay (T-S2-07) : PNG valide (tools/check-png.py) à la taille de la carte, JSON, octets identiques d'une
+#    exécution à l'autre, sensibles à la graine, au calque et à l'observateur ; huit calques ; nord en haut.
+o=$(th export-overlay height "$tmp/h.png" --profile region_profile.hilly --seed 7) || ko "export-overlay : code non nul ($o)"
+json_ok "$o" || ko "export-overlay : sortie non JSON ($o)"
+[ "$(champ "$o" verb)" = export-overlay ] || ko "export-overlay : champ verb ($o)"
+[ "$(champ "$o" overlay)" = height ] || ko "export-overlay : champ overlay ($o)"
+[ "$(champ "$o" width)" = 512 ] && [ "$(champ "$o" height)" = 512 ] || ko "export-overlay : taille ($o)"
+[[ "$(champ "$o" map_hash)" =~ ^[0-9a-f]{16}$ ]] || ko "export-overlay : map_hash ($o)"
+python3 tools/check-png.py --min-size 512x512 "$tmp/h.png" >/dev/null || ko "export-overlay : PNG invalide"
+python3 -c 'import struct,sys; d=open(sys.argv[1],"rb").read(); assert struct.unpack(">II", d[16:24]) == (512, 512)' \
+  "$tmp/h.png" 2>/dev/null || ko "export-overlay : PNG qui n'est pas de 512×512"
+th export-overlay height "$tmp/h2.png" --profile region_profile.hilly --seed 7 >/dev/null
+cmp -s "$tmp/h.png" "$tmp/h2.png" || ko "export-overlay : deux exécutions diffèrent"
+th export-overlay height "$tmp/h3.png" --profile region_profile.hilly --seed 8 >/dev/null
+cmp -s "$tmp/h.png" "$tmp/h3.png" && ko "export-overlay : autre graine, même image"
+for k in grid height slope navigation cover blockers view dirty; do
+  th export-overlay "$k" "$tmp/$k.png" --seed 3 >/dev/null || ko "export-overlay $k : code non nul"
+  python3 tools/check-png.py "$tmp/$k.png" >/dev/null || ko "export-overlay $k : PNG invalide"
+done
+cmp -s "$tmp/grid.png" "$tmp/height.png" && ko "export-overlay : grille et hauteur identiques"
+th export-overlay view "$tmp/v2.png" --seed 3 --at 100,400 >/dev/null || ko "export-overlay view --at : code non nul"
+cmp -s "$tmp/view.png" "$tmp/v2.png" && ko "export-overlay view : autre observateur, même image"
+th export-overlay dirty "$tmp/d2.png" --seed 3 --dirty 40,40 >/dev/null || ko "export-overlay dirty --dirty : code non nul"
+cmp -s "$tmp/dirty.png" "$tmp/d2.png" && ko "export-overlay dirty : zone marquée sans effet"
+# Nord en haut : la première rangée du PNG est la rangée y = 511 de la carte, où se trouve l'observateur (pixel rouge).
+th export-overlay view "$tmp/n.png" --seed 3 --at 0,511 >/dev/null
+python3 -c '
+import sys, zlib
+d = open(sys.argv[1], "rb").read(); i = 8; idat = b""
+while i < len(d):
+    n = int.from_bytes(d[i:i+4], "big"); t = d[i+4:i+8]
+    if t == b"IDAT": idat += d[i+8:i+8+n]
+    i += 12 + n
+raw = zlib.decompress(idat); assert tuple(raw[1:4]) == (255, 0, 0), raw[1:4]' "$tmp/n.png" 2>/dev/null \
+  || ko "export-overlay : la rangée y max de la carte n'est pas en haut de l'image"
+v=$(th export-overlay view "$tmp/x.png" --at 600,10)
+[ $? -eq 1 ] && json_ok "$v" && [ -n "$(champ "$v" error)" ] || ko "export-overlay : observateur hors carte sans erreur JSON ($v)"
+v=$(th export-overlay height "$tmp/x.png" --profile region_profile.lune)
+[ $? -eq 1 ] && json_ok "$v" || ko "export-overlay : profil inconnu sans erreur JSON ($v)"
+v=$(th export-overlay height "$tmp/absent/x.png")
+[ $? -eq 1 ] && json_ok "$v" || ko "export-overlay : dossier de sortie absent sans erreur JSON ($v)"
+
 # 5. Lignes de commande incorrectes : code 2.
 usage "sans verbe"
 usage "verbe inconnu" simulate-tout
@@ -109,5 +151,10 @@ usage "--seed sur validate-data" validate-data data --seed 3
 usage "replay sans sous-verbe" replay
 usage "replay verify sans fichier" replay verify
 usage "--seed sur replay verify (graine du fichier)" replay verify "$r" --seed 3
+usage "export-overlay sans calque" export-overlay
+usage "export-overlay sans fichier" export-overlay height
+usage "export-overlay calque inconnu" export-overlay brouillard "$tmp/x.png"
+usage "export-overlay --at mal formé" export-overlay view "$tmp/x.png" --at 10
+usage "export-overlay option inconnue" export-overlay height "$tmp/x.png" --ticks 3
 
 [ $echecs -eq 0 ] && echo "test-headless : OK" || { echo "test-headless : $echecs échec(s)"; exit 1; }

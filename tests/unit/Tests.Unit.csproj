@@ -12,4 +12,14 @@
     <ProjectReference Include="../../sim/Sim.Strategic/Sim.Strategic.csproj" />
     <ProjectReference Include="../../sim/Sim.Tactical/Sim.Tactical.csproj" />
   </ItemGroup>
+  <!-- T-S2-05 : partie sans Unity de Game.Presentation (maillage de terrain, style, instances), testée hors éditeur. -->
+  <ItemGroup>
+    <Compile Include="../../unity/Assets/Game.Presentation/Terrain/Core/*.cs" LinkBase="Presentation" />
+  </ItemGroup>
+  <!-- T-S2-06 : logique pure de la caméra RTS (présentation, sans UnityEngine), compilée ici pour être testée hors
+       éditeur. Le composant Unity RtsCameraRig.cs en est exclu. -->
+  <ItemGroup>
+    <Compile Include="../../unity/Assets/Game.Presentation/Cameras/*.cs"
+             Exclude="../../unity/Assets/Game.Presentation/Cameras/RtsCameraRig.cs" LinkBase="Presentation/Cameras" />
+  </ItemGroup>
 </Project>

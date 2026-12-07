@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "props.schema.json",
+  "title": "Types de décors (T-S2-02)",
+  "description": "Décors de la carte tactique : arbres, murets, haies, clôtures, sacs de sable. Une entrée par type ; les décors posés sur la carte n'en gardent que le rang. Valeurs de calibrage sans source historique : certainty incertain (ADR-004).",
+  "type": "object",
+  "required": ["entries"],
+  "additionalProperties": false,
+  "properties": {
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "hit_points", "cover", "height_cm", "blocks_vision", "blocks_movement", "certainty", "sources"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "description": "Identifiant stable, forme prop.<nom>."},
+          "name": {"type": "string", "x-loc": true, "description": "Clé de localisation du nom affiché."},
+          "hit_points": {"type": "integer", "minimum": 1, "description": "Points de vie d'un décor neuf."},
+          "cover": {"type": "integer", "minimum": 0, "maximum": 2, "description": "Couverture : 0 aucune, 1 légère, 2 lourde."},
+          "height_cm": {"type": "integer", "minimum": 0, "description": "Hauteur au-dessus du sol, en centimètres."},
+          "blocks_vision": {"type": "boolean", "description": "Le décor bloque la vue."},
+          "blocks_movement": {"type": "boolean", "description": "Le décor bloque le passage."},
+          "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+          "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers docs/historical/ ; vide si incertain."}
+        }
+      }
+    }
+  }
+}

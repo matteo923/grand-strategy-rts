@@ -1,7 +1,12 @@
 {
   "name": "Game.Presentation",
   "rootNamespace": "Game.Presentation",
-  "references": [],
+  "references": [
+    "Core.Data",
+    "Core.Math",
+    "Core.Sim",
+    "Sim.Tactical"
+  ],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,

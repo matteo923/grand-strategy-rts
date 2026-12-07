@@ -159,7 +159,8 @@ jobs:
           customImage: unityci/editor:ubuntu-6000.3.29f1-base-4
           # T-S0-11 : capture de la scène Bootstrap puis build, dans le même lancement d'éditeur.
           buildMethod: Game.Presentation.EditorTools.Capture.CaptureThenBuildLinux
-          customParameters: -captureScene Assets/Scenes/Bootstrap.unity -captureOut ../build/Captures/Bootstrap.png
+          # T-S2-05 : puis la carte tactique générée et rendue (scène Terrain).
+          customParameters: -captureScene Assets/Scenes/Bootstrap.unity -captureOut ../build/Captures/Bootstrap.png -captureTerrainOut ../build/Captures/Terrain.png
           buildName: Game
           buildsPath: build
           allowDirtyBuild: true
@@ -172,8 +173,12 @@ jobs:
           grep -q "CI-SMOKE OK" smoke.log
       - name: Capture Bootstrap (PNG valide, non uniforme)
         run: tools/check-png.py build/Captures/Bootstrap.png --min-size 1280x720
+      - name: Capture Terrain (carte rendue, T-S2-05)
+        run: tools/check-png.py build/Captures/Terrain.png --min-size 1280x720
       - uses: actions/upload-artifact@v4
         with:
           name: captures
-          path: build/Captures/Bootstrap.png
+          path: |
+            build/Captures/Bootstrap.png
+            build/Captures/Terrain.png
           if-no-files-found: error
