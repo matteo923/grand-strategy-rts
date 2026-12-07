@@ -51,8 +51,14 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
   graphe ; `Rebuild()` à appeler après toute modification de carte ou de calques), `Navigator` (file FIFO tranchée,
   budget compté en expansions dans `data/base/units/navigation.json`, jamais en temps réel ; A* octile dans un couloir de
   régions, lissage, champ de flux pour les groupes au-delà du seuil, suivi et « débloquer »).
+- Formations (`Units/Formations`, `FormationRules`, `FormationKind`, T-S3-04) : liste ordonnée de soldats, chef = premier
+  vivant ; emplacements dans le repère du chef (avant = orientation), espacement de `data/base/units/formations.json`,
+  resserrés pour tenir dans la cohésion (12 m), ramenés vers le chef sur une cellule bloquée. Chef réglé sur le plus lent
+  par `SoldierMovement.SetSpeedFactor` (0 : il attend un membre à plus de 12 m ; le `Navigator` ne le croit pas bloqué).
+  Colonne imposée si la largeur franchissable ≤ seuil sous le chef, devant lui ou sous un membre. Seul le chef a un chemin.
 - Ordre des systèmes par tick (à compléter à chaque système) : 1) `Navigator.Step` : file de demandes dans le budget, puis
-  suivi de chaque soldat par indice croissant (prochain point de passage donné au mouvement) ; 2) `SoldierMovement.Step` :
+  suivi de chaque soldat par indice croissant (prochain point de passage donné au mouvement) ; 2) `Formations.Step` : par
+  formation croissante, colonne ou non, facteur de vitesse du chef, emplacement de chaque membre ; 3) `SoldierMovement.Step` :
   avance de chaque soldat vivant par indice croissant, puis séparation (poussées sommées en Jacobi, appliquées si la cellule
   est franchissable).
 

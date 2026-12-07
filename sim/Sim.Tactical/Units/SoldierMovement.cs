@@ -26,7 +26,7 @@ namespace Sim.Tactical.Units
         public const int TicksPerSecond = 20;
 
         /// <summary>Taille d'un enregistrement dans un snapshot, en octets (borne de <see cref="SnapshotReader.ReadCount"/>).</summary>
-        private const int RecordSize = 1 + 16 + 1;
+        private const int RecordSize = 1 + 16 + 1 + 8;
 
         private readonly Soldiers _soldiers;
         private readonly TacticalMap _map;
@@ -36,6 +36,7 @@ namespace Sim.Tactical.Units
         private readonly bool[] _hasDestination;
         private readonly FVec2[] _destination;
         private readonly Gait[] _gait;
+        private readonly Fix[] _speedFactor;
         private readonly Fix[] _groundMultiplier;
         private readonly Fix _diameter;
         private readonly Fix _diameterSquared;
@@ -65,6 +66,8 @@ namespace Sim.Tactical.Units
             _hasDestination = new bool[capacity];
             _destination = new FVec2[capacity];
             _gait = new Gait[capacity];
+            _speedFactor = new Fix[capacity];
+            _speedFactor.AsSpan().Fill(Fix.One);
             _groundMultiplier = new Fix[(int)GroundType.Cobblestone + 1];
             for (int g = 0; g < _groundMultiplier.Length; g++)
             {
@@ -111,6 +114,22 @@ namespace Sim.Tactical.Units
             _gait[soldier] = gait;
         }
 
+        public Fix SpeedFactorOf(int soldier) => _speedFactor[Check(soldier)];
+
+        /// <summary>
+        /// Facteur appliqué à la vitesse du soldat, dans [0, 1] (1 par défaut) : la formation (T-S3-04) règle ainsi son chef
+        /// sur le membre le plus lent, et 0 le fait attendre sur place.
+        /// </summary>
+        public void SetSpeedFactor(int soldier, Fix factor)
+        {
+            Check(soldier);
+            if (factor < Fix.Zero || factor > Fix.One)
+            {
+                throw new ArgumentOutOfRangeException(nameof(factor), factor, "facteur de vitesse hors de [0, 1]");
+            }
+            _speedFactor[soldier] = factor;
+        }
+
         /// <summary>Retire la destination : le soldat s'arrête au prochain <see cref="Step"/>.</summary>
         public void Stop(int soldier) => _hasDestination[Check(soldier)] = false;
 
@@ -135,7 +154,7 @@ namespace Sim.Tactical.Units
                     continue;
                 }
                 FVec2 toGoal = _destination[i] - position;
-                Fix step = _rules.BaseSpeed(_soldiers.PostureOf(i), _gait[i]) * Multiplier(position, _soldiers.RoleOf(i)) / ticks;
+                Fix step = _rules.BaseSpeed(_soldiers.PostureOf(i), _gait[i]) * Multiplier(position, _soldiers.RoleOf(i)) * _speedFactor[i] / ticks;
                 bool arrives = toGoal.LengthSquared <= step * step;
                 FVec2 next = arrives ? _destination[i] : position + (toGoal * (step / toGoal.Length));
                 bool movable = state == SoldierState.Idle || state == SoldierState.Moving;
@@ -176,6 +195,7 @@ namespace Sim.Tactical.Units
                 hasher.Write(_destination[i].X);
                 hasher.Write(_destination[i].Y);
                 hasher.Write((byte)_gait[i]);
+                hasher.Write(_speedFactor[i]);
             }
         }
 
@@ -190,6 +210,7 @@ namespace Sim.Tactical.Units
                 writer.WriteFix(_destination[i].X);
                 writer.WriteFix(_destination[i].Y);
                 writer.WriteByte((byte)_gait[i]);
+                writer.WriteFix(_speedFactor[i]);
             }
         }
 
@@ -207,12 +228,14 @@ namespace Sim.Tactical.Units
             var has = new bool[count];
             var destination = new FVec2[count];
             var gait = new Gait[count];
+            var factor = new Fix[count];
             for (int i = 0; i < count; i++)
             {
                 has[i] = reader.ReadBool();
                 destination[i] = new FVec2(reader.ReadFix(), reader.ReadFix());
                 gait[i] = (Gait)reader.ReadByte();
-                if ((byte)gait[i] > (byte)Gait.Run || (has[i] && !InMap(destination[i])))
+                factor[i] = reader.ReadFix();
+                if ((byte)gait[i] > (byte)Gait.Run || (has[i] && !InMap(destination[i])) || factor[i] < Fix.Zero || factor[i] > Fix.One)
                 {
                     throw new InvalidDataException($"mouvement : enregistrement {i} invalide");
                 }
@@ -220,6 +243,7 @@ namespace Sim.Tactical.Units
             has.CopyTo(_hasDestination, 0);
             destination.CopyTo(_destination, 0);
             gait.CopyTo(_gait, 0);
+            factor.CopyTo(_speedFactor, 0);
         }
 
         private void Separate(int count, Span<FVec2> positions, Span<FVec2> velocities)

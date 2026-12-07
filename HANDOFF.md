@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-07, sprint S3 en cours (dernier ticket : T-S3-03)
+# HANDOFF : état au 2026-12-07, sprint S3 en cours (dernier ticket : T-S3-04)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -497,13 +497,29 @@
     obstacle apparu en route (débloquer puis arrivée), hash identique sur deux exécutions, zéro allocation.
     2 sabotages (lissage sans contrôle de coût, coins coupés) → rouges.
 
+- T-S3-04 Formations (branche `claude/tender-franklin-go6x1w`, avance rapide sur T-S3-03, un commit) :
+  - Données : `data/base/units/formations.json` (+ schéma) : espacement par formation (2 m ; dispersion 5 m), cohésion
+    12 m (roadmap), rattrapage en courant au-delà de 3 m, passage étroit ≤ 4 m de large sous le chef ou jusqu'à 6 m devant.
+    `incertain` (valeurs de conception sauf la cohésion).
+  - `sim/Sim.Tactical/Units/` : `FormationKind` (ligne, colonne, coin, échelon, dispersion), `FormationRules`, `Formations`
+    (`Create`, `SetKind`, `LeaderOf`, `SlotOf`, `EffectiveKindOf`, `IsHolding`, `Step`, `WriteHash`, `Save`/`Load`, sans
+    allocation). `SoldierMovement` : facteur de vitesse par soldat (`SetSpeedFactor`, dans le hash et le snapshot) ;
+    `Navigator` : un soldat au facteur 0 n'est pas « bloqué ».
+  - Tests d'acceptation `tests/unit/FormationTests.cs` (23 cas, écrits d'abord, non compilables tant que les types
+    manquaient) : données, emplacements des 4 formations géométriques, rotation, dispersion plus large, cohésion à 15
+    membres pour les 5 formations, rejointe des emplacements, vitesse du plus lent (mitrailleur × 0,9), chef qui attend un
+    membre à 30 m, succession du chef, colonne sur un pont de 3 m, escouade de 9 qui traverse le pont en colonne puis
+    reprend la ligne, hash sur deux exécutions et après snapshot, zéro allocation. 2 sabotages (colonne jamais imposée,
+    facteur de vitesse ignoré) → rouges.
+
 
 ## En cours
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
   valider ») ; T-S2-08, la clôture et le brief S3 dans `main` par la PR 16 (« Rebase and merge », `0329aa4`).
 - Sprint S3 : T-S3-01 fait sur `claude/laughing-faraday-m2u37c`, PR 17 vers `main` (branche recréée depuis `main` en
   un seul commit, pour « Rebase and merge »). T-S3-02 fait sur `claude/zen-edison-0qrs5k` (poussée, pas de PR ouverte).
-  T-S3-03 fait sur `claude/compassionate-ritchie-ah2zkw` (avance rapide sur T-S3-02). Suivant : T-S3-04 Formations.
+  T-S3-03 fait sur `claude/compassionate-ritchie-ah2zkw` (avance rapide sur T-S3-02). T-S3-04 fait sur
+  `claude/tender-franklin-go6x1w` (avance rapide sur T-S3-03). Suivant : T-S3-05 Ordres.
 - Ancien état : T-S2-01 à T-S2-07 sur `claude/blissful-fermi-njrtxk` (fusion des branches `claude/determined-keller-fuw6nm`
   et `claude/beautiful-cray-6q5tqc`), pas de PR ouverte ; T-S2-08 sur
   `claude/pensive-meitner-6g1sp2` (avance rapide sur T-S2-07). Reste la clôture du sprint.
@@ -675,6 +691,26 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S3-04) Chef = premier membre vivant de la liste donnée à `Create` (le chef de groupe en premier, à l'appelant) ;
+  un mort libère son rang, les suivants remontent. Un soldat appartient à une seule formation (pas de dissolution).
+- (T-S3-04) « Vitesse réglée sur le plus lent » : vitesse propre (posture, allure du chef, rôle lourd), terrain exclu car
+  commun ; appliquée au chef en facteur (le chef marche sur son terrain à la vitesse qu'y aurait le plus lent). Les membres
+  ne sont pas bridés et courent au-delà de 3 m de leur emplacement.
+- (T-S3-04) Cohésion de 12 m : emplacements resserrés d'un même facteur pour que le dernier rang tienne à 12 m (colonne de
+  16 : 0,8 m d'écart, juste le diamètre de séparation) ; le chef s'arrête tant qu'un membre vivant est à plus de 12 m.
+- (T-S3-04) Échelon vers la droite seulement ; dispersion = ligne sur deux rangs décalés à 5 m. Pas de miroir gauche.
+- (T-S3-04) « Pont ou route étroite » = largeur franchissable (cellules de poids non nul du `NavGrid`), mesurée
+  perpendiculairement au chef, ≤ 4 m sous le chef, jusqu'à 6 m devant ou sous un membre (la colonne tient jusqu'à ce que
+  le dernier soit sorti). Une route ordinaire bordée d'herbe n'est pas étroite. Colonne = file derrière le chef, pas sur
+  sa trace : un pont en biais par rapport au chemin d'approche peut coincer un membre contre la rive (non vu en test).
+- (T-S3-04) Les membres vont en ligne droite vers leur emplacement (pas de chemin) ; un emplacement sur une cellule
+  bloquée est ramené vers le chef. Derrière un mur, un membre peut rester coincé et faire attendre le chef : à revoir avec
+  les ordres (T-S3-05, chemin individuel au-delà d'une distance) si la démo le montre.
+- (T-S3-04) Noms des formations non localisés : pas de texte visible avant l'interface (T-S3-06, clés `formation.*`).
+- (T-S3-04) Taille : ~1 090 lignes neuves (code ~630, tests ~400, données ~35), au-delà de 800. Un seul commit ; découpage
+  proposé : a) données, `FormationRules`, `FormationKind`, emplacements ; b) cohésion, vitesse, colonne automatique.
+- (T-S3-04) `tools/check` : un test rouge au premier passage (après installation du SDK, machine chargée), vert sur 3
+  relances ; le nom n'a pas été capturé. Probablement un test chronométré ; à surveiller.
 - (T-S3-03) Budget « 0,5 ms par tick » compté en travail, pas chronométré (déterminisme) : 1 000 cellules développées par
   tick (+ une recherche abstraite, ≤ nombre de régions, + un point de lissage). Calibré sur ce conteneur (~300 ns par
   expansion, Debug comme Release : limité par la mémoire) : p95 0,40 à 0,46 ms, marge faible. Conséquence : 50 demandes

@@ -1,0 +1,17 @@
+{
+  "formations": [
+    {"kind": "line", "spacing_m": 2.0},
+    {"kind": "column", "spacing_m": 2.0},
+    {"kind": "wedge", "spacing_m": 2.0},
+    {"kind": "echelon", "spacing_m": 2.0},
+    {"kind": "dispersed", "spacing_m": 5.0}
+  ],
+  "max_cohesion_m": 12.0,
+  "catch_up_run_m": 3.0,
+  "narrow_passage": {"max_width_m": 4, "look_ahead_m": 6},
+  "certainty": "incertain",
+  "sources": [
+    "docs/design/roadmap.md (ch. 6, T-S3-04 : cohésion maximale de 12 m, colonne automatique sur un pont ou une route étroite)",
+    "spacing_m, catch_up_run_m, narrow_passage : valeurs de conception, sans source historique"
+  ]
+}

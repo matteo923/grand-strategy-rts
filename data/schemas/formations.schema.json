@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "formations.schema.json",
+  "title": "Formations d'escouade (T-S3-04)",
+  "description": "Espacement de chaque formation, cohésion maximale autour du chef, rattrapage au pas de course, détection des passages étroits (passage automatique en colonne). Valeurs de conception sauf la cohésion (roadmap ch. 6) : certainty incertain (ADR-004).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["formations", "max_cohesion_m", "catch_up_run_m", "narrow_passage", "certainty", "sources"],
+  "properties": {
+    "formations": {"type": "array", "minItems": 5, "description": "Les 5 formations de FormationKind, chacune une fois.", "items": {"type": "object", "additionalProperties": false, "required": ["kind", "spacing_m"], "description": "Formation.", "properties": {"kind": {"enum": ["line", "column", "wedge", "echelon", "dispersed"], "description": "Ligne, colonne, coin, échelon (vers la droite), dispersion."}, "spacing_m": {"type": "number", "minimum": 0.5, "maximum": 20, "description": "Écart entre deux emplacements voisins, en m, avant resserrement par la cohésion."}}}},
+    "max_cohesion_m": {"type": "number", "minimum": 1, "maximum": 100, "description": "Distance maximale entre le chef et un membre : les emplacements sont resserrés pour y tenir, et le chef attend tout membre plus éloigné."},
+    "catch_up_run_m": {"type": "number", "minimum": 0, "maximum": 100, "description": "Un membre à plus de cette distance de son emplacement court pour le rejoindre."},
+    "narrow_passage": {"type": "object", "additionalProperties": false, "required": ["max_width_m", "look_ahead_m"], "description": "Passage étroit : largeur franchissable, mesurée perpendiculairement à l'orientation du chef, au plus max_width_m, sous le chef ou jusqu'à look_ahead_m devant lui.", "properties": {"max_width_m": {"type": "integer", "minimum": 1, "maximum": 32, "description": "Largeur maximale d'un passage étroit, en cellules de 1 m."}, "look_ahead_m": {"type": "integer", "minimum": 0, "maximum": 32, "description": "Distance d'anticipation devant le chef, en m."}}},
+    "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+    "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
+  }
+}

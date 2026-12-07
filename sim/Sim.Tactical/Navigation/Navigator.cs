@@ -502,7 +502,7 @@ namespace Sim.Tactical.Navigation
             {
                 _movement.SetDestination(s, target, _gait[s]);
             }
-            if (position != _last[s])
+            if (position != _last[s] || _movement.SpeedFactorOf(s) == Fix.Zero) // à l'arrêt voulu (formation) : pas bloqué
             {
                 _last[s] = position;
                 _stuck[s] = 0;
