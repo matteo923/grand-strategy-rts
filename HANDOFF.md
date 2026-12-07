@@ -481,11 +481,27 @@
   donc l'hypothèse Steam de la roadmap et l'exigence d'usage commercial des assets (ADR-006, T-S0-08 ;
   registre T-S0-10) : un asset sous licence non commerciale bloquerait une sortie Steam.
 
-## Décisions à valider par l'humain
+### Décisions prises par délégation (2026-12-07, à la demande de l'utilisateur, révisables)
+L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 et S3. Choix retenus :
+- **Toutes les options appliquées pendant T-S1-12, T-S1-13, la clôture de S1 et S2 sont acceptées telles quelles**
+  (55 entrées, recopiées ci-dessous) : chacune était l'option la plus simple, et `tools/check` comme les critères des
+  sprints sont verts avec elles. Précisions :
+- **Méthode de fusion** : « Rebase and merge » par défaut ; commit de fusion admis seulement quand GitHub refuse le rebase
+  (PR contenant une fusion, cas de la PR 15). Une branche dont la PR est fusionnée repart de `main`.
+- **Machine de référence des bancs** : le conteneur cloud reste la seule référence ; la CI ne compare pas (runners de
+  vitesses très différentes : 4,7 à 16 ms par tick sur `jouet_100k` le même jour). Nocturne à référence fixe : T-S38-01.
+- **Golden de hash** : les hashes de carte (`tests/golden/map_hashes.json`) suffisent ; pas de golden de la simulation
+  jouet, qui sera remplacée. Le premier golden de simulation viendra avec les soldats (S3 ou S4).
+- **Budget de `tools/check`** : 180 s, toujours bloquant. Le contrôle de durée a mis la PR 16 au rouge sur un runner lent
+  (239 s) : à traiter avant que S3 n'ajoute des tests (piste : paralléliser les tests de scripts de l'étape `tests`).
+- **Bornes de carte (S2)** : 512 à 1 024 par côté, rectangulaires admises (on garde).
+- **Vitesses et multiplicateurs de T-S3-02** : valeurs de départ de la roadmap, dans `data/`, source « roadmap ch. 6 »,
+  marquées `incertain` jusqu'à une source historique.
+- **Pente « au-delà de 30 % » (T-S3-02)** : seuil franc (× 0,6 au-dessus, × 1 en dessous), pas de courbe.
+- **Non délégable, reste à l'utilisateur** : essayer F1 à F8 et la caméra RTS dans l'éditeur (scène `Terrain`).
 - (Clôture S2) PR 15 fusionnée par commit de fusion, pas « Rebase and merge » : GitHub la refusait (`rebaseable=false`,
   la branche contient la fusion de T-S2-06). Les SHA de la pile restent donc ceux des branches, et la PR de clôture
   s'applique sans conflit. Historique de `main` non linéaire à cet endroit.
-- (Clôture S2) Essai de F1 à F8 dans l'éditeur impossible dans le conteneur (pas d'Unity) : reste à faire à la main.
 - (Clôture S2) Critère « sous 1,5 s en ligne de commande » mesuré sur le processus `bake-map` entier (démarrage .NET,
   génération, écriture et relecture du `.tmap`), meilleure de 3 mesures par profil ; le test NUnit
   `Generate_512_SousUneSecondeEtDemie` mesure la génération seule.
@@ -515,16 +531,107 @@
 - (T-S2-07) Taille : ~1 000 lignes neuves en deux commits (a : simulation et CLI ; b : Unity et docs) ; fichiers existants
   modifiés : `Program.cs`, `Tools.Headless.csproj`, `test-headless.sh`, `Ground.shader`, `TerrainDemo.cs`, 3 `CLAUDE.md`,
   `S2.md`, `HANDOFF.md`, et la note de T-S2-06 (section « Mesures » manquante, `check-modeles` rouge après fusion).
-- (T-S2-06) Les tickets T-S2-01 à T-S2-05, annoncés « faits », ne sont pas dans le dépôt (pas de `TacticalMap`, pas de
-  rendu, pas de brief `docs/sprints/S2.md`) : caméra faite sans eux. Limites par défaut = carré `map_extent` (512 m,
-  cellule de 1 m supposée) ; le rendu de carte devra appeler `RtsCameraRig.SetBounds`. Focus à hauteur 0 (pas de relief).
 - (T-S2-06) Réglages de caméra dans `data/` (règle 7 lue largement) ; valeurs de conception, pas historiques.
 - (T-S2-06) Gestionnaire d'entrées historique `UnityEngine.Input` (pas de package Input System dans le manifeste) ;
   touches WASD/flèches et Q/E figées (QWERTY ; AZERTY et remappage à prévoir avec les entrées de S6). Non vérifié
   dans l'éditeur (pas d'Unity dans le conteneur), ni composant posé dans une scène (démo à faire à la main).
 - (T-S2-06) Logique de caméra testée dans `Tests.Unit` (liens de fichiers) plutôt que dans un nouveau projet de test :
   `MontageTests` fige le nombre de projets de la solution.
-- (T-S2-06) SDK .NET 8 réinstallé par apt dans ce conteneur (absent au démarrage).
+- (T-S1-12) La simulation jouet change de règles (version 1 → 2) pour être parallélisable : flux par partition, dégâts
+  appliqués après la visée. Tous les hashs de T-S1-11 changent (aucun golden n'existait ; un replay v1 est refusé,
+  `VersionMismatch`). Graine 1933, 100 000 entités, 100 ticks : `7b0001476bf47b93`.
+- (T-S1-12) Partitions de 1 024 entités, constante technique dans le code (dans `ToyWorld.DataHash`) ; le nombre de
+  partitions ne dépend que du nombre d'entités, jamais des threads. Parallélisme par `Parallel.For` dans `Tools.Headless`
+  (hors `sim/`, allocations de la TPL tolérées) : aucun ordonnanceur parallèle dans `Core.Sim` avant un besoin réel (S38).
+- (T-S1-12) Harnais en bash autour de `Tools.Headless` (un processus par exécution : détecte aussi ce qui varie d'un
+  processus à l'autre, comme `string.GetHashCode`), pas en NUnit. `HEADLESS=<commande>` remplace l'outil pour le test.
+- (T-S1-12) Matrice Windows + Linux : option par défaut du brief S1 (job Windows limité au hash, sans Unity, sur chaque push
+  et PR ; minutes Windows comptées double sur dépôt privé). Comparaison par artefacts (les sorties d'un job en matrice
+  s'écrasent). Deux jobs ajoutés, donc `tools/check-ci.sh` modifié : liste des jobs attendus étendue et contrôles de la
+  matrice (modification d'un test existant, à signaler dans la PR). Les contrôles requis de `main` devront les inclure.
+- (T-S1-12) « 100 exécutions » : 100 processus sur un petit monde (2 000 entités x 30 ticks, 1 à 4 threads), pas sur
+  100 000 entités (~60 s). La configuration 20 000 x 2 000 a été ajoutée parce que 100 ticks ne produisent presque aucune
+  réapparition : sans elle, un sabotage de l'ordre des dégâts passait inaperçu.
+- (T-S1-12) Pas de hash de référence versionné (`tests/golden/`) : la comparaison entre systèmes se fait dans la même CI.
+  Un golden détecterait en plus une dérive d'un commit à l'autre ; à décider (T-S1-13 ou clôture de S1).
+- (T-S1-12) Taille : ~490 lignes ajoutées (dont 161 dans les deux scripts neufs et 34 de note) ; 5 fichiers de code, test ou CI existants modifiés (`ToyWorld.cs`, `Program.cs`,
+  `tools/check`, `ci.yml`, `tools/check-ci.sh`) + documentation (`CLAUDE.md`, `tools/Headless/CLAUDE.md`, `HANDOFF.md`,
+  `docs/sprints/S1.md`), au-delà de 6 fichiers si on compte la documentation. Le job Windows n'a pas encore tourné.
+- (T-S1-13) Emplacement : option par défaut du brief, `tests/perf/baseline.<plateforme>.json`, où « plateforme » = machine
+  (système, architecture, modèle et nombre de processeurs) : une durée ne se compare qu'à la même machine. Les runners CI
+  changent de processeur : sans référence pour eux, la comparaison est sautée (message, code 0). Le vrai contrôle se fait
+  sur la machine qui a une référence ; la nocturne à référence fixe (ch. 15, T-S38-01) et la machine de référence (ch. 15)
+  restent à décider. Si un runner tombe sur le même processeur que le conteneur, il sera comparé (risque de faux rouge).
+- (T-S1-13) Mesure = meilleure durée de N parties courtes dans un même processus (`bench --repeat`), et non la médiane
+  glissante du ch. 15 : sur le conteneur, d'un processus à l'autre, une partie longue varie de ±15 % (seuil de 10 %
+  inutilisable) ; le minimum de 15 parties courtes varie de ±3 à 5 %. Build Debug (celui de `tools/check`), pas Release.
+- (T-S1-13) Pas de dépassement automatique : un gain ne réécrit pas la référence ; `tools/perf.py --update` à la main, dans
+  la PR qui explique le gain ou le changement de hash (la référence est traitée comme un golden). Seuil (10 %) dans
+  `tests/perf/scenarios.json`, pas dans le code. Banc en Python (comme `validate-data.py`, `check-licences.py`), pas en NUnit.
+- (T-S1-13) Seule la simulation jouet est mesurée (aucun autre système n'existe). Débits de `StateHasher` et du lecteur JSON
+  (« banc T-S1-13 » dans les mesures de T-S1-04 et T-S1-07) non mesurés : à ajouter comme scénarios quand un verbe les expose.
+- (Clôture S1) `--reload-at` ajouté à `hash` (et non un verbe `snapshot` à fichier) : le snapshot reste en mémoire ;
+  preuve du format par aller-retour, pas d'un fichier relu par un autre processus. Option ignorée si K ≥ ticks.
+- (Clôture S1) « 100 exécutions » sur 100 000 entités mais 10 ticks chacune (~1 min) ; le critère 2 accepte le dernier job
+  CI de comparaison terminé (pas forcément celui du commit testé) et devient un écart non bloquant si GitHub est injoignable.
+- (Clôture S1) Clôture commitée sur la branche de T-S1-13 (une seule PR pour les deux) plutôt que sur une branche à part.
+- (T-S1-13) Taille : ~360 lignes ajoutées ; 5 fichiers existants modifiés (`Program.cs`, `tools/check`, `CLAUDE.md`,
+  `tools/Headless/CLAUDE.md`, `HANDOFF.md`) + `docs/sprints/S1.md` (statut) ; `tests/perf/.gitkeep` supprimé (dossier non vide).
+- (T-S2-01) Bornes 512 et 1 024 en constantes de `TacticalMap` (contrainte technique de la roadmap, pas une valeur
+  de jeu) ; cartes rectangulaires admises (chaque côté dans les bornes), aucune puissance de deux imposée.
+- (T-S2-01) `blockers` sur un octet, deux bits définis (`Movement`, `Vision`) d'après les drapeaux des décors de T-S2-02 ;
+  les bits 2 à 7 sont libres. `ushort` si plus de 8 obstacles distincts apparaissent.
+- (T-S2-01) Hauteur en `int` (centimètres) : un `short` plafonnerait à 327 m. Carte neuve : plate, herbe, sèche.
+- (T-S2-01) `SetGround` refuse un sol inconnu ; les `Span` ne contrôlent rien (boucles chaudes). Pas de snapshot ni de
+  hash de la carte dans ce ticket : hash de carte en T-S2-08, état modifiable (humidité, obstacles) au snapshot plus tard.
+- (T-S2-02) Toutes les valeurs des décors et bâtiments (points de vie, hauteurs, emprises) sont des calibrages provisoires
+  marqués `incertain`, `sources` vide : 100 % `incertain` dans ce domaine, à sourcer ou équilibrer avant une release
+  (seuil de 15 %, ADR-004). Champs `certainty` + `sources` par entrée, d'après l'ADR-004 (aucune donnée antérieure).
+- (T-S2-02) Orientation en `Fix` radians dans [0, 2π) (convention de `FixMath`), position en `FVec2` mètres ; hauteur
+  des décors en centimètres comme `TacticalMap`. Un décor n'est jamais retiré : à 0 point de vie, il est détruit.
+- (T-S2-02) Segments sans géométrie : un segment = nature, niveau, points de vie, fenêtres ; le bâtiment a une emprise
+  rectangulaire (largeur, profondeur). Géométrie des murs (pour la vue et la couverture) à ajouter avec T-S2-04 si besoin.
+  Fenêtre = point (x, y) local en cm sur un mur ; le niveau est celui du mur. Fenêtres utilisables = murs non détruits.
+- (T-S2-02) Couverture, hauteur et drapeaux lus sur le type : un décor détruit garde ceux de son type (règle de jeu
+  de l'épave à fixer avec la destruction, S5 ou T-S2-04). Les décors ne remplissent pas encore `TacticalMap.Blockers`
+  (rastérisation : T-S2-03/T-S2-04).
+- (T-S2-02) Identifiants `prop.<nom>` et `building.<nom>`, sans pays (les décors ne sont pas nationaux).
+- (T-S2-02) Le loader refuse aussi ce que le schéma refuse (bornes, nature de segment) : un mod chargé sans
+  `validate-data` échoue quand même avec `fichier:ligne`. Clés inconnues : seul le schéma les refuse.
+- (T-S2-02) Taille : ~1 240 lignes neuves, dont ~530 de code, ~340 de tests et ~370 de données, schémas et
+  localisation : au-delà des 800 lignes, à cause des données (inhérent au ticket « données dans `data/base/props/` »).
+  Découpage possible si refusé : données à part (`data`) et code (`feat`).
+- (T-S2-03) Climat et saison sont des étiquettes du profil : leurs effets (neige, roche, boue) passent par les seuils
+  `snow_line_cm`, `rock_line_cm`, `mud_wetness` et l'humidité de chaque profil, pas par une table climat × saison.
+- (T-S2-03) « Densité de bois » lue comme part de la surface totale de la carte couverte de bois (masque par cellule),
+  pas comme nombre d'arbres ; ±5 % lu en relatif (15 % demandés → 14,25 à 15,75 %). Le masque est obtenu par quantile
+  exact d'un bruit ; Poisson ne sert qu'à poser les arbres dedans. Le bruit des bois reprend la longueur d'onde du relief.
+- (T-S2-03) Le générateur rend des listes (arbres, maisons, points d'intérêt, apparitions, fortifications) en indices de
+  cellule, pas des `PropLayer`/`BuildingLayer` : choisir le type de décor ou de bâtiment et poser les obstacles par
+  cellule relève de T-S2-04/T-S2-08. Le calque `blockers` reste vide.
+- (T-S2-03) Deux points d'apparition (ouest et est, au milieu du bord, cellule sèche la plus proche) ; fortifications
+  = positions tirées hors routes, villages et bois ; points d'intérêt = centres de villages + entrées de route sur les
+  bords (ouest, est, sud, nord à tour de rôle). Routes : chaque point relié au plus proche déjà relié.
+- (T-S2-03) Constantes d'algorithme gardées dans le code (pas des valeurs de jeu) : 64 tentatives de placement, coupe des
+  parcelles entre 2/5 et 3/5, √2 ≈ 1414/1000, pente d'1 cm de l'inondation prioritaire. Tous les coûts, tailles et
+  seuils sont dans le profil.
+- (T-S2-03) « 512×512 sous 1,5 s en ligne de commande » vérifié par un test NUnit (~0,3 s par carte) : pas de verbe
+  Headless de génération avant `bake-map` (T-S2-08). `tools/check` lance 3 graines par profil ; le critère complet
+  (`MAP_SEEDS=50`) est pour `tools/test-sprint-s2.sh` à la clôture.
+- (T-S2-03) Taille : ~1 420 lignes neuves (dont ~150 de données et ~290 de tests), découpées en deux commits de moins de
+  800 lignes (parties a et b) sur la même branche ; une PR par partie si l'on veut s'en tenir à la règle.
+- (T-S2-04) Un bâtiment bloque vue et passage et donne une couverture lourde sur toute son emprise tant qu'un mur du
+  rez-de-chaussée tient (garnison à l'abri) ; l'emprise entière tombe avec le dernier mur du rez. Aucune donnée ajoutée :
+  `CoverLevel.Heavy` est une catégorie, pas un chiffre. Couverture directionnelle (ch. 5.3) : plus tard, avec le tir.
+- (T-S2-04) « Obstacles à la vue » = masque `BlockerFlags.Vision` par cellule, sans hauteur d'obstacle : la ligne de vue
+  (S3+) combinera ce masque et la hauteur du terrain. Ajouter une hauteur d'obstacle quand la vision la demandera.
+- (T-S2-04) Un décor occupe la seule cellule de sa position (pas d'emprise : les types n'en ont pas). Les arbres et
+  maisons de `GeneratedMap` ne sont pas encore posés en `PropLayer`/`BuildingLayer` : choisir le type de décor d'un
+  arbre est une question de données, à régler avec `bake-map` (T-S2-08) ou avant les calques de debug (T-S2-07).
+- (T-S2-04) Le marquage des zones sales est à la charge de l'appelant (pas de rappel depuis `PropLayer`) : couplage
+  minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
+
+## Décisions à valider par l'humain
 - (T-S0-01) Le test du ticket est un script bash, pas un test .NET : le cadre C# est fixé par l'ADR (T-S0-08).
 - (T-S0-01) Types de commit autorisés : `feat fix chore docs test refactor perf build ci data` ; système en `[a-z0-9.-]`.
 - (T-S0-01) Seuls fbx/png/wav/psd passent par LFS ; `.tga`, `.ogg`, `.exr`… à ajouter si besoin.
@@ -779,102 +886,9 @@
   régression avec T-S1-13. Pas de verbe `simulate` (absent des tickets de S1).
 - (T-S1-11) Cas « + » de `tools/test-sprint-s0.sh` désormais OK (Headless dans `tools/check`) mais toujours non bloquant :
   le rendre bloquant modifie un test existant, laissé à une décision humaine.
-- (T-S1-12) La simulation jouet change de règles (version 1 → 2) pour être parallélisable : flux par partition, dégâts
-  appliqués après la visée. Tous les hashs de T-S1-11 changent (aucun golden n'existait ; un replay v1 est refusé,
-  `VersionMismatch`). Graine 1933, 100 000 entités, 100 ticks : `7b0001476bf47b93`.
-- (T-S1-12) Partitions de 1 024 entités, constante technique dans le code (dans `ToyWorld.DataHash`) ; le nombre de
-  partitions ne dépend que du nombre d'entités, jamais des threads. Parallélisme par `Parallel.For` dans `Tools.Headless`
-  (hors `sim/`, allocations de la TPL tolérées) : aucun ordonnanceur parallèle dans `Core.Sim` avant un besoin réel (S38).
-- (T-S1-12) Harnais en bash autour de `Tools.Headless` (un processus par exécution : détecte aussi ce qui varie d'un
-  processus à l'autre, comme `string.GetHashCode`), pas en NUnit. `HEADLESS=<commande>` remplace l'outil pour le test.
-- (T-S1-12) Matrice Windows + Linux : option par défaut du brief S1 (job Windows limité au hash, sans Unity, sur chaque push
-  et PR ; minutes Windows comptées double sur dépôt privé). Comparaison par artefacts (les sorties d'un job en matrice
-  s'écrasent). Deux jobs ajoutés, donc `tools/check-ci.sh` modifié : liste des jobs attendus étendue et contrôles de la
-  matrice (modification d'un test existant, à signaler dans la PR). Les contrôles requis de `main` devront les inclure.
-- (T-S1-12) « 100 exécutions » : 100 processus sur un petit monde (2 000 entités x 30 ticks, 1 à 4 threads), pas sur
-  100 000 entités (~60 s). La configuration 20 000 x 2 000 a été ajoutée parce que 100 ticks ne produisent presque aucune
-  réapparition : sans elle, un sabotage de l'ordre des dégâts passait inaperçu.
-- (T-S1-12) Pas de hash de référence versionné (`tests/golden/`) : la comparaison entre systèmes se fait dans la même CI.
-  Un golden détecterait en plus une dérive d'un commit à l'autre ; à décider (T-S1-13 ou clôture de S1).
-- (T-S1-12) Taille : ~490 lignes ajoutées (dont 161 dans les deux scripts neufs et 34 de note) ; 5 fichiers de code, test ou CI existants modifiés (`ToyWorld.cs`, `Program.cs`,
-  `tools/check`, `ci.yml`, `tools/check-ci.sh`) + documentation (`CLAUDE.md`, `tools/Headless/CLAUDE.md`, `HANDOFF.md`,
-  `docs/sprints/S1.md`), au-delà de 6 fichiers si on compte la documentation. Le job Windows n'a pas encore tourné.
-- (T-S1-13) Emplacement : option par défaut du brief, `tests/perf/baseline.<plateforme>.json`, où « plateforme » = machine
-  (système, architecture, modèle et nombre de processeurs) : une durée ne se compare qu'à la même machine. Les runners CI
-  changent de processeur : sans référence pour eux, la comparaison est sautée (message, code 0). Le vrai contrôle se fait
-  sur la machine qui a une référence ; la nocturne à référence fixe (ch. 15, T-S38-01) et la machine de référence (ch. 15)
-  restent à décider. Si un runner tombe sur le même processeur que le conteneur, il sera comparé (risque de faux rouge).
-- (T-S1-13) Mesure = meilleure durée de N parties courtes dans un même processus (`bench --repeat`), et non la médiane
-  glissante du ch. 15 : sur le conteneur, d'un processus à l'autre, une partie longue varie de ±15 % (seuil de 10 %
-  inutilisable) ; le minimum de 15 parties courtes varie de ±3 à 5 %. Build Debug (celui de `tools/check`), pas Release.
-- (T-S1-13) Pas de dépassement automatique : un gain ne réécrit pas la référence ; `tools/perf.py --update` à la main, dans
-  la PR qui explique le gain ou le changement de hash (la référence est traitée comme un golden). Seuil (10 %) dans
-  `tests/perf/scenarios.json`, pas dans le code. Banc en Python (comme `validate-data.py`, `check-licences.py`), pas en NUnit.
-- (T-S1-13) Seule la simulation jouet est mesurée (aucun autre système n'existe). Débits de `StateHasher` et du lecteur JSON
-  (« banc T-S1-13 » dans les mesures de T-S1-04 et T-S1-07) non mesurés : à ajouter comme scénarios quand un verbe les expose.
-- (Clôture S1) `--reload-at` ajouté à `hash` (et non un verbe `snapshot` à fichier) : le snapshot reste en mémoire ;
-  preuve du format par aller-retour, pas d'un fichier relu par un autre processus. Option ignorée si K ≥ ticks.
-- (Clôture S1) « 100 exécutions » sur 100 000 entités mais 10 ticks chacune (~1 min) ; le critère 2 accepte le dernier job
-  CI de comparaison terminé (pas forcément celui du commit testé) et devient un écart non bloquant si GitHub est injoignable.
-- (Clôture S1) Clôture commitée sur la branche de T-S1-13 (une seule PR pour les deux) plutôt que sur une branche à part.
-- (T-S1-13) Taille : ~360 lignes ajoutées ; 5 fichiers existants modifiés (`Program.cs`, `tools/check`, `CLAUDE.md`,
-  `tools/Headless/CLAUDE.md`, `HANDOFF.md`) + `docs/sprints/S1.md` (statut) ; `tests/perf/.gitkeep` supprimé (dossier non vide).
 
-- (T-S2-01) Bornes 512 et 1 024 en constantes de `TacticalMap` (contrainte technique de la roadmap, pas une valeur
-  de jeu) ; cartes rectangulaires admises (chaque côté dans les bornes), aucune puissance de deux imposée.
-- (T-S2-01) `blockers` sur un octet, deux bits définis (`Movement`, `Vision`) d'après les drapeaux des décors de T-S2-02 ;
-  les bits 2 à 7 sont libres. `ushort` si plus de 8 obstacles distincts apparaissent.
-- (T-S2-01) Hauteur en `int` (centimètres) : un `short` plafonnerait à 327 m. Carte neuve : plate, herbe, sèche.
-- (T-S2-01) `SetGround` refuse un sol inconnu ; les `Span` ne contrôlent rien (boucles chaudes). Pas de snapshot ni de
-  hash de la carte dans ce ticket : hash de carte en T-S2-08, état modifiable (humidité, obstacles) au snapshot plus tard.
 - (S2) Le ch. 6 est cité comme source du brief S2 (S1 citait le ch. 5).
-- (T-S2-02) Toutes les valeurs des décors et bâtiments (points de vie, hauteurs, emprises) sont des calibrages provisoires
-  marqués `incertain`, `sources` vide : 100 % `incertain` dans ce domaine, à sourcer ou équilibrer avant une release
-  (seuil de 15 %, ADR-004). Champs `certainty` + `sources` par entrée, d'après l'ADR-004 (aucune donnée antérieure).
-- (T-S2-02) Orientation en `Fix` radians dans [0, 2π) (convention de `FixMath`), position en `FVec2` mètres ; hauteur
-  des décors en centimètres comme `TacticalMap`. Un décor n'est jamais retiré : à 0 point de vie, il est détruit.
-- (T-S2-02) Segments sans géométrie : un segment = nature, niveau, points de vie, fenêtres ; le bâtiment a une emprise
-  rectangulaire (largeur, profondeur). Géométrie des murs (pour la vue et la couverture) à ajouter avec T-S2-04 si besoin.
-  Fenêtre = point (x, y) local en cm sur un mur ; le niveau est celui du mur. Fenêtres utilisables = murs non détruits.
-- (T-S2-02) Couverture, hauteur et drapeaux lus sur le type : un décor détruit garde ceux de son type (règle de jeu
-  de l'épave à fixer avec la destruction, S5 ou T-S2-04). Les décors ne remplissent pas encore `TacticalMap.Blockers`
-  (rastérisation : T-S2-03/T-S2-04).
-- (T-S2-02) Identifiants `prop.<nom>` et `building.<nom>`, sans pays (les décors ne sont pas nationaux).
-- (T-S2-02) Le loader refuse aussi ce que le schéma refuse (bornes, nature de segment) : un mod chargé sans
-  `validate-data` échoue quand même avec `fichier:ligne`. Clés inconnues : seul le schéma les refuse.
-- (T-S2-02) Taille : ~1 240 lignes neuves, dont ~530 de code, ~340 de tests et ~370 de données, schémas et
-  localisation : au-delà des 800 lignes, à cause des données (inhérent au ticket « données dans `data/base/props/` »).
-  Découpage possible si refusé : données à part (`data`) et code (`feat`).
 
-- (T-S2-03) Climat et saison sont des étiquettes du profil : leurs effets (neige, roche, boue) passent par les seuils
-  `snow_line_cm`, `rock_line_cm`, `mud_wetness` et l'humidité de chaque profil, pas par une table climat × saison.
-- (T-S2-03) « Densité de bois » lue comme part de la surface totale de la carte couverte de bois (masque par cellule),
-  pas comme nombre d'arbres ; ±5 % lu en relatif (15 % demandés → 14,25 à 15,75 %). Le masque est obtenu par quantile
-  exact d'un bruit ; Poisson ne sert qu'à poser les arbres dedans. Le bruit des bois reprend la longueur d'onde du relief.
-- (T-S2-03) Le générateur rend des listes (arbres, maisons, points d'intérêt, apparitions, fortifications) en indices de
-  cellule, pas des `PropLayer`/`BuildingLayer` : choisir le type de décor ou de bâtiment et poser les obstacles par
-  cellule relève de T-S2-04/T-S2-08. Le calque `blockers` reste vide.
-- (T-S2-03) Deux points d'apparition (ouest et est, au milieu du bord, cellule sèche la plus proche) ; fortifications
-  = positions tirées hors routes, villages et bois ; points d'intérêt = centres de villages + entrées de route sur les
-  bords (ouest, est, sud, nord à tour de rôle). Routes : chaque point relié au plus proche déjà relié.
-- (T-S2-03) Constantes d'algorithme gardées dans le code (pas des valeurs de jeu) : 64 tentatives de placement, coupe des
-  parcelles entre 2/5 et 3/5, √2 ≈ 1414/1000, pente d'1 cm de l'inondation prioritaire. Tous les coûts, tailles et
-  seuils sont dans le profil.
-- (T-S2-03) « 512×512 sous 1,5 s en ligne de commande » vérifié par un test NUnit (~0,3 s par carte) : pas de verbe
-  Headless de génération avant `bake-map` (T-S2-08). `tools/check` lance 3 graines par profil ; le critère complet
-  (`MAP_SEEDS=50`) est pour `tools/test-sprint-s2.sh` à la clôture.
-- (T-S2-03) Taille : ~1 420 lignes neuves (dont ~150 de données et ~290 de tests), découpées en deux commits de moins de
-  800 lignes (parties a et b) sur la même branche ; une PR par partie si l'on veut s'en tenir à la règle.
-- (T-S2-04) Un bâtiment bloque vue et passage et donne une couverture lourde sur toute son emprise tant qu'un mur du
-  rez-de-chaussée tient (garnison à l'abri) ; l'emprise entière tombe avec le dernier mur du rez. Aucune donnée ajoutée :
-  `CoverLevel.Heavy` est une catégorie, pas un chiffre. Couverture directionnelle (ch. 5.3) : plus tard, avec le tir.
-- (T-S2-04) « Obstacles à la vue » = masque `BlockerFlags.Vision` par cellule, sans hauteur d'obstacle : la ligne de vue
-  (S3+) combinera ce masque et la hauteur du terrain. Ajouter une hauteur d'obstacle quand la vision la demandera.
-- (T-S2-04) Un décor occupe la seule cellule de sa position (pas d'emprise : les types n'en ont pas). Les arbres et
-  maisons de `GeneratedMap` ne sont pas encore posés en `PropLayer`/`BuildingLayer` : choisir le type de décor d'un
-  arbre est une question de données, à régler avec `bake-map` (T-S2-08) ou avant les calques de debug (T-S2-07).
-- (T-S2-04) Le marquage des zones sales est à la charge de l'appelant (pas de rappel depuis `PropLayer`) : couplage
-  minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Pièges rencontrés et règles ajoutées à CLAUDE.md
 - (T-S1-06) Sabotage par copie `.bak` puis `mv` : la date d'origine revient, la compilation incrémentale garde le binaire
