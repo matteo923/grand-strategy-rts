@@ -37,11 +37,17 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
   Uid attribués de 1 en 1, jamais réutilisés ; un mort n'est jamais retiré (indice stable, uid croissants : `IndexOf`
   par dichotomie). Points de vie et rôle fournis par l'appelant (aucune valeur de jeu). `Save`/`Load`, `WriteHash`.
   Valeurs de `Posture` et `SoldierState` stables ; mort définitif.
+- Mouvement (`Units/SoldierMovement`, `MovementRules`, `Gait`, T-S3-02) : vitesses (m/s, par posture et allure),
+  multiplicateurs de sol, bois dense (masque du générateur), pente forte (seuil franc), rôle lourd et séparation dans
+  `data/base/units/movement.json` ; rôles dans `data/base/units/roles.json` (rôle d'un soldat = rang du registre). Vitesse
+  = base × sol × bois × pente × rôle, lue à la cellule de départ, divisée par `TicksPerSecond` (20). Une cellule
+  infranchissable (multiplicateur de sol nul, obstacle au passage des calques dérivés, hors carte) n'est jamais entrée.
 - Boucles chaudes : passer par les `Span` (`Heights`, `Grounds`…), pas par `GetX`/`SetX` qui vérifient les bornes.
 - Format de carte (`MapGen/TacticalMapFile`, T-S2-08) : `.tmap` = `TMAP`, longueur, en-tête JSON, bloc binaire
   little-endian (disposition sur la classe). Toute modification de la disposition ou de `GeneratedMap` impose une
   nouvelle `FormatVersion` ; tout changement du générateur change le golden `tests/golden/map_hashes.json` (à expliquer).
-- (à compléter : ordre des systèmes)
+- Ordre des systèmes par tick (à compléter à chaque système) : 1) `SoldierMovement.Step` : avance de chaque soldat
+  vivant par indice croissant, puis séparation (poussées sommées en Jacobi, appliquées si la cellule est franchissable).
 
 ## Pièges connus
 - Ordre des systèmes par tick fixe et documenté ; zéro allocation par tick ; budget 8 ms par tick.

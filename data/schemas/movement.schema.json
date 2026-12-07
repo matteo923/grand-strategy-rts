@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "movement.schema.json",
+  "title": "Mouvement des fantassins (T-S3-02)",
+  "description": "Vitesses par allure et posture, multiplicateurs de terrain (sol, bois dense, pente forte), rôle lourd, séparation entre soldats. Vitesse effective = vitesse de base × sol × bois × pente × rôle. Valeurs de départ de la roadmap (ch. 6), sans source historique : certainty incertain (ADR-004).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["speeds_mps", "grounds", "dense_wood_multiplier", "steep_slope", "heavy_role_multiplier", "separation", "certainty", "sources"],
+  "properties": {
+    "speeds_mps": {"type": "object", "additionalProperties": false, "required": ["walk", "run", "crouched", "prone"], "description": "Vitesses de base sur terrain neutre (multiplicateur 1).", "properties": {"walk": {"type": "number", "minimum": 0, "maximum": 20, "description": "Marche, debout."}, "run": {"type": "number", "minimum": 0, "maximum": 20, "description": "Course, debout."}, "crouched": {"type": "number", "minimum": 0, "maximum": 20, "description": "Accroupi."}, "prone": {"type": "number", "minimum": 0, "maximum": 20, "description": "Rampant, couché."}}},
+    "grounds": {"type": "array", "minItems": 1, "description": "Multiplicateur par type de sol (les 9 de GroundType, chacun une fois) ; 0 = infranchissable à pied.", "items": {"type": "object", "additionalProperties": false, "required": ["ground", "multiplier"], "description": "Sol.", "properties": {"ground": {"enum": ["grass", "road", "mud", "snow", "sand", "rock", "shallow_water", "deep_water", "cobblestone"], "description": "Type de sol."}, "multiplier": {"type": "number", "minimum": 0, "maximum": 1, "description": "Multiplicateur de vitesse."}}}},
+    "dense_wood_multiplier": {"type": "number", "minimum": 0, "maximum": 1, "description": "Cellule du masque des bois du générateur (bois dense)."},
+    "steep_slope": {"type": "object", "additionalProperties": false, "required": ["above_percent", "multiplier"], "description": "Pente forte : seuil franc, multiplicateur appliqué au-delà du seuil (strictement).", "properties": {"above_percent": {"type": "integer", "minimum": 0, "description": "Seuil de pente, en %."}, "multiplier": {"type": "number", "minimum": 0, "maximum": 1, "description": "Multiplicateur de vitesse."}}},
+    "heavy_role_multiplier": {"type": "number", "minimum": 0, "maximum": 1, "description": "Rôle lourd (heavy dans roles.json), par exemple mitrailleur."},
+    "separation": {"type": "object", "additionalProperties": false, "required": ["radius_m", "push_fraction", "sidestep_fraction"], "description": "Pas d'évitement : deux soldats à moins de deux rayons s'écartent chacun de push_fraction de la moitié du chevauchement, par tick, plus un pas de côté.", "properties": {"radius_m": {"type": "number", "minimum": 0.05, "maximum": 2, "description": "Rayon d'un soldat, en m."}, "push_fraction": {"type": "number", "minimum": 0, "maximum": 1, "description": "Part du chevauchement corrigée par tick."}, "sidestep_fraction": {"type": "number", "minimum": 0, "maximum": 1, "description": "Pas de côté ajouté au recul (en part du recul, perpendiculaire) quand l'un des deux soldats se déplace : deux soldats face à face se contournent."}}},
+    "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+    "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
+  }
+}

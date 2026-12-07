@@ -1,0 +1,8 @@
+{
+  "entries": [
+    {"id": "role.rifleman", "name": "role.rifleman.name", "heavy": false, "certainty": "incertain", "sources": []},
+    {"id": "role.squad_leader", "name": "role.squad_leader.name", "heavy": false, "certainty": "incertain", "sources": []},
+    {"id": "role.machine_gunner", "name": "role.machine_gunner.name", "heavy": true, "certainty": "incertain",
+     "sources": ["docs/design/roadmap.md (ch. 6, T-S3-02 : rôle lourd)"]}
+  ]
+}
