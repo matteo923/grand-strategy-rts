@@ -33,7 +33,10 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
   Réglages `data/base/render/debug_overlays.json` (`DebugOverlayStyle`). `Viewshed` et le coût de navigation sont
   provisoires (S3 les remplace) ; `OverlayScene` copie la carte générée, ne la modifie jamais.
 - Boucles chaudes : passer par les `Span` (`Heights`, `Grounds`…), pas par `GetX`/`SetX` qui vérifient les bornes.
-- (à compléter : ordre des systèmes, formats)
+- Format de carte (`MapGen/TacticalMapFile`, T-S2-08) : `.tmap` = `TMAP`, longueur, en-tête JSON, bloc binaire
+  little-endian (disposition sur la classe). Toute modification de la disposition ou de `GeneratedMap` impose une
+  nouvelle `FormatVersion` ; tout changement du générateur change le golden `tests/golden/map_hashes.json` (à expliquer).
+- (à compléter : ordre des systèmes)
 
 ## Pièges connus
 - Ordre des systèmes par tick fixe et documenté ; zéro allocation par tick ; budget 8 ms par tick.

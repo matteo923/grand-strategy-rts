@@ -10,6 +10,8 @@ Ligne de commande hors Unity (T-S1-08, T-S1-11). Règles générales :
   N parties, meilleure durée retenue, hash identique exigé) ; `hash --reload-at K` (clôture S1 : snapshot au tick K
   rechargé dans un monde neuf d'une autre graine). T-S2-07 : `export-overlay <calque> <png>` (`ExportOverlay`,
   `PngWriter` en C# pur, sans compression, nord en haut ; `--profile`, `--seed`, `--at X,Y`, `--dirty X,Y`, `--data`).
+  T-S2-08 : `bake-map <fichier.tmap>` (`BakeMap` : génère, écrit, relit et vérifie le hash de carte ; `--profile`,
+  `--seed`, `--data`).
   Les autres verbes arrivent avec
   leurs systèmes.
 

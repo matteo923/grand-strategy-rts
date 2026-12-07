@@ -1,0 +1,13 @@
+{
+  "source": "dotnet run --project tools/Headless -- bake-map <f.tmap> --profile <id> --seed <n> (champ map_hash), T-S2-08",
+  "maps": [
+    {"profile": "region_profile.plain", "seed": "0", "map_hash": "77b9bf9e7179bf50"},
+    {"profile": "region_profile.plain", "seed": "1", "map_hash": "d3dbe14cc392cdbb"},
+    {"profile": "region_profile.hilly", "seed": "0", "map_hash": "c08386e066ece898"},
+    {"profile": "region_profile.hilly", "seed": "1", "map_hash": "b34dd2a959caf8be"},
+    {"profile": "region_profile.urban", "seed": "0", "map_hash": "27021cd029c6ce44"},
+    {"profile": "region_profile.urban", "seed": "1", "map_hash": "ce963c2d29b01012"},
+    {"profile": "region_profile.mountain", "seed": "0", "map_hash": "e28475d97fc3c3b4"},
+    {"profile": "region_profile.mountain", "seed": "1", "map_hash": "87a73a0895350ab8"}
+  ]
+}
