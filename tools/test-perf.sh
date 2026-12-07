@@ -33,7 +33,9 @@ EOF
 grep -q 'tools/perf.py' tools/check || ko "tools/check : l'étape perf ne lance pas tools/perf.py"
 
 # 2. bench --repeat N : N parties dans le même processus, meilleure durée retenue, même hash que hash.
-dotnet build tools/Headless -warnaserror -v quiet -nologo >/dev/null || { echo "ÉCHEC : build de Tools.Headless"; exit 1; }
+# HEADLESS_COMPILE=1 : Tools.Headless vient d'être compilé (tools/check, étape build) ; pas de build concurrent.
+[ -n "${HEADLESS_COMPILE:-}" ] || dotnet build tools/Headless -warnaserror -v quiet -nologo >/dev/null \
+  || { echo "ÉCHEC : build de Tools.Headless"; exit 1; }
 dll=artifacts/bin/Tools.Headless/debug/Tools.Headless.dll
 th() { dotnet "$dll" "$@"; }
 petit=(--seed 7 --entities 1000 --ticks 50)
