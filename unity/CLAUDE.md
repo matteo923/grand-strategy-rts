@@ -74,12 +74,7 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
   F, C, T (armés), H, X (immédiats), Échap.
 
 ## Vue des soldats et démo de S3 (T-S3-07)
-- `Assets/Game.Presentation/Units/` (asmdef `Game.Presentation.Units`) : logique pure `TickFrames`, `SoldierAnimator`,
-  `SoldierPose`, `SoldierAnimState`, `SoldierViewStyle`, `DemoBattle`, compilée aussi par `tests/unit` ; composants Unity
-  `SoldierView` et `TacticalDemo` (exclus des tests). Réglages et disposition de la démo : `data/base/render/soldier_view.json`.
-- Interpolation : la bataille capture les soldats après chaque tick ; chaque image affiche `Frames.Sample(i, Alpha)`,
-  `Alpha` = `SimRunner.TickProgressMillionths` / 10^6 (un tick de retard). Animation : `SoldierAnimator.StepAll` une fois par
-  image, pose de capsule en fondu ; jamais rien d'écrit dans la simulation.
-- Scène `Assets/Scenes/Soldiers.unity` (créée par la capture si absente) : objet Carte avec `TerrainView`, `TerrainDemo`,
-  `TacticalDemo` ; `-captureSoldiersOut <png>`. En mode édition ni `Awake` ni `LateUpdate` : `SoldierView` crée ses
-  ressources au `Bind` et dessine par un `CommandBuffer` de la caméra (`Refresh`).
+- `Units/` (asmdef `Game.Presentation.Units`) : logique pure `TickFrames`, `SoldierAnimator`, `DemoBattle`… (testée par
+  `tests/unit`) ; composants `SoldierView`, `TacticalDemo`. Réglages : `data/base/render/soldier_view.json`. Chaque image :
+  `Frames.Sample(i, Alpha)` (un tick de retard) et `SoldierAnimator.StepAll`. Scène `Soldiers`, `-captureSoldiersOut <png>` ;
+  en mode édition ni `Awake` ni `LateUpdate` : ressources au `Bind`, dessin par `CommandBuffer` (`Refresh`).
