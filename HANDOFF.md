@@ -457,8 +457,10 @@
     sans Unity : artefact `captures` du run 47728262390 (`Terrain.png`).
 
 ## En cours
-- Sprint S2 clos ; à fusionner dans `main` : PR 15 (T-S2-01 à T-S2-07) puis T-S2-08 et la clôture
-  (`claude/determined-turing-4j80zq`, avance rapide sur `claude/pensive-meitner-6g1sp2`), dans cet ordre, après CI verte.
+- Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
+  valider ») ; T-S2-08, la clôture et le brief S3 dans une PR depuis `claude/determined-turing-4j80zq`, à fusionner
+  après CI verte.
+- Sprint S3 : brief `docs/sprints/S3.md` écrit (copie conforme, `tools/check-sprints.sh` vert) ; aucun ticket commencé.
 - Ancien état : T-S2-01 à T-S2-07 sur `claude/blissful-fermi-njrtxk` (fusion des branches `claude/determined-keller-fuw6nm`
   et `claude/beautiful-cray-6q5tqc`), pas de PR ouverte ; T-S2-08 sur
   `claude/pensive-meitner-6g1sp2` (avance rapide sur T-S2-07). Reste la clôture du sprint.
@@ -480,6 +482,10 @@
   registre T-S0-10) : un asset sous licence non commerciale bloquerait une sortie Steam.
 
 ## Décisions à valider par l'humain
+- (Clôture S2) PR 15 fusionnée par commit de fusion, pas « Rebase and merge » : GitHub la refusait (`rebaseable=false`,
+  la branche contient la fusion de T-S2-06). Les SHA de la pile restent donc ceux des branches, et la PR de clôture
+  s'applique sans conflit. Historique de `main` non linéaire à cet endroit.
+- (Clôture S2) Essai de F1 à F8 dans l'éditeur impossible dans le conteneur (pas d'Unity) : reste à faire à la main.
 - (Clôture S2) Critère « sous 1,5 s en ligne de commande » mesuré sur le processus `bake-map` entier (démarrage .NET,
   génération, écriture et relecture du `.tmap`), meilleure de 3 mesures par profil ; le test NUnit
   `Generate_512_SousUneSecondeEtDemie` mesure la génération seule.
@@ -1047,6 +1053,5 @@
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-Fusionner S2 dans `main` (PR 15, puis PR de T-S2-08 + clôture depuis `claude/determined-turing-4j80zq`), essayer F1 à F8
-dans l'éditeur, valider les décisions de S2. Puis sprint S3 : brief `docs/sprints/S3.md` (copie conforme de la roadmap,
-`tools/check-sprints.sh`) avant son premier ticket.
+Fusionner la PR de clôture S2 (T-S2-08, clôture, brief S3) après CI verte ; essayer F1 à F8 dans l'éditeur (scène
+`Terrain`). Puis T-S3-01 Entités, en partant de `main` à jour (lire `docs/sprints/S3.md`, « Héritage »).
