@@ -40,6 +40,7 @@ Toutes depuis la racine du dépôt. Celles marquées (à venir) arrivent avec le
 - Bancs d'essai (T-S1-13) : `tools/perf.py [--update]` (scénarios et référence JSON par machine dans `tests/perf/`,
   rouge au-delà de 10 % de régression ou si le hash change) ; test `tools/test-perf.sh`.
 - Critères du sprint S1 (clôture) : `tools/test-sprint-s1.sh` (~3 min, hors `tools/check`).
+- Critères du sprint S2 (clôture) : `tools/test-sprint-s2.sh` (~100 s, hors `tools/check` ; `MAP_SEEDS=N` élargit les graines).
 - Briefs de sprint : `tools/check-sprints.sh` (copie conforme de la roadmap, sections, tableau de statut).
 
 ## Architecture

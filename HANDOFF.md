@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-07, sprint S2 en cours (dernier ticket : T-S2-08)
+# HANDOFF : état au 2026-12-07, sprint S2 clos (clôture après T-S2-08), S3 à venir
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -438,8 +438,28 @@
     en-tête, graine 64 bits, corruption, sol inconnu, troncature, octet en trop, signature et version, JSON invalide,
     golden ; rouge : type absent puis golden absent) et section 4b de `tools/test-headless.sh`. Verts.
 
+- Clôture du sprint S2 (branche `claude/determined-turing-4j80zq`, avance rapide sur T-S2-08 `8c1125f`) :
+  - Bilan des tickets : T-S2-01 à T-S2-08 tous faits (un commit ou plus chacun, tests NUnit par ticket : `TacticalMapTests`,
+    `PropDataTests` + `PropLayerTests`, `MapGeneratorTests`, `DerivedLayersTests`, `TerrainRenderTests`,
+    `RtsCameraControllerTests`, `DebugOverlayTests`, `TacticalMapFileTests`). **Aucun n'est dans `main`** : T-S2-01 à
+    T-S2-07 attendent dans la PR 15 (ouverte, `claude/blissful-fermi-njrtxk`), T-S2-08 sur `claude/pensive-meitner-6g1sp2`
+    sans PR. CI verte sur la pile complète (run 47728262390, `8c1125f`, capture `Terrain.png` comprise).
+  - Test d'acceptation du sprint : `tools/test-sprint-s2.sh` (écrit d'après la roadmap ; ~100 s ; hors `tools/check`).
+    Vert : 1. même graine, même hash (4 profils × 3 graines, deux processus, `.tmap` identiques octet pour octet, 8 golden
+    égaux) ; 2. 50 graines × 4 profils, 0 carte invalide (`MAP_SEEDS=50`, 200 cartes, 48 s ; sabotage de la tolérance
+    des bois → rouge) ; 3. `bake-map` 512×512, processus complet mesuré de l'extérieur : pire profil 446 ms (< 1 500) ;
+    objectif : 8 calques `export-overlay` PNG 512×512 valides ; capture Unity `Terrain.png` validée par le job CI `unity`.
+  - Démo (< 3 min) : 1) `tools/test-sprint-s2.sh` (critères en direct) ; 2) `dotnet run --project tools/Headless --
+    export-overlay height h.png --profile region_profile.mountain --seed 1933` puis `cover`, `view --at 256,256`, ouvrir
+    les PNG ; 3) `bake-map m.tmap --profile region_profile.urban --seed 1933` deux fois : même `map_hash` ; 4) Unity :
+    scène `Assets/Scenes/Terrain.unity` (créée si absente par `Capture.Run -captureTerrainOut …`, voir `unity/CLAUDE.md`),
+    Play : caméra clavier/bord d'écran/molette/rotation (`unity/CLAUDE.md`, « Caméra RTS »), F1 à F8 ;
+    sans Unity : artefact `captures` du run 47728262390 (`Terrain.png`).
+
 ## En cours
-- Sprint S2 : T-S2-01 à T-S2-07 sur `claude/blissful-fermi-njrtxk` (fusion des branches `claude/determined-keller-fuw6nm`
+- Sprint S2 clos ; à fusionner dans `main` : PR 15 (T-S2-01 à T-S2-07) puis T-S2-08 et la clôture
+  (`claude/determined-turing-4j80zq`, avance rapide sur `claude/pensive-meitner-6g1sp2`), dans cet ordre, après CI verte.
+- Ancien état : T-S2-01 à T-S2-07 sur `claude/blissful-fermi-njrtxk` (fusion des branches `claude/determined-keller-fuw6nm`
   et `claude/beautiful-cray-6q5tqc`), pas de PR ouverte ; T-S2-08 sur
   `claude/pensive-meitner-6g1sp2` (avance rapide sur T-S2-07). Reste la clôture du sprint.
 - Historique : T-S2-01 fait sur `claude/nice-tesla-zb62bv`, T-S2-02 sur `claude/relaxed-lamport-yg6pui` (qui contient
@@ -460,6 +480,13 @@
   registre T-S0-10) : un asset sous licence non commerciale bloquerait une sortie Steam.
 
 ## Décisions à valider par l'humain
+- (Clôture S2) Critère « sous 1,5 s en ligne de commande » mesuré sur le processus `bake-map` entier (démarrage .NET,
+  génération, écriture et relecture du `.tmap`), meilleure de 3 mesures par profil ; le test NUnit
+  `Generate_512_SousUneSecondeEtDemie` mesure la génération seule.
+- (Clôture S2) Critère 2 réutilise le validateur `MapGeneratorTests.Invalid` (T-S2-03) avec `MAP_SEEDS=50` plutôt qu'un
+  second validateur : un seul endroit pour les règles de validité ; graines 1 à 50.
+- (Clôture S2) Preuve Unity = dernier job CI ayant l'étape « Capture Terrain » ; vérification manuelle de F1 à F8 dans
+  l'éditeur toujours due (Unity absent du conteneur).
 - (T-S2-08) Le `.tmap` stocke la `GeneratedMap` (calques + listes en indices de cellule), pas de `PropLayer`/`BuildingLayer` :
   les types de décors des arbres et maisons ne sont pas encore choisis (voir T-S2-04). Version 2 du format quand ils le seront.
 - (T-S2-08) Hash de carte = `GeneratedMap.ComputeHash` existant (profil, graine, taille, calques, listes), sans le format :
@@ -872,6 +899,10 @@
   reste vert en silence ; `[Property]` est ambigu avec `NUnit.Framework.PropertyAttribute`.
 
 ## Règles proposées pour CLAUDE.md (à valider, non appliquées)
+- (Clôture S2) Méthode : « Un sprint n'est clos que fusionné : la clôture vérifie que chaque ticket est dans `main`
+  (`git log origin/main`), sinon elle part de la pointe de la pile et nomme les PR à fusionner. »
+- (Clôture S2) Piège : « Les tests coûteux sont paramétrés par variable d'environnement (`MAP_SEEDS`) : rapides dans
+  `tools/check`, complets dans `tools/test-sprint-sxx.sh`. »
 - (T-S2-05) Piège : code Unity vérifiable sans Unity en le compilant contre le paquet NuGet `UnityEngine.Modules`
   (projet jetable hors dépôt, `netstandard2.1`, C# 9).
 - Méthode : « Clôture de sprint : `tools/test-sprint-sxx.sh` reprend mot pour mot les tests d'acceptation du sprint ;
@@ -886,6 +917,10 @@
 - Piège (S0), à fusionner avec la ligne existante sur le SDK : « `apt-get update` avant `apt-get install -y dotnet-sdk-8.0`. »
 
 ## Dette connue
+- (Clôture S2) Sprint S2 hors de `main` (PR 15 ouverte, T-S2-08 et clôture sans PR) : rien n'est livré tant que ce n'est pas
+  fusionné ; les branches de S3 doivent partir de `main` après la fusion.
+- (Clôture S2) `tools/check` à 126 s (budget 180 s, ch. 16 : « moins de 2 min ») : dépassé de peu ; 64 s de tests.
+- (Clôture S2) Référence des bancs absente pour cette machine du conteneur (`perf : comparaison sautée`).
 - (T-S2-07) `DebugOverlayView` non essayé dans l'éditeur (Unity absent du conteneur ; compilé contre `UnityEngine.Modules`
   2021.3.33 hors dépôt) : à vérifier à la main (F1 à F8 sur la scène `Terrain`), démo à enregistrer.
 - (T-S2-07) Vue F7 : rayons tracés jusqu'au sol (cible de hauteur nulle) ; les arbres isolés coupent beaucoup de rayons.
@@ -929,6 +964,10 @@
   et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
 
 ## Mesures
+- Clôture S2 : `tools/check` 126 s (données 12, dépôt 1, formatage 34, build 2, tests 64, déterminisme 10, perf 3) ;
+  459 NUnit + 23 FsCheck. `tools/test-sprint-s2.sh` 97 s. `bake-map` 512×512 (processus complet) : plaine 364 ms,
+  vallonné 430, urbain 367, montagne 446. 50 graines × 4 profils : 48 s. Bancs : `jouet_100k` 3,97 ms par tick,
+  `jouet_combat` 0,68 ms.
 - T-S2-07 : `tools/check` 125 s ; 15 NUnit ajoutés (448 au total) + 23 FsCheck ; `test-headless.sh` +30 contrôles.
   `export-overlay` 512×512 : < 1 s par calque (génération comprise), PNG de 787 072 octets.
 - T-S2-06 : `tools/check` 86 s ; 321 NUnit (+17) + 23 FsCheck. ~560 lignes neuves (10 fichiers), 3 fichiers existants
@@ -1000,6 +1039,7 @@
   `… -- replay record|verify <fichier>` ; `tools/test-headless.sh` (~7 s). Option `--threads N` (T-S1-12).
 - `tools/determinisme.sh [--threads N]` (harnais, ~7 s, après build) ; `tools/test-determinisme.sh` (~25 s).
 - `tools/perf.py [--update]` (bancs d'essai, ~5 s, après build) ; `tools/test-perf.sh` (~10 s). `bench --repeat N`.
+- `tools/test-sprint-s2.sh` (critères du sprint S2, ~100 s ; `MAP_SEEDS=N` pour `MapGeneratorTests`).
 - `tools/test-sprint-s1.sh` (critères du sprint S1, ~3 min) ; `hash --reload-at K` (snapshot rechargé au tick K).
 - `dotnet run --project tools/Headless -- export-overlay <grid|height|slope|navigation|cover|blockers|view|dirty> <png>
   [--profile ID] [--seed N] [--at X,Y] [--dirty X,Y]` (T-S2-07, < 1 s par calque).
@@ -1007,5 +1047,6 @@
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-Clôture du sprint S2 : `tools/test-sprint-s2.sh` (50 graines × 4 profils avec `MAP_SEEDS=50`, génération < 1,5 s via
-`bake-map`, même graine même hash via le golden), démo, PR de S2 (T-S2-01 à T-S2-08) ; valider les décisions de S2.
+Fusionner S2 dans `main` (PR 15, puis PR de T-S2-08 + clôture depuis `claude/determined-turing-4j80zq`), essayer F1 à F8
+dans l'éditeur, valider les décisions de S2. Puis sprint S3 : brief `docs/sprints/S3.md` (copie conforme de la roadmap,
+`tools/check-sprints.sh`) avant son premier ticket.
