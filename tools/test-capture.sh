@@ -152,6 +152,22 @@ else:
         ko(f"job unity : {tout} n'est pas publié (actions/upload-artifact)")
 if not os.path.isfile("unity/Assets/Game.Presentation/Terrain/TerrainDemo.cs"):
     ko("unity/Assets/Game.Presentation/Terrain/TerrainDemo.cs absent")
+# T-S3-07 : la démo de S3 (40 soldats sur la carte, scène Soldiers) est capturée, vérifiée et publiée de même.
+if src:
+    for what, pat in {"scène Soldiers": r'"Assets/Scenes/Soldiers\.unity"', "argument -captureSoldiersOut": r'"-captureSoldiersOut"',
+                      "construction de la démo avant le rendu": r"TacticalDemo\b"}.items():
+        if not re.search(pat, src): ko(f"{cs} : {what} absent ({pat})")
+t = re.search(r"-captureSoldiersOut\s+(\S+)", cp)
+if not t:
+    ko("job unity : -captureSoldiersOut absent")
+else:
+    sout = os.path.normpath(os.path.join("unity", t.group(1)))
+    runs = "\n".join(s.get("run", "") for s in steps)
+    if not re.search(rf"tools/check-png\.py {re.escape(sout)}\b", runs):
+        ko(f"job unity : tools/check-png.py {sout} absent")
+    up = [s for s in steps if str(s.get("uses", "")).startswith("actions/upload-artifact@")]
+    if not any(sout in str((s.get("with") or {}).get("path", "")) for s in up):
+        ko(f"job unity : {sout} n'est pas publié (actions/upload-artifact)")
 for e in errs: print("ÉCHEC : " + e)
 sys.exit(1 if errs else 0)
 PY

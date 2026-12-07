@@ -2,7 +2,8 @@
   "name": "Game.Presentation.Editor",
   "rootNamespace": "Game.Presentation.EditorTools",
   "references": [
-    "Game.Presentation"
+    "Game.Presentation",
+    "Game.Presentation.Units"
   ],
   "includePlatforms": [
     "Editor"

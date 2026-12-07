@@ -24,6 +24,16 @@ namespace Game.Presentation.Terrain
         [SerializeField] private string _profileId = "region_profile.hilly";
         [SerializeField] private long _seed = 1933;
 
+        /// <summary>Carte affichée (après <see cref="Build"/>), partagée avec la bataille de démo (T-S3-07).</summary>
+        public GeneratedMap Map { get; private set; }
+
+        /// <summary>Profil et graine de la carte, avant <see cref="Build"/> (la démo tactique les lit dans <c>data/</c>).</summary>
+        public void Configure(string profileId, long seed)
+        {
+            _profileId = profileId;
+            _seed = seed;
+        }
+
         private void Start()
         {
             if (!GetComponent<TerrainView>().IsReady)
@@ -40,6 +50,7 @@ namespace Game.Presentation.Terrain
             TerrainStyle style = TerrainStyle.Load(reader, Read("base/render/terrain_style.json", out string s), s);
             DataRegistry<PropDefinition> props = PropDefinition.Load(reader, Read("base/props/props.json", out string d), d);
             GeneratedMap map = MapGenerator.Generate(profiles[profiles.IndexOf(_profileId)], unchecked((ulong)_seed));
+            Map = map;
             if (camera != null)
             {
                 Frame(camera, map);

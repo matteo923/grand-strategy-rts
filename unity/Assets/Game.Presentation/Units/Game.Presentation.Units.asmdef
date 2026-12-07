@@ -1,0 +1,22 @@
+{
+  "name": "Game.Presentation.Units",
+  "rootNamespace": "Game.Presentation.Units",
+  "references": [
+    "Core.Data",
+    "Core.Math",
+    "Core.Sim",
+    "Sim.Tactical",
+    "Game.Presentation",
+    "Game.Presentation.Cameras",
+    "Game.Presentation.Selection"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

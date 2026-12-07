@@ -6,9 +6,11 @@
 // Il faut un périphérique graphique : pas de -nographics (sous Linux sans écran : xvfb-run).
 // Vérification du PNG produit : tools/check-png.py ; test d'acceptation : tools/test-capture.sh.
 // T-S2-05 : [-captureTerrainOut Build/Captures/Terrain.png] capture en plus la scène Terrain (carte générée et rendue).
+// T-S3-07 : [-captureSoldiersOut Build/Captures/Soldiers.png] capture en plus la scène Soldiers (démo de S3, 40 soldats).
 using System;
 using System.IO;
 using Game.Presentation.Terrain;
+using Game.Presentation.Units;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -21,6 +23,7 @@ namespace Game.Presentation.EditorTools
     {
         public const string BootstrapScenePath = "Assets/Scenes/Bootstrap.unity";
         public const string TerrainScenePath = "Assets/Scenes/Terrain.unity";
+        public const string SoldiersScenePath = "Assets/Scenes/Soldiers.unity";
         public const string Marker = "CAPTURE OK";
 
         // Résolution par défaut de l'outil (pas une valeur de jeu) : 720p, lisible en revue de PR.
@@ -60,7 +63,11 @@ namespace Game.Presentation.EditorTools
             }
             else if (scenePath == TerrainScenePath)
             {
-                EnsureTerrainScene();
+                EnsureMapScene(TerrainScenePath, typeof(TerrainView), typeof(TerrainDemo));
+            }
+            else if (scenePath == SoldiersScenePath)
+            {
+                EnsureMapScene(SoldiersScenePath, typeof(TerrainView), typeof(TerrainDemo), typeof(TacticalDemo));
             }
 
             EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
@@ -71,9 +78,19 @@ namespace Game.Presentation.EditorTools
             }
 
             // T-S2-05 : rien ne tourne en mode édition ; la carte est générée et ses maillages envoyés avant le rendu.
-            foreach (TerrainDemo demo in Object.FindObjectsByType<TerrainDemo>(FindObjectsSortMode.None))
+            // T-S3-07 : la démo tactique génère la carte elle-même (profil et graine de ses données), puis les soldats.
+            TacticalDemo[] tactical = Object.FindObjectsByType<TacticalDemo>(FindObjectsSortMode.None);
+            foreach (TacticalDemo demo in tactical)
             {
                 demo.Build(camera, true);
+                demo.FrameSoldiers(camera);
+            }
+            foreach (TerrainDemo demo in Object.FindObjectsByType<TerrainDemo>(FindObjectsSortMode.None))
+            {
+                if (tactical.Length == 0)
+                {
+                    demo.Build(camera, true);
+                }
             }
 
             byte[] png = Render(camera, width, height);
@@ -129,21 +146,22 @@ namespace Game.Presentation.EditorTools
             }
         }
 
-        // Scène Terrain du sprint S2 : caméra par défaut et un objet Carte (TerrainView + TerrainDemo). Créée si absente.
-        private static void EnsureTerrainScene()
+        // Scènes Terrain (S2) et Soldiers (S3) : caméra par défaut et un objet Carte portant les composants donnés.
+        // Créées si absentes.
+        private static void EnsureMapScene(string path, params Type[] components)
         {
-            if (File.Exists(TerrainScenePath))
+            if (File.Exists(path))
             {
                 return;
             }
 
-            Directory.CreateDirectory(Path.GetDirectoryName(TerrainScenePath));
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
-            var map = new GameObject("Carte", typeof(TerrainView), typeof(TerrainDemo));
+            var map = new GameObject("Carte", components);
             map.transform.position = Vector3.zero;
-            if (!EditorSceneManager.SaveScene(scene, TerrainScenePath))
+            if (!EditorSceneManager.SaveScene(scene, path))
             {
-                throw new InvalidOperationException($"Impossible d'écrire {TerrainScenePath}");
+                throw new InvalidOperationException($"Impossible d'écrire {path}");
             }
         }
 
@@ -161,6 +179,11 @@ namespace Game.Presentation.EditorTools
                 if (terrain != null)
                 {
                     CaptureScene(TerrainScenePath, terrain, width, height);
+                }
+                string soldiers = Argument("-captureSoldiersOut");
+                if (soldiers != null)
+                {
+                    CaptureScene(SoldiersScenePath, soldiers, width, height);
                 }
                 return true;
             }
