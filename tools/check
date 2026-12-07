@@ -11,6 +11,9 @@ export DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_SKIP_FIRST_TIME_EXPE
 budget_s=180
 sln=sim/Sim.sln
 debut=$SECONDS
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
+harnais=$tmp/harnais
 
 etape() { # etape <nom> <commande…> : lance une étape, s'arrête à la première erreur.
   local nom=$1 t0=$SECONDS
@@ -42,9 +45,28 @@ build() {
   dotnet build "$sln" -warnaserror --no-restore -v quiet -nologo
 }
 
+# Tests NUnit et tests de scripts en parallèle (budget de 180 s tenu sur les runners lents à 2 cœurs) ; les scripts
+# tournent avec la priorité la plus basse (nice 19) : NUnit et son test chronométré (Generate_512) gardent le processeur,
+# les scripts prennent le cœur qu'il laisse libre. Chaque sortie est recueillie puis imprimée dans l'ordre ; l'étape
+# échoue si l'un d'eux échoue. Tools.Headless vient d'être compilé (étape build) : HEADLESS_COMPILE=1 évite quatre
+# builds redondants et concurrents. test-determinisme.sh garde la sortie du harnais dans $harnais (étape determinisme).
+nunit() {
+  dotnet test "$sln" --no-build -v quiet -nologo
+}
 tests() {
-  dotnet test "$sln" --no-build -v quiet -nologo && tools/test-validate-data.sh && tools/test-headless.sh \
-    && tools/test-determinisme.sh && tools/test-perf.sh
+  local d i rc=0 cmds=(nunit "nice -n 19 tools/test-validate-data.sh" "nice -n 19 tools/test-headless.sh"
+    "nice -n 19 tools/test-determinisme.sh" "nice -n 19 tools/test-perf.sh")
+  d=$(mktemp -d -p "$tmp") || return 1
+  for i in "${!cmds[@]}"; do
+    # shellcheck disable=SC2086 # découpage voulu de « nice -n 19 <script> »
+    (HEADLESS_COMPILE=1 DETERMINISME_SORTIE=$harnais ${cmds[i]} >"$d/$i.log" 2>&1; echo $? >"$d/$i.rc") &
+  done
+  wait
+  for i in "${!cmds[@]}"; do
+    cat "$d/$i.log"
+    [ "$(cat "$d/$i.rc" 2>/dev/null)" = 0 ] || { echo "   échec : ${cmds[i]}"; rc=1; }
+  done
+  return $rc
 }
 
 # Déterminisme (T-S0-05) : la compilation des assemblies de simulation est reproductible octet par octet.
@@ -57,15 +79,27 @@ empreintes() {
   done
   [ $n -gt 0 ] || { echo "aucune assembly de simulation trouvée"; return 1; }
 }
+# Seules les assemblies de simulation sont comparées : les recompilations se limitent à elles (filtre de solution
+# temporaire, mêmes projets que empreintes) ; les tests et Tools.Headless ne sont pas recompilés.
 recompiler() {
-  dotnet build "$sln" -warnaserror --no-restore --no-incremental -v quiet -nologo >/dev/null
+  local f p=()
+  for f in sim/*/*.csproj; do p+=("\"${f#sim/}\""); done
+  f=$(IFS=,; echo "${p[*]}")
+  printf '{"solution": {"path": "%s", "projects": [%s]}}\n' "$PWD/$sln" "$f" >"$tmp/sim.slnf"
+  dotnet build "$tmp/sim.slnf" -warnaserror --no-restore --no-incremental -v quiet -nologo >/dev/null
 }
 # T-S1-12 : harnais de déterminisme. La simulation jouet (dont 100 000 entités, graines fixes) jouée deux fois sans
 # parallélisme et une fois avec donne le même hash ; replays vérifiés d'un mode à l'autre. La comparaison entre
 # Windows et Linux se fait en CI (jobs hash et hash-comparaison).
+# Le harnais a déjà été joué deux fois (sortie identique exigée) par tools/test-determinisme.sh à l'étape tests, sur le
+# même build : sa sortie est reprise de $harnais ; il n'est rejoué que si elle manque.
 simulation() {
   local lignes
-  lignes=$(tools/determinisme.sh) || return 1
+  if [ -s "$harnais" ]; then
+    lignes=$(cat "$harnais")
+  else
+    lignes=$(tools/determinisme.sh) || return 1
+  fi
   sed 's/^/   simulation jouet : /' <<<"$lignes"
 }
 determinisme() {

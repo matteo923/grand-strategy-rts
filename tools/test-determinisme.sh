@@ -12,7 +12,9 @@ trap 'rm -rf "$tmp"' EXIT
 echecs=0
 ko() { echo "ÉCHEC : $*"; echecs=$((echecs + 1)); }
 
-dotnet build tools/Headless -warnaserror -v quiet -nologo >/dev/null || { echo "ÉCHEC : build de Tools.Headless"; exit 1; }
+# HEADLESS_COMPILE=1 : Tools.Headless vient d'être compilé (tools/check, étape build) ; pas de build concurrent.
+[ -n "${HEADLESS_COMPILE:-}" ] || dotnet build tools/Headless -warnaserror -v quiet -nologo >/dev/null \
+  || { echo "ÉCHEC : build de Tools.Headless"; exit 1; }
 dll=$(ls artifacts/bin/Tools.Headless/debug/Tools.Headless.dll 2>/dev/null) || { echo "ÉCHEC : Tools.Headless.dll absent"; exit 1; }
 th() { dotnet "$dll" "$@"; }
 champ() { python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(d[sys.argv[2]])' "$1" "$2" 2>/dev/null; }
@@ -70,6 +72,8 @@ usage "--threads sur validate-data" validate-data data --threads 2
 h1=$(tools/determinisme.sh 2>"$tmp/err") || ko "harnais rouge sur le dépôt : $(cat "$tmp/err")"
 h2=$(tools/determinisme.sh 2>/dev/null)
 [ -n "$h1" ] && [ "$h1" = "$h2" ] || ko "harnais : deux exécutions impriment des lignes différentes"
+# DETERMINISME_SORTIE=<fichier> : sortie du harnais gardée pour l'étape determinisme de tools/check (vert seulement).
+if [ -n "${DETERMINISME_SORTIE:-}" ] && [ -n "$h1" ] && [ "$h1" = "$h2" ]; then printf '%s\n' "$h1" >"$DETERMINISME_SORTIE"; fi
 grep -q $'\r' <<<"$h1" && ko "harnais : retour chariot dans la sortie"
 grep -vqE '^seed=[0-9]+ entities=[0-9]+ ticks=[0-9]+ hash=[0-9a-f]{16}$' <<<"$h1" && ko "harnais : ligne mal formée ($h1)"
 grep -qE '^seed=1933 entities=100000 ' <<<"$h1" || ko "harnais : configuration du sprint absente ($h1)"
