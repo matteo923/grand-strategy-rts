@@ -1167,8 +1167,8 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
 - Piège (S0), à fusionner avec la ligne existante sur le SDK : « `apt-get update` avant `apt-get install -y dotnet-sdk-8.0`. »
 
 ## Dette connue
-- (T-S3-07) `tools/check` à 173 s (budget 180 s) : plus de marge ; à traiter avant la clôture S3 (tests de scripts en
-  parallèle, `MapGenerator` mis en cache entre fixtures : `DemoBattleTests` génère 7 cartes 512×512).
+- (T-S3-07) `tools/check` à 173-179 s (budget 180 s) : plus de marge, risque de rouge en CI ; à traiter avant la clôture
+  S3 (tests de scripts en parallèle, cartes générées mises en cache entre fixtures comme dans `DemoBattleTests`).
 - (T-S3-07) Vue des soldats jamais vue dans l'éditeur (Unity absent) : preuve par la capture CI `Soldiers.png` ; jeu à
   60 images/s, sélection et caméra sur la scène `Soldiers` à essayer à la main. `Capture.cs` non compilé hors Unity.
 - (T-S3-06) Interface jamais lancée dans Unity : il manque la scène qui assemble la simulation tactique et implémente
@@ -1227,7 +1227,8 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
 
 ## Mesures
-- T-S3-07 : `tools/check` 173 s (à froid, juste après l'installation du SDK ; budget 180 s) ; 17 NUnit ajoutés (593 au total). 60 images/s à 20 Hz : 80 ticks en 240 images, 0,020 m par image en marche
+- T-S3-07 : `tools/check` 173 s puis 179 s (deux passages ; budget 180 s) ; carte de `DemoBattleTests` ensuite mise en cache
+  (6 tests en ~1 s) ; 17 NUnit ajoutés (593 au total). 60 images/s à 20 Hz : 80 ticks en 240 images, 0,020 m par image en marche
   établie (écart min/max < 2). Partie a : 8 fichiers neufs, 2 modifiés ; partie b : 6 fichiers neufs, 5 modifiés ; docs à part (HANDOFF, brief,
   `unity/CLAUDE.md`, note de session).
 - T-S3-06 : `tools/check` 153 s (à chaud, après installation du SDK) ; 14 NUnit ajoutés (576 au total). 8 fichiers neufs, 5

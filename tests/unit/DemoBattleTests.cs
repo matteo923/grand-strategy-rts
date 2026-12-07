@@ -9,6 +9,7 @@ using Core.Sim;
 using Game.Presentation.Selection;
 using Game.Presentation.Units;
 using NUnit.Framework;
+using Sim.Tactical.MapGen;
 using Sim.Tactical.Units;
 
 namespace Tests.Unit
@@ -40,7 +41,10 @@ namespace Tests.Unit
             return SoldierViewStyle.Load(Reader.Parse(File.ReadAllText(path), path), SoldierViewStyle.DefaultId);
         }
 
-        private static DemoBattle Battle() => DemoBattle.Create(Reader, ReadData, Style());
+        // Carte de la démo générée une fois (~0,4 s) puis partagée : la bataille ne modifie pas la carte.
+        private static readonly Lazy<GeneratedMap> DemoMap = new Lazy<GeneratedMap>(() => DemoBattle.Create(Reader, ReadData, Style()).Generated);
+
+        private static DemoBattle Battle() => DemoBattle.Create(Reader, ReadData, Style(), DemoMap.Value);
 
         private static Fix F(double v) => Fix.FromRaw((long)Math.Round(v * 4294967296.0));
 
@@ -58,7 +62,7 @@ namespace Tests.Unit
         [Test]
         public void Demo_FortySoldiersInFourSquads_OnWalkableGroundAndDeterministic()
         {
-            DemoBattle a = Battle();
+            DemoBattle a = DemoBattle.Create(Reader, ReadData, Style()); // carte générée ici : chemin complet depuis data/
             Assert.That(a.Soldiers.Count, Is.EqualTo(40));
             Assert.That(a.Formations.Count, Is.EqualTo(4));
             for (int s = 0; s < a.Soldiers.Count; s++)
