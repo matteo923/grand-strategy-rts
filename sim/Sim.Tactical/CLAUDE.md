@@ -46,8 +46,15 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
 - Format de carte (`MapGen/TacticalMapFile`, T-S2-08) : `.tmap` = `TMAP`, longueur, en-tête JSON, bloc binaire
   little-endian (disposition sur la classe). Toute modification de la disposition ou de `GeneratedMap` impose une
   nouvelle `FormatVersion` ; tout changement du générateur change le golden `tests/golden/map_hashes.json` (à expliquer).
-- Ordre des systèmes par tick (à compléter à chaque système) : 1) `SoldierMovement.Step` : avance de chaque soldat
-  vivant par indice croissant, puis séparation (poussées sommées en Jacobi, appliquées si la cellule est franchissable).
+- Navigation (`Navigation/`, sous-espace `Sim.Tactical.Navigation`, T-S3-03) : `NavGrid` (poids = ⌈100 / m⌉ du
+  multiplicateur de `MovementRules`, 0 = bloqué, pas 70/99, jamais de coin coupé ; régions par cluster 32×32 et leur
+  graphe ; `Rebuild()` à appeler après toute modification de carte ou de calques), `Navigator` (file FIFO tranchée,
+  budget compté en expansions dans `data/base/units/navigation.json`, jamais en temps réel ; A* octile dans un couloir de
+  régions, lissage, champ de flux pour les groupes au-delà du seuil, suivi et « débloquer »).
+- Ordre des systèmes par tick (à compléter à chaque système) : 1) `Navigator.Step` : file de demandes dans le budget, puis
+  suivi de chaque soldat par indice croissant (prochain point de passage donné au mouvement) ; 2) `SoldierMovement.Step` :
+  avance de chaque soldat vivant par indice croissant, puis séparation (poussées sommées en Jacobi, appliquées si la cellule
+  est franchissable).
 
 ## Pièges connus
 - Ordre des systèmes par tick fixe et documenté ; zéro allocation par tick ; budget 8 ms par tick.

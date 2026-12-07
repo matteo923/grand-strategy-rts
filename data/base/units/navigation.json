@@ -1,0 +1,13 @@
+{
+  "expansions_per_tick": 1000,
+  "heuristic_weight": 1.5,
+  "flow_field_above_members": 8,
+  "waypoint_reach_m": 0.5,
+  "stuck_ticks": 20,
+  "crowd_arrival_m": 2.0,
+  "certainty": "incertain",
+  "sources": [
+    "docs/design/roadmap.md (ch. 6, T-S3-03 : champ de flux au-delà de 8 destinations, budget de 0,5 ms par tick)",
+    "expansions_per_tick, heuristic_weight : calibrés sur le banc NavigationTests (p95 sous 0,5 ms) ; waypoint_reach_m, stuck_ticks, crowd_arrival_m : valeurs de conception"
+  ]
+}

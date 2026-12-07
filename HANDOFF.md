@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-07, sprint S3 en cours (dernier ticket : T-S3-02)
+# HANDOFF : état au 2026-12-07, sprint S3 en cours (dernier ticket : T-S3-03)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -479,13 +479,31 @@
     300 soldats qui se croisent (aucun chevauchement > 0,3 m plus d'une seconde), même hash sur deux exécutions et après
     snapshot, zéro allocation, 300 soldats < 1,5 ms. 2 sabotages (pente `>=`, pas de côté nul) → rouges.
 
+- T-S3-03 Navigation (branche `claude/compassionate-ritchie-ah2zkw`, avance rapide sur T-S3-02, un commit) :
+  - Données : `data/base/units/navigation.json` (+ schéma) : budget de la file en expansions par tick (1 000), poids de
+    l'heuristique (1,5), champ de flux au-delà de 8 membres, atteinte d'un point de passage (0,5 m), « débloquer » après
+    20 ticks immobile, arrivée en foule à 2 m. `incertain`, source roadmap ch. 6 + calibrage.
+  - `sim/Sim.Tactical/Navigation/` : `NavGrid` (poids = ⌈100 / m⌉, m = sol × bois × pente de `MovementRules`, 0 = bloqué ;
+    pas de 70 en droite, 99 en diagonale, pas de coin coupé ; régions = composantes connexes par cluster 32×32 et graphe des
+    régions ; `Rebuild`), `GridSearch` (A* octile reprenable restreint à un couloir de régions, Dijkstra inverse pour les
+    champs de flux, tableaux par génération), `RegionSearch` (A*/Dijkstra sur le graphe des régions), `Navigator` (file
+    FIFO tranchée : recherche abstraite → couloir = chemin abstrait + régions voisines → A* → lissage tranché ; groupes
+    de plus de 8 : un champ de flux sur l'union des couloirs ; suivi des points de passage vers `SoldierMovement`, état
+    « débloquer » ; `WriteHash`), `NavigationRules`, `PathStatus`.
+  - Tests d'acceptation `tests/unit/NavigationTests.cs` (14 cas, écrits d'abord ; non compilables tant que les types
+    manquaient, puis verts) : données, poids, régions et coins, ligne droite lissée, mur à brèche, détour par la route
+    plutôt que la boue, but enfermé, paires aléatoires sur carte générée (`NAV_PAIRS`, 200 par défaut ; 1 000/1 000 vérifié),
+    50 demandes au même tick (budget compté tenu, p95 < 0,5 ms), FIFO, groupe de 12 (champ de flux) et de 8 (chemins),
+    obstacle apparu en route (débloquer puis arrivée), hash identique sur deux exécutions, zéro allocation.
+    2 sabotages (lissage sans contrôle de coût, coins coupés) → rouges.
+
 
 ## En cours
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
   valider ») ; T-S2-08, la clôture et le brief S3 dans `main` par la PR 16 (« Rebase and merge », `0329aa4`).
 - Sprint S3 : T-S3-01 fait sur `claude/laughing-faraday-m2u37c`, PR 17 vers `main` (branche recréée depuis `main` en
   un seul commit, pour « Rebase and merge »). T-S3-02 fait sur `claude/zen-edison-0qrs5k` (poussée, pas de PR ouverte).
-  Suivant : T-S3-03 Navigation.
+  T-S3-03 fait sur `claude/compassionate-ritchie-ah2zkw` (avance rapide sur T-S3-02). Suivant : T-S3-04 Formations.
 - Ancien état : T-S2-01 à T-S2-07 sur `claude/blissful-fermi-njrtxk` (fusion des branches `claude/determined-keller-fuw6nm`
   et `claude/beautiful-cray-6q5tqc`), pas de PR ouverte ; T-S2-08 sur
   `claude/pensive-meitner-6g1sp2` (avance rapide sur T-S2-07). Reste la clôture du sprint.
@@ -657,6 +675,29 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S3-03) Budget « 0,5 ms par tick » compté en travail, pas chronométré (déterminisme) : 1 000 cellules développées par
+  tick (+ une recherche abstraite, ≤ nombre de régions, + un point de lissage). Calibré sur ce conteneur (~300 ns par
+  expansion, Debug comme Release : limité par la mémoire) : p95 0,40 à 0,46 ms, marge faible. Conséquence : 50 demandes
+  au même tick sont toutes servies en ~310 ticks (15 s) ; les groupes passent par un champ de flux.
+- (T-S3-03) Heuristique octile pondérée × 1,5 (`heuristic_weight`) : ~4 fois moins d'expansions, chemin au plus 1,5 fois
+  le coût minimal (en pratique proche). 1 = A* optimal.
+- (T-S3-03) « Graphe de clusters pour les longues distances » appliqué à toutes les demandes : régions de cluster (pas de
+  portes HPA* avec arêtes intra-cluster précalculées, trop lentes à construire), couloir = chemin abstrait + régions
+  voisines. Chemin garanti dès que le graphe le trouve ; pas forcément optimal.
+- (T-S3-03) « Groupes de plus de 8 destinations » lu comme : un ordre de groupe de plus de 8 soldats vers un même but →
+  un champ de flux commun (`RequestGroup`) ; 8 ou moins → un A* chacun. Les places de formation (T-S3-04) viendront après.
+- (T-S3-03) Lissage : saut au plus loin des 8 virages suivants du chemin brut visible (DDA), par des cellules pas plus
+  chères que la plus chère du tronçon remplacé. Le soldat est un point (rayon de séparation ignoré) : il peut frôler un coin.
+- (T-S3-03) État « débloquer » : 20 ticks sans bouger d'un pas → nouvelle demande depuis la position courante, sauf à moins
+  de 2 m du but (foule autour du but : arrivé). Un champ de flux qui ne couvre plus la cellule → chemin individuel.
+- (T-S3-03) Pendant le calcul le soldat s'arrête (`RequestPath` appelle `SoldierMovement.Stop`).
+- (T-S3-03) Pas de `Save`/`Load` du `Navigator` (recherches en cours, champs de flux) : à faire avec les ordres (T-S3-05),
+  sans quoi un snapshot en cours de calcul ne rejoue pas à l'identique. `WriteHash` couvre demandes, chemins et file.
+- (T-S3-03) Le `NavGrid` n'est pas reconstruit seul : `Rebuild()` après `DerivedLayers.RecomputeDirty` (tout recalculé,
+  ~30 ms sur 512 × 512 ; reconstruction par cluster sale laissée à plus tard).
+- (T-S3-03) Taille : ~1 740 lignes neuves (code ~1 200, tests ~500, données ~30), plus du double de 800. Un seul commit ;
+  découpage proposé à la revue : a) `NavGrid`, `GridSearch`, `RegionSearch`, données ; b) `Navigator` (file, lissage,
+  champ de flux, suivi) et tests. Calque F4 `navigation` (vrais coûts) et scénario de banc non faits.
 - (T-S3-02) Sols absents de la roadmap : sable et roche 0,95 (comme l'herbe), pavés 1,0 (comme la route), eau peu
   profonde 0,6 (comme la boue), eau profonde 0 (infranchissable). Multiplicateurs cumulés par produit (bois dans la
   neige : 0,7 × 0,7), lus à la cellule de départ du pas.
@@ -984,6 +1025,10 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
 - Piège (S0), à fusionner avec la ligne existante sur le SDK : « `apt-get update` avant `apt-get install -y dotnet-sdk-8.0`. »
 
 ## Dette connue
+- (T-S3-03) Budget de 0,5 ms tenu avec peu de marge (p95 0,40 à 0,46 ms sur le conteneur) : à surveiller en CI ; pistes :
+  nœuds plus compacts, heuristique par poids moyen du couloir, build Release/IL2CPP.
+- (T-S3-03) `tools/check` à 147 s à chaud, 189 s au premier passage à froid (budget 180 s) ; NavigationTests ~10 s.
+- (T-S3-03) Calque F4 `navigation` toujours provisoire (`DebugOverlayStyle`), pas branché sur `NavGrid`.
 - (Clôture S2) Sprint S2 hors de `main` (PR 15 ouverte, T-S2-08 et clôture sans PR) : rien n'est livré tant que ce n'est pas
   fusionné ; les branches de S3 doivent partir de `main` après la fusion.
 - (Clôture S2) `tools/check` à 126 s (budget 180 s, ch. 16 : « moins de 2 min ») : dépassé de peu ; 64 s de tests.
@@ -1031,6 +1076,9 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
 
 ## Mesures
+- T-S3-03 : `tools/check` 147 s (à chaud) ; 14 NUnit ajoutés. 50 demandes au même tick sur carte 512 générée : 310 ticks,
+  médiane 0,27 à 0,29 ms, p95 0,40 à 0,46 ms. 1 000 paires : 1 000 chemins trouvés. 9 fichiers neufs, 3 existants modifiés
+  (`HANDOFF.md`, `docs/sprints/S3.md`, `sim/Sim.Tactical/CLAUDE.md`) + note de session.
 - T-S3-02 : `tools/check` 139 s (budget 180 s) ; 27 NUnit ajoutés (502 au total) + 23 FsCheck. 300 soldats en mouvement :
   0,47 à 0,65 ms par tick (séparation comprise). Croisement de 2 × 150 soldats : chevauchement > 0,3 m au plus 5 ticks
   d'affilée, 0,15 m au plus après 30 s. 13 fichiers neufs, 3 existants modifiés (`HANDOFF.md`, `docs/sprints/S3.md`,
@@ -1120,6 +1168,7 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S3-03 Navigation (A* octile, clusters 32×32, lissage, champ de flux, file tranchée à 0,5 ms) : coût de cellule à tirer
-de `MovementRules` (inverse de la vitesse), chemins suivis par `SoldierMovement` (destination = prochain point), calque F4.
-Avant : fusionner T-S3-01 puis T-S3-02 ; valider les décisions de T-S3-02 (sols ajoutés, séparation).
+T-S3-04 Formations (ligne, colonne, coin, échelon, dispersion ; vitesse du plus lent ; cohésion 12 m ; colonne sur pont) :
+places calculées autour du chef, déplacement du groupe par `Navigator.RequestGroup` puis dernière approche vers la place.
+Avant : fusionner T-S3-01, T-S3-02 puis T-S3-03 ; valider les décisions de T-S3-03 (budget compté, heuristique pondérée,
+lecture de « plus de 8 destinations »).

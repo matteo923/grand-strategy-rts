@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "navigation.schema.json",
+  "title": "Navigation des fantassins (T-S3-03)",
+  "description": "Budget de la file de requêtes de chemin (déterministe : en expansions de nœuds, calibré pour tenir 0,5 ms par tick), seuil du champ de flux de groupe, suivi des points de passage et déblocage. Le coût d'une cellule vient de movement.json (sol, bois dense, pente forte).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["expansions_per_tick", "heuristic_weight", "flow_field_above_members", "waypoint_reach_m", "stuck_ticks", "crowd_arrival_m", "certainty", "sources"],
+  "properties": {
+    "expansions_per_tick": {"type": "integer", "minimum": 1, "maximum": 1000000, "description": "Cellules développées au plus par tick par la file de requêtes (A* et champs de flux), plus une recherche abstraite sur les clusters au plus."},
+    "heuristic_weight": {"type": "number", "minimum": 1, "maximum": 3, "description": "Facteur de l'heuristique octile de l'A* (1 : chemin de coût minimal ; au-dessus, moins de cellules développées et un coût au plus multiplié par ce facteur)."},
+    "flow_field_above_members": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "Un groupe de strictement plus de soldats suit un champ de flux commun plutôt que des chemins A* individuels."},
+    "waypoint_reach_m": {"type": "number", "minimum": 0.05, "maximum": 5, "description": "Distance (m) à laquelle un point de passage intermédiaire est tenu pour atteint."},
+    "stuck_ticks": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "Ticks d'affilée sans avancer, avec un chemin, avant l'état « débloquer » : nouvelle demande de chemin depuis la position courante."},
+    "crowd_arrival_m": {"type": "number", "minimum": 0, "maximum": 20, "description": "Un soldat bloqué (stuck_ticks) à moins de cette distance (m) de son but est tenu pour arrivé (foule autour du but) au lieu de redemander un chemin."},
+    "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+    "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
+  }
+}
