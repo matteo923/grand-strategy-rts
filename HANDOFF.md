@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-07, sprint S3 en cours (dernier ticket : T-S3-01)
+# HANDOFF : état au 2026-12-07, sprint S3 en cours (dernier ticket : T-S3-02)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -465,12 +465,27 @@
   - Tests d'acceptation `tests/unit/SoldiersTests.cs` (16 cas, rouges : types absents ; puis verts). Sabotage (compteur
     d'uid non relu au chargement) → 2 rouges.
 
+- T-S3-02 Mouvement (branche `claude/zen-edison-0qrs5k`, depuis `afa837f`, un commit) :
+  - Données : `data/base/units/movement.json` (vitesses marche 1,4 / course 3,0 / accroupi 0,9 / rampant 0,5 m/s ;
+    sols ; bois dense 0,7 ; pente au-delà de 30 % × 0,6 ; rôle lourd × 0,9 ; séparation) et `roles.json` (fusilier, chef
+    de groupe, mitrailleur, drapeau `heavy`), schémas `movement`/`roles`, noms `data/loc/{fr,en}/units.json`. `incertain`,
+    source « roadmap ch. 6 ».
+  - `sim/Sim.Tactical/Units/` : `Gait` (marche, course), `MovementRules` (lecture stricte, `BaseSpeed`, `GroundMultiplier`,
+    rôles), `SoldierMovement` (destination et allure par soldat ; `Step` : avance en ligne droite à vitesse × sol × bois
+    × pente × rôle, cellule infranchissable jamais entrée, orientation et état Moving/Idle ; puis séparation par seaux,
+    poussées en Jacobi + pas de côté ; `WriteHash`, `Save`/`Load` ; sans allocation).
+  - Tests d'acceptation `tests/unit/MovementTests.cs` (27 cas, rouges : types absents ; puis verts) : valeurs du ticket,
+    6 allures, 4 sols, bois, pente 30/31 %, mitrailleur, arrivée exacte, obstacle, mort, séparation, face à face,
+    300 soldats qui se croisent (aucun chevauchement > 0,3 m plus d'une seconde), même hash sur deux exécutions et après
+    snapshot, zéro allocation, 300 soldats < 1,5 ms. 2 sabotages (pente `>=`, pas de côté nul) → rouges.
+
 
 ## En cours
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
   valider ») ; T-S2-08, la clôture et le brief S3 dans `main` par la PR 16 (« Rebase and merge », `0329aa4`).
 - Sprint S3 : T-S3-01 fait sur `claude/laughing-faraday-m2u37c`, PR 17 vers `main` (branche recréée depuis `main` en
-  un seul commit, pour « Rebase and merge »). Suivant : T-S3-02 Mouvement.
+  un seul commit, pour « Rebase and merge »). T-S3-02 fait sur `claude/zen-edison-0qrs5k` (poussée, pas de PR ouverte).
+  Suivant : T-S3-03 Navigation.
 - Ancien état : T-S2-01 à T-S2-07 sur `claude/blissful-fermi-njrtxk` (fusion des branches `claude/determined-keller-fuw6nm`
   et `claude/beautiful-cray-6q5tqc`), pas de PR ouverte ; T-S2-08 sur
   `claude/pensive-meitner-6g1sp2` (avance rapide sur T-S2-07). Reste la clôture du sprint.
@@ -642,6 +657,22 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S3-02) Sols absents de la roadmap : sable et roche 0,95 (comme l'herbe), pavés 1,0 (comme la route), eau peu
+  profonde 0,6 (comme la boue), eau profonde 0 (infranchissable). Multiplicateurs cumulés par produit (bois dans la
+  neige : 0,7 × 0,7), lus à la cellule de départ du pas.
+- (T-S3-02) Accroupi et couché : une seule vitesse, l'allure (course) est ignorée. Rôle lourd = drapeau `heavy` d'un
+  registre `data/base/units/roles.json` (fusilier, chef de groupe, mitrailleur), rang = rôle stocké dans `Soldiers`.
+- (T-S3-02) Séparation : rayon 0,4 m (chevauchement = 0,8 m − distance), correction complète par tick (`push_fraction`
+  1), pas de côté 0,5 quand l'un des deux se déplace (sans lui, deux soldats face à face se bloquent). Valeurs de
+  conception, `incertain`. « Durable » = plus d'une seconde (20 ticks) d'affilée.
+- (T-S3-02) Avance en ligne droite vers une destination (le chemin vient de T-S3-03) ; devant une cellule
+  infranchissable le soldat attend. État « débloquer » (piège du sprint) laissé à T-S3-03/T-S3-05.
+- (T-S3-02) `TicksPerSecond = 20` : constante technique sur `SoldierMovement` (chapitre 3), pas une donnée de jeu.
+- (T-S3-02) Non faits, laissés à T-S3-03 ou à la clôture : calque F4 `navigation` avec les vraies vitesses, scénario
+  « 300 soldats » dans `tests/perf/` (il faut un verbe Headless) ; le critère est mesuré par NUnit (0,5 à 0,65 ms par tick).
+- (T-S3-02) Taille : ~930 lignes neuves (code ~530, tests ~390, données ~50), au-delà de 800. Un seul commit : avance et
+  séparation partagent `SoldierMovement.Step` et les tests de croisement ; découpage possible à la revue (a : données et
+  `MovementRules`, b : `SoldierMovement`) si l'humain le préfère.
 - (T-S3-01) Uid de soldat attribué par `Soldiers` (1, 2, 3… jamais réutilisés, compteur sauvegardé), pas fourni par
   l'appelant ; uid stratégique d'origine en `long` fourni à l'ajout (0 = aucune unité). Un mort reste dans les tableaux.
 - (T-S3-01) Rôle = entier opaque (rang d'un futur registre `data/base/units/`) et points de vie initiaux fournis par
@@ -1000,6 +1031,10 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
 
 ## Mesures
+- T-S3-02 : `tools/check` 139 s (budget 180 s) ; 27 NUnit ajoutés (502 au total) + 23 FsCheck. 300 soldats en mouvement :
+  0,47 à 0,65 ms par tick (séparation comprise). Croisement de 2 × 150 soldats : chevauchement > 0,3 m au plus 5 ticks
+  d'affilée, 0,15 m au plus après 30 s. 13 fichiers neufs, 3 existants modifiés (`HANDOFF.md`, `docs/sprints/S3.md`,
+  `sim/Sim.Tactical/CLAUDE.md`) + note de session.
 - T-S3-01 : `tools/check` 112 s ; 16 NUnit ajoutés ; 4 fichiers neufs de code et tests (~560 lignes), 3 fichiers existants modifiés
   (`HANDOFF.md`, `docs/sprints/S3.md`, `sim/Sim.Tactical/CLAUDE.md`) + note de session.
 - Clôture S2 : `tools/check` 126 s (données 12, dépôt 1, formatage 34, build 2, tests 64, déterminisme 10, perf 3) ;
@@ -1085,5 +1120,6 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S3-02 Mouvement (vitesses et multiplicateurs de terrain en données, séparation en point fixe), sur `Soldiers`.
-Avant : fusionner la PR 17 (T-S3-01) après CI verte ; valider les décisions de T-S3-01 ; essayer F1 à F8 dans l'éditeur.
+T-S3-03 Navigation (A* octile, clusters 32×32, lissage, champ de flux, file tranchée à 0,5 ms) : coût de cellule à tirer
+de `MovementRules` (inverse de la vitesse), chemins suivis par `SoldierMovement` (destination = prochain point), calque F4.
+Avant : fusionner T-S3-01 puis T-S3-02 ; valider les décisions de T-S3-02 (sols ajoutés, séparation).

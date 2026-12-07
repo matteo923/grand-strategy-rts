@@ -1,0 +1,20 @@
+{
+  "speeds_mps": {"walk": 1.4, "run": 3.0, "crouched": 0.9, "prone": 0.5},
+  "grounds": [
+    {"ground": "grass", "multiplier": 0.95},
+    {"ground": "road", "multiplier": 1.0},
+    {"ground": "mud", "multiplier": 0.6},
+    {"ground": "snow", "multiplier": 0.7},
+    {"ground": "sand", "multiplier": 0.95},
+    {"ground": "rock", "multiplier": 0.95},
+    {"ground": "shallow_water", "multiplier": 0.6},
+    {"ground": "deep_water", "multiplier": 0},
+    {"ground": "cobblestone", "multiplier": 1.0}
+  ],
+  "dense_wood_multiplier": 0.7,
+  "steep_slope": {"above_percent": 30, "multiplier": 0.6},
+  "heavy_role_multiplier": 0.9,
+  "separation": {"radius_m": 0.4, "push_fraction": 1.0, "sidestep_fraction": 0.5},
+  "certainty": "incertain",
+  "sources": ["docs/design/roadmap.md (ch. 6, T-S3-02 : valeurs de départ)"]
+}
