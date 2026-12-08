@@ -94,6 +94,18 @@ namespace Sim.Tactical.Navigation
             Enqueue(new Request { Kind = PathRequest, Soldier = soldier, Serial = _serial[soldier], Start = _soldiers.PositionOf(soldier), Goal = goal });
         }
 
+        /// <summary>Retire l'ordre du soldat (T-S3-04 : un membre de formation suit son emplacement) ; sa requête en file est sautée.</summary>
+        public void Cancel(int soldier)
+        {
+            Check(soldier);
+            Release(soldier);
+            _serial[soldier]++;
+            _mode[soldier] = None;
+            _pathCount[soldier] = 0;
+            _pathIndex[soldier] = 0;
+            _movement.Stop(soldier);
+        }
+
         /// <summary>
         /// Ordre de groupe : chaque soldat vers sa destination. Au-delà du seuil des règles, un seul champ de flux (rectangle
         /// englobant soldats et destinations, plus la marge) ; sinon un chemin par soldat.
