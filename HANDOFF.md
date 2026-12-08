@@ -513,8 +513,9 @@ L'utilisateur a demandé de trancher les « Décisions à valider » restantes (
   modification signalée dans la PR.
 - **T-S3-01** : uid attribués par `Soldiers`, rôle opaque, points de vie fournis par l'appelant, mort définitive : acceptés.
 - **Règles proposées pour `CLAUDE.md`** : toutes acceptées et appliquées (section vidée).
-- **Essai dans l'éditeur** : F1 à F8 et la caméra RTS essayés par l'utilisateur dans l'éditeur, validés (2026-12-08) ;
-  la revue n'a pu jouer que la ligne de commande (Unity absent du conteneur, note `2026-12-08-t-s3-01-revue.md`).
+- **Essai dans l'éditeur (correction)** : non validé. L'utilisateur n'a qu'une scène vide où Play ne fait rien : aucune
+  scène n'est versionnée, la scène `Terrain` n'est créée que par la capture CI, et `RtsCameraRig` n'était posé nulle part.
+  Ajout du menu « GSR > Démo S2 » (`unity/CLAUDE.md`) ; essai à refaire par l'utilisateur.
 - Entrées acceptées (recopiées de « Décisions à valider ») :
 - (T-S3-01) Uid de soldat attribué par `Soldiers` (1, 2, 3… jamais réutilisés, compteur sauvegardé), pas fourni par
   l'appelant ; uid stratégique d'origine en `long` fourni à l'ajout (0 = aucune unité). Un mort reste dans les tableaux.
@@ -979,7 +980,9 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   fusionné ; les branches de S3 doivent partir de `main` après la fusion.
 - (Clôture S2) `tools/check` à 126 s (budget 180 s, ch. 16 : « moins de 2 min ») : dépassé de peu ; 64 s de tests.
 - (Clôture S2) Référence des bancs absente pour cette machine du conteneur (`perf : comparaison sautée`).
-- (T-S2-07) Démo vidéo de F1 à F8 et de la caméra (scène `Terrain`) à enregistrer (essai dans l'éditeur validé le 2026-12-08).
+- (Revue 2026-12-08) Démo de S2 jamais jouée dans l'éditeur : menu « GSR > Démo S2 » ajouté (scène `DemoS2` générée, caméra
+  RTS posée), compilé par la CI seulement. À essayer : F1 à F8 et caméra ; puis versionner la scène et les `.meta`, et
+  enregistrer la démo vidéo. Si les touches ne répondent pas : « Active Input Handling » = Input Manager ou Both.
 - (T-S2-07) Vue F7 : rayons tracés jusqu'au sol (cible de hauteur nulle) ; les arbres isolés coupent beaucoup de rayons.
 - (T-S2-03) Sur les cuvettes comblées par l'inondation prioritaire, les rivières coulent en lignes droites (diagonales) :
   lisible mais peu naturel ; piste : départager les plats par la distance au bord le plus bas (Barnes 2014). Les lits ne
@@ -1108,4 +1111,4 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
 ## Prochain ticket recommandé
 Appliquer à la PR 19 le budget de durée non bloquant en CI (décision du 2026-12-08), la fusionner quand la CI est verte,
 puis remettre T-S3-02 (`claude/zen-edison-0qrs5k`) à jour sur `main`, corriger ses sources, ouvrir sa PR et la fusionner.
-Ensuite T-S3-03 Navigation (voir la dette « carte montagne »). (F1 à F8 et la caméra : validés dans l'éditeur.)
+Ensuite T-S3-03 Navigation (voir la dette « carte montagne »). À l'utilisateur : menu « GSR > Démo S2 » dans l'éditeur, puis Play.
