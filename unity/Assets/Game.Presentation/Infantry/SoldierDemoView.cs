@@ -18,6 +18,7 @@ namespace Game.Presentation.Infantry
     /// <see cref="SimRunner"/>, et l'affiche en boîtes colorées par escouade, interpolées entre deux ticks.
     /// Commandes : clic gauche glissé = sélection au cadre ; clic gauche sur un soldat = son escouade ; Maj = ajoute à la
     /// sélection ; clic droit = « aller à » (marche), double clic droit = course ; la formation garde ses écarts.
+    /// Touches 1 à 5 : formation des escouades sélectionnées (ligne, colonne, coin, échelon, dispersion, T-S3-04) ; 0 : aucune.
     /// Les ordres passent par des <see cref="Command"/> horodatées au tick suivant : rien ici n'écrit l'état de simulation.
     /// </summary>
     [RequireComponent(typeof(TerrainDemo))]
@@ -72,6 +73,7 @@ namespace Game.Presentation.Infantry
                 _accumulated %= tickSeconds; // pas de spirale de rattrapage
             }
             HandleSelection();
+            HandleFormations();
             HandleOrders();
             Draw(_accumulated / tickSeconds);
         }
@@ -92,12 +94,14 @@ namespace Game.Presentation.Infantry
             string rolesPath = Path.Combine(data, "base", "units", "roles.json");
             string setupPath = Path.Combine(data, "base", "units", "infantry_demo.json");
             string navigationPath = Path.Combine(data, "base", "units", "navigation.json");
+            string formationsPath = Path.Combine(data, "base", "units", "formations.json");
+            FormationRules formations = FormationRules.Load(reader, File.ReadAllText(formationsPath), formationsPath);
             NavigationRules navigation = NavigationRules.Load(reader, File.ReadAllText(navigationPath), navigationPath);
             MovementRules rules = MovementRules.Load(reader, File.ReadAllText(movementPath), movementPath,
                 File.ReadAllText(rolesPath), rolesPath);
             InfantryDemoSetup setup = InfantryDemoSetup.Load(reader, File.ReadAllText(setupPath), setupPath, rules);
             _style = Style.Load(reader, Path.Combine(data, "base", "render", "soldier_style.json"));
-            _sim = new InfantrySimulation(_map, scene.Layers, terrain.Generated.Woods, rules, setup.Total, navigation);
+            _sim = new InfantrySimulation(_map, scene.Layers, terrain.Generated.Woods, rules, setup.Total, navigation, formations);
             setup.Spawn(_sim, _map.Width / 2, _map.Height / 2);
             _runner = new SimRunner(_sim, new CommandQueue(), SoldierMovement.TicksPerSecond);
             int n = _sim.Soldiers.Count;
@@ -117,7 +121,7 @@ namespace Game.Presentation.Infantry
         private void OnDestroy() => Camera.onPostRender -= DrawSelectionBox;
 
         /// <summary>
-        /// Capture en mode batch (rien ne tourne en mode édition) : pose l'infanterie, envoie l'escouade 0 vers l'est,
+        /// Capture en mode batch (rien ne tourne en mode édition) : pose l'infanterie, envoie l'escouade 0 vers l'est en coin,
         /// joue <paramref name="ticks"/> ticks, cadre <paramref name="camera"/> sur les soldats et les dessine par un
         /// <see cref="CommandBuffer"/> attaché à la caméra. Rend faux si la carte n'est pas prête.
         /// </summary>
@@ -134,6 +138,7 @@ namespace Game.Presentation.Infantry
                 _selected[i] = _sim.Soldiers.SquadOf(i) == 0;
             }
             centroid /= Mathf.Max(1, _current.Length);
+            _runner.Queue.Enqueue(SquadFormations.Order(_sim.CurrentTick, 0, _sequence++, 0, FormationShape.Wedge)); // T-S3-04 : coin visible
             for (int i = 0; i < _current.Length; i++)
             {
                 if (_selected[i])
@@ -231,6 +236,30 @@ namespace Game.Presentation.Infantry
             {
                 Vector3 s = camera.WorldToScreenPoint(_current[i]);
                 _selected[i] |= s.z > 0f && box.Contains(s) && !_sim.Soldiers.IsDead(i);
+            }
+        }
+
+        // Touches 1 à 5 : formation des escouades qui ont au moins un soldat sélectionné ; 0 : formation retirée.
+        private void HandleFormations()
+        {
+            for (int key = 0; key <= (int)FormationShape.Dispersed; key++)
+            {
+                if (!Input.GetKeyDown(KeyCode.Alpha0 + key))
+                {
+                    continue;
+                }
+                var squads = new SortedSet<int>();
+                for (int i = 0; i < _selected.Length; i++)
+                {
+                    if (_selected[i] && !_sim.Soldiers.IsDead(i))
+                    {
+                        squads.Add(_sim.Soldiers.SquadOf(i));
+                    }
+                }
+                foreach (int squad in squads)
+                {
+                    _runner.Queue.Enqueue(SquadFormations.Order(_sim.CurrentTick + 1, 0, _sequence++, squad, (FormationShape)key));
+                }
             }
         }
 

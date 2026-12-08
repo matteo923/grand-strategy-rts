@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-08, sprint S3 en cours (dernier ticket : T-S3-03)
+# HANDOFF : état au 2026-12-08, sprint S3 en cours (dernier ticket : T-S3-04)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -500,6 +500,23 @@
     contournement, points restants, ordre remplacé, but inaccessible, 50 requêtes au même tick (budget par tick et
     temps), champ de flux > 8 et ≤ 8, zéro allocation, même hash sur deux exécutions et après un snapshot pris en pleine
     recherche, groupe de commandes). Sabotages : coin coupé → 7 rouges ; recherche non rejouée au chargement → rouge.
+- T-S3-04 Formations (branche `claude/t-s3-04-formations`, partie de `claude/t-s3-03-navigation` en avance rapide, règle 8) :
+  - Données : `data/base/units/formations.json` (écart par forme, cohésion 12 m, passage étroit sous 6 m, sondage à 4 m
+    devant le chef, chef à 0,9 × le plus lent, course au-delà de 2 m de l'emplacement) et schéma `formations.schema.json` ;
+    `incertain`, source « roadmap ch. 6 » pour les formes, la vitesse du plus lent et les 12 m.
+  - `sim/Sim.Tactical/Units/` : `FormationShape`, `FormationRules`, `SquadFormations` (chef = soldat vivant de plus petit
+    indice ; emplacements autour du chef dans le sens de sa marche ; colonne automatique dans un passage étroit ;
+    emplacement infranchissable → celui de la colonne → le chef ; sans passage droit ou au-delà de 12 m, le soldat rejoint
+    par un chemin et le chef attend ; commande `Order`, type 2 : A = escouade, B = forme). `SoldierMovement` : plafond de
+    vitesse par soldat (état dérivé, ni hash ni snapshot) et `SpeedOf`. `Navigator.Cancel`. `InfantrySimulation` : règles
+    de formation facultatives, commandes de formation avant les ordres du tick, ordre d'un membre redirigé vers son chef,
+    `SquadFormations.Step` entre navigation et mouvement, snapshot version 3.
+  - Démo Unity (`SoldierDemoView`) : touches 1 à 5 = ligne, colonne, coin, échelon, dispersion des escouades sélectionnées,
+    0 = aucune ; capture CI : escouade 0 en coin. Compilé hors Unity contre `UnityEngine.Modules` ; à essayer dans l'éditeur.
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/FormationTests.cs` (17 : règles et refus,
+    géométrie des cinq formes, chacun à son emplacement à l'arrivée pour les cinq formes, ordre donné à un membre, vitesse
+    du mitrailleur, chef qui attend un soldat à plus de 12 m, pont traversé en colonne puis ligne reprise, chemin creux en
+    colonne, ordre invalide, formation retirée, hash sur deux exécutions et après snapshot, zéro allocation).
 
 
 ## En cours
@@ -509,7 +526,8 @@
   valider ») ; T-S2-08, la clôture et le brief S3 dans `main` par la PR 16 (« Rebase and merge », `0329aa4`).
 - Sprint S3 : T-S3-01 dans `main` (PR 17), décisions dans `main` (PR 18), revue et menu « GSR > Démo S2 » (PR 20).
   T-S3-02 dans `main` (PR 21, avec la règle 10 et le budget de durée non bloquant en CI). T-S3-07 partie a (démo
-  jouable : 40 soldats, sélection, clic droit) dans `main`. T-S3-03 Navigation sur `claude/t-s3-03-navigation`, PR à fusionner. Suivant : T-S3-04 Formations.
+  jouable : 40 soldats, sélection, clic droit) dans `main`. T-S3-03 Navigation sur `claude/t-s3-03-navigation` (PR 24) puis T-S3-04 Formations sur `claude/t-s3-04-formations` (avance rapide sur
+  T-S3-03), PR à fusionner dans cet ordre. Suivant : T-S3-05 Ordres.
 - Ancien état : T-S2-01 à T-S2-07 sur `claude/blissful-fermi-njrtxk` (fusion des branches `claude/determined-keller-fuw6nm`
   et `claude/beautiful-cray-6q5tqc`), pas de PR ouverte ; T-S2-08 sur
   `claude/pensive-meitner-6g1sp2` (avance rapide sur T-S2-07). Reste la clôture du sprint.
@@ -993,6 +1011,18 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S3-04) **Chef = soldat vivant de plus petit indice** de l'escouade (le rôle `role.squad_leader` n'est pas lu) ; s'il meurt,
+  le suivant prend la tête au tick suivant. **Un ordre `Move` donné à un membre va au chef** ; au même tick, l'ordre du chef
+  lui-même l'emporte, sinon le premier ordre redirigé.
+- (T-S3-04) **« Route étroite »** = passage franchissable de moins de 6 m en travers de la marche, au chef ou 4 m devant lui
+  (pont, chemin creux entre deux obstacles). Une route de 4 m en plein champ ne compte pas comme étroite. Aucune hystérésis.
+- (T-S3-04) **Vitesse du plus lent** : le chef marche à 0,9 × la vitesse du plus lent (vitesses lues à la cellule de chacun),
+  pour que les retardataires rattrapent ; un soldat à plus de 2 m de son emplacement y court. **Cohésion de 12 m** mesurée
+  entre un soldat et son emplacement (pas le chef) : au-delà, le chef attend et le soldat rejoint par un chemin.
+- (T-S3-04) Formes : ligne = alternés à droite puis à gauche du chef ; coin = V derrière le chef ; échelon = diagonale arrière
+  droite ; dispersion = ligne à 5 m dont un rang sur deux en retrait (motif fixe, aucun tirage aléatoire). Écarts 2 à 5 m.
+- (T-S3-04) Touches 1 à 5 de la démo : T-S3-06 réserve Ctrl+1 à 9 aux groupes ; si le rappel d'un groupe prend les
+  chiffres seuls, les formations iront ailleurs (barre d'ordres, T-S6-05).
 - (T-S3-03) **Dette « carte montagne » tranchée par la règle de T-S3-02** : la pente forte ralentit (× 0,6), elle ne bloque
   jamais. Sur cette base, la plus grande zone franchissable couvre 99 % (montagne, graine 1) à 100 % (plaine, vallonné,
   urbain) : 100 % des 1 000 paires trouvées. Le calque F3/`navigation` de T-S2-07 (pente > 60 % = bloqué) reste
@@ -1044,6 +1074,11 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
 - Aucune : les règles proposées jusqu'au 2026-12-08 sont appliquées (méthode 8 et 9, pièges S0 et S2).
 
 ## Dette connue
+- (T-S3-04) Un soldat vraiment coincé (porte, impasse) fait attendre son chef sans fin : le rattrapage par chemin le
+  débloque dans la plupart des cas, l'état « débloquer » reste à faire avec les ordres (T-S3-05). Les emplacements ne
+  tiennent pas compte des autres escouades (deux formations qui se croisent se repoussent par la séparation seule).
+- (T-S3-04) Pas de scénario de formation dans `tests/perf/` ; mesure à la main : 300 soldats en 30 escouades formées,
+  navigation et mouvement compris, 1,25 ms par tick (Release, PC de l'utilisateur ; budget 1,5 ms).
 - (ADR-008) Cause de l'écran vide sous Direct3D 12 non identifiée ; aucun build ni capture Windows en CI. `.meta` toujours non versionnés.
 - (T-S3-03) Carte `region_profile.mountain` : résolu par la navigation (la pente ralentit sans bloquer, 99 % d'un seul
   tenant). Reste : le calque F3/`navigation` de `export-overlay` (T-S2-07) montre encore l'ancien coût provisoire (pente
@@ -1109,6 +1144,8 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
 
 ## Mesures
+- T-S3-04 : 17 NUnit ajoutés ; 300 soldats formés : 1,25 ms par tick. ~1 100 lignes neuves (code ~570 en fichiers neufs et ~130 dans les existants, tests ~370, données ~35), au-delà
+  de 800 : deux commits de moins de 800 lignes (règles et système, puis branchement, tests et démo) ; 4 fichiers de code existants modifiés (`Navigator`, `SoldierMovement`, `InfantrySimulation`, `SoldierDemoView`), plus la documentation.
 - T-S3-03 : 34 NUnit ajoutés (545 au total) + 23 FsCheck ; tests .NET en ~65 s sur le PC de l'utilisateur (Windows ; `tools/check`
   complet non lancé : Python absent, étapes .NET lancées une à une, le reste en CI). 1 000 paires par profil : 1 à 3 s.
   Serpentin 500 m : 15 006 unités (clusters) contre 402 702 (A* seul). A* : ~0,4 µs par cellule développée. 50 requêtes

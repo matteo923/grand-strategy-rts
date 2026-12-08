@@ -17,11 +17,14 @@ namespace Sim.Tactical.Units
     /// obstacles), et les ordres <c>Move</c> d'un même joueur, d'une même allure, au même tick forment un groupe (champ de
     /// flux au-delà du seuil). Ordre d'un tick : commandes, <see cref="Navigator.Step"/>, pas de mouvement. Sans elles,
     /// ligne droite (T-S3-02).
+    /// Avec des règles de formation (T-S3-04) : les commandes « formation » (<see cref="SquadFormations.Order"/>) passent
+    /// avant les ordres de mouvement du tick ; l'ordre d'un membre d'une escouade formée va à son chef ; puis
+    /// <see cref="SquadFormations.Step"/> entre la navigation et le mouvement.
     /// </summary>
     public sealed class InfantrySimulation : ISimulation
     {
         /// <summary>Version du snapshot de cette simulation (distincte de <see cref="SnapshotWriter.FormatVersion"/>).</summary>
-        public const int SnapshotVersion = 2;
+        public const int SnapshotVersion = 3;
 
         private readonly TacticalMap _map;
         private readonly DerivedLayers _layers;
@@ -34,9 +37,10 @@ namespace Sim.Tactical.Units
         private readonly int[] _groupSoldiers;
         private readonly FVec2[] _groupGoals;
         private readonly bool[] _grouped;
+        private readonly FormationRules _formationRules;
 
         public InfantrySimulation(TacticalMap map, DerivedLayers layers, ReadOnlySpan<byte> denseWoods, MovementRules rules,
-            int capacity, NavigationRules navigation = null)
+            int capacity, NavigationRules navigation = null, FormationRules formations = null)
         {
             _map = map ?? throw new ArgumentNullException(nameof(map));
             _layers = layers ?? throw new ArgumentNullException(nameof(layers));
@@ -54,6 +58,11 @@ namespace Sim.Tactical.Units
                 _groupGoals = new FVec2[capacity];
             }
             _grouped = new bool[256];
+            _formationRules = formations;
+            if (formations != null)
+            {
+                Formations = new SquadFormations(Soldiers, Movement, Navigation, formations);
+            }
         }
 
         public Soldiers Soldiers { get; private set; }
@@ -62,6 +71,9 @@ namespace Sim.Tactical.Units
 
         /// <summary>Navigation (T-S3-03), ou null sans règles de navigation.</summary>
         public Navigator Navigation { get; private set; }
+
+        /// <summary>Formations d'escouade (T-S3-04), ou null sans règles de formation.</summary>
+        public SquadFormations Formations { get; private set; }
 
         public long CurrentTick { get; private set; }
 
@@ -72,6 +84,10 @@ namespace Sim.Tactical.Units
 
         public void Tick(ReadOnlySpan<Command> commands)
         {
+            for (int c = 0; c < commands.Length; c++)
+            {
+                ApplyFormation(commands[c]);
+            }
             if (Navigation == null)
             {
                 for (int c = 0; c < commands.Length; c++)
@@ -84,6 +100,7 @@ namespace Sim.Tactical.Units
                 ApplyGroups(commands);
                 Navigation.Step();
             }
+            Formations?.Step();
             Movement.Step();
             CurrentTick++;
         }
@@ -95,6 +112,7 @@ namespace Sim.Tactical.Units
             Soldiers.WriteHash(_hasher);
             Movement.WriteHash(_hasher);
             Navigation?.WriteHash(_hasher);
+            Formations?.WriteHash(_hasher);
             return _hasher.Digest();
         }
 
@@ -106,6 +124,8 @@ namespace Sim.Tactical.Units
             Movement.Save(writer);
             writer.WriteBool(Navigation != null);
             Navigation?.Save(writer);
+            writer.WriteBool(Formations != null);
+            Formations?.Save(writer);
             writer.Complete();
         }
 
@@ -134,16 +154,27 @@ namespace Sim.Tactical.Units
                 navigator = new Navigator(soldiers, movement, _grid, _graph, _navigationRules);
                 navigator.Load(reader);
             }
+            if (reader.ReadBool() != (Formations != null))
+            {
+                throw new InvalidDataException("infanterie : formations présentes d'un seul côté du snapshot");
+            }
+            SquadFormations formations = null;
+            if (Formations != null)
+            {
+                formations = new SquadFormations(soldiers, movement, navigator, _formationRules);
+                formations.Load(reader);
+            }
             reader.ReadEnd();
             Soldiers = soldiers;
             Movement = movement;
             Navigation = navigator;
+            Formations = formations;
             CurrentTick = tick;
         }
 
         private void Apply(in Command command)
         {
-            if (Valid(command, out int soldier, out FVec2 destination))
+            if (Valid(command, out int soldier, out FVec2 destination, out _))
             {
                 Movement.SetDestination(soldier, destination, (Gait)command.D);
             }
@@ -171,7 +202,7 @@ namespace Sim.Tactical.Units
                         continue;
                     }
                     done[d] = true;
-                    if (!Valid(commands[d], out int soldier, out FVec2 destination))
+                    if (!Valid(commands[d], out int soldier, out FVec2 destination, out bool redirected))
                     {
                         continue;
                     }
@@ -179,6 +210,10 @@ namespace Sim.Tactical.Units
                     while (k < count && _groupSoldiers[k] != soldier)
                     {
                         k++;
+                    }
+                    if (k < count && redirected)
+                    {
+                        continue; // ordre d'un membre redirigé vers le chef : ne remplace pas un ordre déjà reçu
                     }
                     _groupSoldiers[k] = soldier;
                     _groupGoals[k] = destination;
@@ -191,8 +226,9 @@ namespace Sim.Tactical.Units
             }
         }
 
-        private bool Valid(in Command command, out int soldier, out FVec2 destination)
+        private bool Valid(in Command command, out int soldier, out FVec2 destination, out bool redirected)
         {
+            redirected = false;
             soldier = -1;
             destination = FVec2.Zero;
             if (command.Type != InfantryCommands.MoveType || command.A <= 0 || command.A > int.MaxValue
@@ -211,7 +247,24 @@ namespace Sim.Tactical.Units
             {
                 return false;
             }
+            if (Formations != null)
+            {
+                int leader = Formations.Redirect(soldier);
+                redirected = leader != soldier;
+                soldier = leader;
+            }
             return true;
+        }
+
+        /// <summary>Commande « formation » (T-S3-04) : appliquée avant les ordres de mouvement du même tick ; invalide = ignorée.</summary>
+        private void ApplyFormation(in Command command)
+        {
+            if (Formations == null || command.Type != SquadFormations.OrderType || command.A < 0
+                || command.A >= Formations.SquadCapacity || command.B < 0 || command.B > (long)FormationShape.Dispersed)
+            {
+                return;
+            }
+            Formations.SetShape((int)command.A, (FormationShape)command.B);
         }
     }
 }

@@ -54,9 +54,15 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
   ne dépasse jamais le budget et le résultat ne dépend pas du découpage : un snapshot garde le nombre d'unités faites et
   rejoue la recherche au chargement. Carte modifiée : `NavGrid.Rebuild()` puis nouveau `ClusterGraph`. Test coûteux :
   `NAV_PAIRS` (paires par profil, 1 000 par défaut).
+- Formations (`Units/SquadFormations`, `FormationRules`, `FormationShape`, T-S3-04) : règles dans
+  `data/base/units/formations.json`. Chef = soldat vivant de plus petit indice de l'escouade ; les autres vont à leur
+  emplacement (`SlotOffset`, repère local X à droite, Y devant) ; plafond de vitesse du chef posé à chaque tick par
+  `SoldierMovement.SetSpeedLimit` (état dérivé, ni hash ni snapshot). Valeurs de `FormationShape` stables.
 - Ordre des systèmes par tick (à compléter à chaque système) :
   1) `Navigator.Step` (si la simulation a des règles de navigation) : file de requêtes sous budget, puis suivi des
-  chemins par indice croissant ; 2) `SoldierMovement.Step` : avance de chaque soldat
+  chemins par indice croissant ;
+  2) `SquadFormations.Step` (si la simulation a des règles de formation) : chefs, sens de marche et forme effective, puis
+  emplacements par indice croissant, puis plafond de vitesse des chefs ; 3) `SoldierMovement.Step` : avance de chaque soldat
   vivant par indice croissant, puis séparation (poussées sommées en Jacobi, appliquées si la cellule est franchissable).
 
 ## Pièges connus
