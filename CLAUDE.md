@@ -113,6 +113,9 @@ Chapitre 2 et annexe B de la roadmap.
 9. Sprint : brief `docs/sprints/Sxx.md` avant le premier ticket ; à la clôture, `tools/test-sprint-sxx.sh` reprend mot
    pour mot les tests d'acceptation (vert, ou chaque écart dans « Dette connue ») ; un sprint n'est clos que fusionné
    (chaque ticket dans `git log origin/main`, sinon nommer les PR à fusionner).
+10. Démo jouable (décision du 2026-12-08) : chaque ticket enrichit la scène de démo de l'éditeur (menu « GSR ») d'une
+    chose visible en Play, même grossière (capsules, couleurs) ; preuve par capture CI, ou dans Unity sur le PC de
+    l'utilisateur. Un ticket sans rien de visible le dit dans sa PR et dans `HANDOFF.md`.
 
 ## Définition de « fini »
 Annexe D de la roadmap. Un ticket est fini quand toutes les cases sont cochées :
