@@ -58,7 +58,14 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
   `data/base/units/formations.json`. Chef = soldat vivant de plus petit indice de l'escouade ; les autres vont à leur
   emplacement (`SlotOffset`, repère local X à droite, Y devant) ; plafond de vitesse du chef posé à chaque tick par
   `SoldierMovement.SetSpeedLimit` (état dérivé, ni hash ni snapshot). Valeurs de `FormationShape` stables.
+- Ordres (`Units/SoldierOrders`, `OrderRules`, `OrderKind`, `InfantryCommands`, T-S3-05) : règles dans
+  `data/base/units/orders.json`. Commande = type (1 déplacement, D = 0 marche, 1 course, 2 Sneak ; 3 Hold ; 4 Face ;
+  5 Garrison ; 6 Retreat ; 7 Follow ; 2 = formation) + drapeau `QueuedFlag` (Maj). Ordre courant et file de capacité fixe
+  par soldat ; garnison = emplacements le long des murs des maisons du générateur (rectangles `GeneratedMap.Houses`).
+  Valeurs de `OrderKind` stables.
 - Ordre des systèmes par tick (à compléter à chaque système) :
+  0) `SoldierOrders.Accept` puis regroupement des déplacements immédiats, `SoldierOrders.Step` (fin des ordres, suivi,
+  ordre suivant de la file, par indice croissant) ;
   1) `Navigator.Step` (si la simulation a des règles de navigation) : file de requêtes sous budget, puis suivi des
   chemins par indice croissant ;
   2) `SquadFormations.Step` (si la simulation a des règles de formation) : chefs, sens de marche et forme effective, puis

@@ -1,0 +1,8 @@
+{
+  "follow_distance_m": 3,
+  "follow_repath_m": 2,
+  "queue_capacity": 8,
+  "garrison_spacing_m": 2,
+  "certainty": "incertain",
+  "sources": ["docs/design/roadmap.md (ch. 6, T-S3-05 : Move, MoveFast, Sneak, Hold, Face, Garrison, Retreat, Follow, file d'ordres avec Maj)", "valeurs de conception sans source (T-S3-05) : follow_distance_m, follow_repath_m, queue_capacity, garrison_spacing_m (un soldat par emplacement le long des murs, en attendant les fenêtres de garnison des bâtiments)"]
+}

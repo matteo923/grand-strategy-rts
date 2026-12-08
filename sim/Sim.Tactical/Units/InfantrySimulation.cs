@@ -20,11 +20,14 @@ namespace Sim.Tactical.Units
     /// Avec des règles de formation (T-S3-04) : les commandes « formation » (<see cref="SquadFormations.Order"/>) passent
     /// avant les ordres de mouvement du tick ; l'ordre d'un membre d'une escouade formée va à son chef ; puis
     /// <see cref="SquadFormations.Step"/> entre la navigation et le mouvement.
+    /// Avec des règles d'ordres (T-S3-05) : chaque commande passe d'abord par <see cref="SoldierOrders.Accept"/> (file,
+    /// Maj, Hold, Face, Garrison, Retreat, Follow) ; seuls les déplacements immédiats qu'elle rend sont regroupés ; puis
+    /// <see cref="SoldierOrders.Step"/> avant la navigation.
     /// </summary>
     public sealed class InfantrySimulation : ISimulation
     {
         /// <summary>Version du snapshot de cette simulation (distincte de <see cref="SnapshotWriter.FormatVersion"/>).</summary>
-        public const int SnapshotVersion = 3;
+        public const int SnapshotVersion = 4;
 
         private readonly TacticalMap _map;
         private readonly DerivedLayers _layers;
@@ -38,9 +41,14 @@ namespace Sim.Tactical.Units
         private readonly FVec2[] _groupGoals;
         private readonly bool[] _grouped;
         private readonly FormationRules _formationRules;
+        private readonly OrderRules _orderRules;
+        private readonly int[] _houses;
 
+        /// <param name="houses">Maisons pour <c>Garrison</c> (rectangles x, y, largeur, hauteur, comme
+        /// <c>GeneratedMap.Houses</c>), lues seulement avec des règles d'ordres.</param>
         public InfantrySimulation(TacticalMap map, DerivedLayers layers, ReadOnlySpan<byte> denseWoods, MovementRules rules,
-            int capacity, NavigationRules navigation = null, FormationRules formations = null)
+            int capacity, NavigationRules navigation = null, FormationRules formations = null, OrderRules orders = null,
+            ReadOnlySpan<int> houses = default)
         {
             _map = map ?? throw new ArgumentNullException(nameof(map));
             _layers = layers ?? throw new ArgumentNullException(nameof(layers));
@@ -63,6 +71,12 @@ namespace Sim.Tactical.Units
             {
                 Formations = new SquadFormations(Soldiers, Movement, Navigation, formations);
             }
+            _orderRules = orders;
+            _houses = houses.ToArray();
+            if (orders != null)
+            {
+                Orders = new SoldierOrders(Soldiers, Movement, Navigation, Formations, orders, map, _houses);
+            }
         }
 
         public Soldiers Soldiers { get; private set; }
@@ -74,6 +88,9 @@ namespace Sim.Tactical.Units
 
         /// <summary>Formations d'escouade (T-S3-04), ou null sans règles de formation.</summary>
         public SquadFormations Formations { get; private set; }
+
+        /// <summary>Ordres et file d'ordres (T-S3-05), ou null sans règles d'ordres.</summary>
+        public SoldierOrders Orders { get; private set; }
 
         public long CurrentTick { get; private set; }
 
@@ -88,16 +105,27 @@ namespace Sim.Tactical.Units
             {
                 ApplyFormation(commands[c]);
             }
+            // Commandes déjà traitées (ordres autres qu'un déplacement immédiat) : sautées par le regroupement.
+            Span<bool> done = commands.Length <= _grouped.Length ? _grouped.AsSpan(0, commands.Length) : new bool[commands.Length];
+            for (int c = 0; c < commands.Length; c++)
+            {
+                done[c] = Orders != null && !Orders.Accept(commands[c]);
+            }
             if (Navigation == null)
             {
                 for (int c = 0; c < commands.Length; c++)
                 {
-                    Apply(commands[c]);
+                    if (!done[c])
+                    {
+                        Apply(commands[c]);
+                    }
                 }
+                Orders?.Step();
             }
             else
             {
-                ApplyGroups(commands);
+                ApplyGroups(commands, done);
+                Orders?.Step();
                 Navigation.Step();
             }
             Formations?.Step();
@@ -113,6 +141,7 @@ namespace Sim.Tactical.Units
             Movement.WriteHash(_hasher);
             Navigation?.WriteHash(_hasher);
             Formations?.WriteHash(_hasher);
+            Orders?.WriteHash(_hasher);
             return _hasher.Digest();
         }
 
@@ -126,6 +155,8 @@ namespace Sim.Tactical.Units
             Navigation?.Save(writer);
             writer.WriteBool(Formations != null);
             Formations?.Save(writer);
+            writer.WriteBool(Orders != null);
+            Orders?.Save(writer);
             writer.Complete();
         }
 
@@ -164,19 +195,33 @@ namespace Sim.Tactical.Units
                 formations = new SquadFormations(soldiers, movement, navigator, _formationRules);
                 formations.Load(reader);
             }
+            if (reader.ReadBool() != (Orders != null))
+            {
+                throw new InvalidDataException("infanterie : ordres présents d'un seul côté du snapshot");
+            }
+            SoldierOrders orders = null;
+            if (Orders != null)
+            {
+                orders = new SoldierOrders(soldiers, movement, navigator, formations, _orderRules, _map, _houses);
+                orders.Load(reader);
+            }
             reader.ReadEnd();
             Soldiers = soldiers;
             Movement = movement;
             Navigation = navigator;
             Formations = formations;
+            Orders = orders;
             CurrentTick = tick;
         }
+
+        /// <summary>Allure d'un <c>Move</c> selon D : <c>Sneak</c> marche (la posture accroupie fait la vitesse).</summary>
+        private static Gait PaceGait(long pace) => pace == InfantryCommands.SneakPace ? Gait.Walk : (Gait)pace;
 
         private void Apply(in Command command)
         {
             if (Valid(command, out int soldier, out FVec2 destination, out _))
             {
-                Movement.SetDestination(soldier, destination, (Gait)command.D);
+                Movement.SetDestination(soldier, destination, PaceGait(command.D));
             }
         }
 
@@ -184,10 +229,8 @@ namespace Sim.Tactical.Units
         /// Ordres <c>Move</c> du tick regroupés par (joueur, allure), dans l'ordre de leur première commande ; un soldat cité
         /// deux fois garde la dernière destination. Sans allocation (tableaux de la capacité).
         /// </summary>
-        private void ApplyGroups(ReadOnlySpan<Command> commands)
+        private void ApplyGroups(ReadOnlySpan<Command> commands, Span<bool> done)
         {
-            Span<bool> done = commands.Length <= _grouped.Length ? _grouped.AsSpan(0, commands.Length) : new bool[commands.Length];
-            done.Clear();
             for (int c = 0; c < commands.Length; c++)
             {
                 if (done[c])
@@ -221,7 +264,7 @@ namespace Sim.Tactical.Units
                 }
                 if (count > 0)
                 {
-                    Navigation.RequestGroupMove(_groupSoldiers.AsSpan(0, count), _groupGoals.AsSpan(0, count), (Gait)commands[c].D);
+                    Navigation.RequestGroupMove(_groupSoldiers.AsSpan(0, count), _groupGoals.AsSpan(0, count), PaceGait(commands[c].D));
                 }
             }
         }
@@ -231,8 +274,8 @@ namespace Sim.Tactical.Units
             redirected = false;
             soldier = -1;
             destination = FVec2.Zero;
-            if (command.Type != InfantryCommands.MoveType || command.A <= 0 || command.A > int.MaxValue
-                || command.D < 0 || command.D > (long)Gait.Run)
+            if ((command.Type & ~InfantryCommands.QueuedFlag) != InfantryCommands.MoveType || command.A <= 0 || command.A > int.MaxValue
+                || command.D < 0 || command.D > (Orders != null ? InfantryCommands.SneakPace : (long)Gait.Run))
             {
                 return false;
             }

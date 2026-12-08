@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "orders.schema.json",
+  "title": "Ordres de l'infanterie (T-S3-05)",
+  "description": "Distance de suivi (Follow), distance dont la cible doit s'éloigner du dernier but avant un nouveau chemin, capacité de la file d'ordres (Maj) par soldat, écart entre deux emplacements de garnison le long des murs d'une maison. Valeurs de conception : certainty incertain (ADR-004).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["follow_distance_m", "follow_repath_m", "queue_capacity", "garrison_spacing_m", "certainty", "sources"],
+  "properties": {
+    "follow_distance_m": {"type": "number", "minimum": 0.5, "maximum": 50, "description": "Un soldat qui en suit un autre s'arrête à cette distance de lui."},
+    "follow_repath_m": {"type": "number", "minimum": 0.5, "maximum": 50, "description": "Nouveau chemin vers la cible suivie quand elle s'est éloignée de plus de cette distance du dernier but."},
+    "queue_capacity": {"type": "integer", "minimum": 2, "maximum": 64, "description": "Ordres en attente (Maj) au plus par soldat ; au-delà, l'ordre est ignoré."},
+    "garrison_spacing_m": {"type": "integer", "minimum": 1, "maximum": 16, "description": "Écart entre deux emplacements de garnison, en cellules le long du tour d'une maison."},
+    "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+    "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
+  }
+}
