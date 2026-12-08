@@ -3,6 +3,7 @@ using System.IO;
 using Core.Math;
 using Core.Sim;
 using Sim.Tactical.Map;
+using Sim.Tactical.Navigation;
 
 namespace Sim.Tactical.Units
 {
@@ -12,20 +13,30 @@ namespace Sim.Tactical.Units
     /// via <see cref="SimRunner"/>. Ordre d'un tick : commandes du tick dans l'ordre de la file (déjà triées), puis un pas
     /// de mouvement. Une commande inconnue, pour un soldat absent ou mort, ou vers une destination hors de la carte est
     /// ignorée (jamais d'exception en cours de partie).
+    /// Avec des règles de navigation (T-S3-03) : les ordres passent par <see cref="Navigator"/> (chemins autour des
+    /// obstacles), et les ordres <c>Move</c> d'un même joueur, d'une même allure, au même tick forment un groupe (champ de
+    /// flux au-delà du seuil). Ordre d'un tick : commandes, <see cref="Navigator.Step"/>, pas de mouvement. Sans elles,
+    /// ligne droite (T-S3-02).
     /// </summary>
     public sealed class InfantrySimulation : ISimulation
     {
         /// <summary>Version du snapshot de cette simulation (distincte de <see cref="SnapshotWriter.FormatVersion"/>).</summary>
-        public const int SnapshotVersion = 1;
+        public const int SnapshotVersion = 2;
 
         private readonly TacticalMap _map;
         private readonly DerivedLayers _layers;
         private readonly byte[] _woods;
         private readonly MovementRules _rules;
         private readonly StateHasher _hasher = new StateHasher();
+        private readonly NavigationRules _navigationRules;
+        private readonly NavGrid _grid;
+        private readonly ClusterGraph _graph;
+        private readonly int[] _groupSoldiers;
+        private readonly FVec2[] _groupGoals;
+        private readonly bool[] _grouped;
 
         public InfantrySimulation(TacticalMap map, DerivedLayers layers, ReadOnlySpan<byte> denseWoods, MovementRules rules,
-            int capacity)
+            int capacity, NavigationRules navigation = null)
         {
             _map = map ?? throw new ArgumentNullException(nameof(map));
             _layers = layers ?? throw new ArgumentNullException(nameof(layers));
@@ -33,11 +44,24 @@ namespace Sim.Tactical.Units
             _woods = denseWoods.ToArray();
             Soldiers = new Soldiers(capacity);
             Movement = new SoldierMovement(Soldiers, map, layers, _woods, rules);
+            _navigationRules = navigation;
+            if (navigation != null)
+            {
+                _grid = new NavGrid(map, layers, _woods, rules);
+                _graph = new ClusterGraph(_grid, navigation.ClusterSize);
+                Navigation = new Navigator(Soldiers, Movement, _grid, _graph, navigation);
+                _groupSoldiers = new int[capacity];
+                _groupGoals = new FVec2[capacity];
+            }
+            _grouped = new bool[256];
         }
 
         public Soldiers Soldiers { get; private set; }
 
         public SoldierMovement Movement { get; private set; }
+
+        /// <summary>Navigation (T-S3-03), ou null sans règles de navigation.</summary>
+        public Navigator Navigation { get; private set; }
 
         public long CurrentTick { get; private set; }
 
@@ -48,9 +72,17 @@ namespace Sim.Tactical.Units
 
         public void Tick(ReadOnlySpan<Command> commands)
         {
-            for (int c = 0; c < commands.Length; c++)
+            if (Navigation == null)
             {
-                Apply(commands[c]);
+                for (int c = 0; c < commands.Length; c++)
+                {
+                    Apply(commands[c]);
+                }
+            }
+            else
+            {
+                ApplyGroups(commands);
+                Navigation.Step();
             }
             Movement.Step();
             CurrentTick++;
@@ -62,6 +94,7 @@ namespace Sim.Tactical.Units
             _hasher.Write(CurrentTick);
             Soldiers.WriteHash(_hasher);
             Movement.WriteHash(_hasher);
+            Navigation?.WriteHash(_hasher);
             return _hasher.Digest();
         }
 
@@ -71,6 +104,8 @@ namespace Sim.Tactical.Units
             writer.WriteInt64(CurrentTick);
             Soldiers.Save(writer);
             Movement.Save(writer);
+            writer.WriteBool(Navigation != null);
+            Navigation?.Save(writer);
             writer.Complete();
         }
 
@@ -89,31 +124,94 @@ namespace Sim.Tactical.Units
             Soldiers soldiers = Soldiers.Load(reader);
             var movement = new SoldierMovement(soldiers, _map, _layers, _woods, _rules);
             movement.Load(reader);
+            if (reader.ReadBool() != (Navigation != null))
+            {
+                throw new InvalidDataException("infanterie : navigation présente d'un seul côté du snapshot");
+            }
+            Navigator navigator = null;
+            if (Navigation != null)
+            {
+                navigator = new Navigator(soldiers, movement, _grid, _graph, _navigationRules);
+                navigator.Load(reader);
+            }
             reader.ReadEnd();
             Soldiers = soldiers;
             Movement = movement;
+            Navigation = navigator;
             CurrentTick = tick;
         }
 
         private void Apply(in Command command)
         {
+            if (Valid(command, out int soldier, out FVec2 destination))
+            {
+                Movement.SetDestination(soldier, destination, (Gait)command.D);
+            }
+        }
+
+        /// <summary>
+        /// Ordres <c>Move</c> du tick regroupés par (joueur, allure), dans l'ordre de leur première commande ; un soldat cité
+        /// deux fois garde la dernière destination. Sans allocation (tableaux de la capacité).
+        /// </summary>
+        private void ApplyGroups(ReadOnlySpan<Command> commands)
+        {
+            Span<bool> done = commands.Length <= _grouped.Length ? _grouped.AsSpan(0, commands.Length) : new bool[commands.Length];
+            done.Clear();
+            for (int c = 0; c < commands.Length; c++)
+            {
+                if (done[c])
+                {
+                    continue;
+                }
+                int count = 0;
+                for (int d = c; d < commands.Length; d++)
+                {
+                    if (done[d] || commands[d].Player != commands[c].Player || commands[d].D != commands[c].D)
+                    {
+                        continue;
+                    }
+                    done[d] = true;
+                    if (!Valid(commands[d], out int soldier, out FVec2 destination))
+                    {
+                        continue;
+                    }
+                    int k = 0;
+                    while (k < count && _groupSoldiers[k] != soldier)
+                    {
+                        k++;
+                    }
+                    _groupSoldiers[k] = soldier;
+                    _groupGoals[k] = destination;
+                    count = Math.Max(count, k + 1);
+                }
+                if (count > 0)
+                {
+                    Navigation.RequestGroupMove(_groupSoldiers.AsSpan(0, count), _groupGoals.AsSpan(0, count), (Gait)commands[c].D);
+                }
+            }
+        }
+
+        private bool Valid(in Command command, out int soldier, out FVec2 destination)
+        {
+            soldier = -1;
+            destination = FVec2.Zero;
             if (command.Type != InfantryCommands.MoveType || command.A <= 0 || command.A > int.MaxValue
                 || command.D < 0 || command.D > (long)Gait.Run)
             {
-                return;
+                return false;
             }
-            int soldier = Soldiers.IndexOf((int)command.A);
+            soldier = Soldiers.IndexOf((int)command.A);
             if (soldier < 0 || Soldiers.IsDead(soldier))
             {
-                return;
+                return false;
             }
-            var destination = new FVec2(Fix.FromRaw(command.B), Fix.FromRaw(command.C));
+            destination = new FVec2(Fix.FromRaw(command.B), Fix.FromRaw(command.C));
             if (destination.X < Fix.Zero || destination.Y < Fix.Zero || destination.X >= (Fix)_map.Width
                 || destination.Y >= (Fix)_map.Height)
             {
-                return;
+                return false;
             }
-            Movement.SetDestination(soldier, destination, (Gait)command.D);
+            return true;
         }
     }
 }
