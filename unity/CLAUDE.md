@@ -23,6 +23,8 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
 
 ## Pièges connus
 - Unity régénère `.csproj` et `.sln` : jamais versionnés ; tout texte visible passe par des clés de localisation.
+- Windows : Direct3D 11 seul (ADR-008). Sous Direct3D 12 la carte ne s'affiche pas, sans erreur ; la CI (Linux) ne le voit pas.
+  `ProjectSettings/` est versionné : un réglage changé dans l'éditeur se commite avec le ticket qui le demande.
 
 ## Build en mode batch (T-S0-04)
 - Version : `ProjectSettings/ProjectVersion.txt` (6000.3.29f1) ; l'image GameCI de `ci.yml` doit suivre.

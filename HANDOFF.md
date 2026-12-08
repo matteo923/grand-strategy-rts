@@ -481,6 +481,8 @@
 
 
 ## En cours
+- Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
+  de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
   valider ») ; T-S2-08, la clôture et le brief S3 dans `main` par la PR 16 (« Rebase and merge », `0329aa4`).
 - Sprint S3 : T-S3-01 dans `main` (PR 17), décisions dans `main` (PR 18), revue et menu « GSR > Démo S2 » (PR 20).
@@ -1003,6 +1005,7 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
 - Aucune : les règles proposées jusqu'au 2026-12-08 sont appliquées (méthode 8 et 9, pièges S0 et S2).
 
 ## Dette connue
+- (ADR-008) Cause de l'écran vide sous Direct3D 12 non identifiée ; aucun build ni capture Windows en CI. `.meta` toujours non versionnés.
 - (Revue 2026-12-08) Carte `region_profile.mountain` : 28 à 33 % des cellules franchissables au calque F3 (pente > 60 %
   = bloqué), en centaines d'îlots (plus grande zone : 4 à 7 % du franchissable, graines 1 à 3). Le critère de S3 « 100 %
   des chemins trouvés sur 1 000 paires » est impossible sur ce profil tel quel. T-S3-03 doit trancher : relief adouci
