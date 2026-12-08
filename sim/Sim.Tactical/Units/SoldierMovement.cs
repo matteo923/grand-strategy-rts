@@ -47,6 +47,7 @@ namespace Sim.Tactical.Units
         private readonly int[] _next;
         private readonly int[] _bucketOf;
         private readonly FVec2[] _push;
+        private readonly Fix[] _speedLimit;
 
         /// <param name="denseWoods">Masque des bois denses (non nul : bois), une valeur par cellule, ou vide.</param>
         public SoldierMovement(Soldiers soldiers, TacticalMap map, DerivedLayers layers, ReadOnlySpan<byte> denseWoods,
@@ -82,6 +83,23 @@ namespace Sim.Tactical.Units
             _next = new int[capacity];
             _bucketOf = new int[capacity];
             _push = new FVec2[capacity];
+            _speedLimit = new Fix[capacity];
+            _speedLimit.AsSpan().Fill(Fix.MaxValue);
+        }
+
+        /// <summary>
+        /// Plafond de vitesse du soldat, en m par tick (T-S3-04 : chef d'une formation réglé sur le plus lent, 0 = il attend) ;
+        /// <see cref="Fix.MaxValue"/> = aucun. État dérivé, reposé à chaque tick par son propriétaire : ni hash ni snapshot.
+        /// </summary>
+        public void SetSpeedLimit(int soldier, Fix metersPerTick) => _speedLimit[Check(soldier)] = metersPerTick;
+
+        /// <summary>Pas du soldat à l'allure <paramref name="gait"/> depuis sa position, en m par tick, sans plafond.</summary>
+        public Fix SpeedOf(int soldier, Gait gait)
+        {
+            FVec2 position = _soldiers.PositionOf(Check(soldier));
+            return InMap(position)
+                ? _rules.BaseSpeed(_soldiers.PostureOf(soldier), gait) * Multiplier(position, _soldiers.RoleOf(soldier)) / (Fix)TicksPerSecond
+                : Fix.Zero;
         }
 
         public bool HasDestination(int soldier) => _hasDestination[Check(soldier)];
@@ -135,7 +153,8 @@ namespace Sim.Tactical.Units
                     continue;
                 }
                 FVec2 toGoal = _destination[i] - position;
-                Fix step = _rules.BaseSpeed(_soldiers.PostureOf(i), _gait[i]) * Multiplier(position, _soldiers.RoleOf(i)) / ticks;
+                Fix step = Fix.Min(_rules.BaseSpeed(_soldiers.PostureOf(i), _gait[i]) * Multiplier(position, _soldiers.RoleOf(i)) / ticks,
+                    _speedLimit[i]);
                 bool arrives = toGoal.LengthSquared <= step * step;
                 FVec2 next = arrives ? _destination[i] : position + (toGoal * (step / toGoal.Length));
                 bool movable = state == SoldierState.Idle || state == SoldierState.Moving;

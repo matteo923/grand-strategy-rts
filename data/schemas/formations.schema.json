@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "formations.schema.json",
+  "title": "Formations d'escouade (T-S3-04)",
+  "description": "Écart entre emplacements par forme (ligne, colonne, coin, échelon, dispersion), cohésion maximale (distance d'un soldat à son emplacement au-delà de laquelle le chef attend), largeur sous laquelle un passage est étroit (passage automatique en colonne) et distance du sondage devant le chef. Valeurs de conception : certainty incertain (ADR-004).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["shapes", "cohesion_max_m", "narrow_passage_width_m", "lookahead_m", "leader_speed_fraction", "catch_up_run_m", "certainty", "sources"],
+  "properties": {
+    "shapes": {"type": "array", "minItems": 5, "description": "Les cinq formes, chacune une fois.", "items": {"type": "object", "additionalProperties": false, "required": ["shape", "spacing_m"], "description": "Forme.", "properties": {"shape": {"enum": ["line", "column", "wedge", "echelon", "dispersed"], "description": "Forme."}, "spacing_m": {"type": "number", "minimum": 0.5, "maximum": 20, "description": "Écart entre deux emplacements voisins, en m."}}}},
+    "cohesion_max_m": {"type": "number", "minimum": 1, "maximum": 100, "description": "Distance maximale d'un soldat à son emplacement : au-delà, le chef attend et le soldat rejoint par un chemin."},
+    "narrow_passage_width_m": {"type": "integer", "minimum": 1, "maximum": 64, "description": "Un passage franchissable plus étroit que cette largeur, en travers de la marche, fait passer la formation en colonne."},
+    "lookahead_m": {"type": "integer", "minimum": 0, "maximum": 64, "description": "Distance devant le chef où le passage est aussi sondé, pour passer en colonne avant d'y entrer."},
+    "leader_speed_fraction": {"type": "number", "minimum": 0.1, "maximum": 1, "description": "Le chef marche à cette fraction de la vitesse du plus lent de l'escouade : marge pour que les retardataires rattrapent leur emplacement."},
+    "catch_up_run_m": {"type": "number", "minimum": 0, "maximum": 100, "description": "Un soldat plus loin que cette distance de son emplacement y court."},
+    "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+    "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
+  }
+}

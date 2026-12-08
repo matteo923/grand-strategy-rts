@@ -1,0 +1,16 @@
+{
+  "shapes": [
+    {"shape": "line", "spacing_m": 2.5},
+    {"shape": "column", "spacing_m": 2.0},
+    {"shape": "wedge", "spacing_m": 2.5},
+    {"shape": "echelon", "spacing_m": 2.0},
+    {"shape": "dispersed", "spacing_m": 5.0}
+  ],
+  "cohesion_max_m": 12,
+  "narrow_passage_width_m": 6,
+  "lookahead_m": 4,
+  "leader_speed_fraction": 0.9,
+  "catch_up_run_m": 2,
+  "certainty": "incertain",
+  "sources": ["docs/design/roadmap.md (ch. 6, T-S3-04 : cinq formations, emplacements autour du chef, vitesse du plus lent, cohésion maximale de 12 m, colonne sur un pont ou une route étroite)", "valeurs de conception sans source (T-S3-04) : spacing_m de chaque forme, narrow_passage_width_m (plus large qu'un pont ou une route de 4 à 5 m), lookahead_m, leader_speed_fraction (marge pour que les retardataires rattrapent), catch_up_run_m"]
+}
