@@ -58,7 +58,9 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
   `SoldierDemoView`) et l'ouvre ; ouverte seule au premier lancement si la scène active est sans titre.
 - Play : caméra WASD/flèches, Q/E, molette, bord d'écran ; F1 à F8 ; clic gauche glissé = sélection au cadre, clic sur un
   soldat = son escouade, Maj = ajout ; clic droit = marche, double clic droit = course ; touches 1 à 5 = formation des
-  escouades sélectionnées (ligne, colonne, coin, échelon, dispersion), 0 = aucune (sans formation, chacun garde ses écarts).
+  escouades sélectionnées (ligne, colonne, coin, échelon, dispersion), 0 = aucune (sans formation, chacun garde ses écarts) ;
+  ordres (T-S3-05) : Ctrl + clic droit = Sneak, Alt + clic droit = Face, Maj + clic droit ou touche = mis en file, H = Hold,
+  G = Garrison (maison sous le curseur), R = Retreat (centre de la carte), F = Follow (soldat sous le curseur) ; accroupi = boîte basse.
 - `Infantry/SoldierDemoView` : `InfantrySimulation` (Sim.Tactical) à 20 ticks/s par `SimRunner`, ordres en `Command`
   au tick suivant, boîtes colorées par escouade interpolées entre ticks (`soldier_style.json`), chemins (T-S3-03), formations (T-S3-04).
 - Aucune scène n'est versionnée : un clone s'ouvre sur une scène vide sans ce menu. Chaque ticket enrichit cette scène.

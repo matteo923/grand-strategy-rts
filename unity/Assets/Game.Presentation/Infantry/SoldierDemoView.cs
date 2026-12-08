@@ -19,6 +19,9 @@ namespace Game.Presentation.Infantry
     /// Commandes : clic gauche glissé = sélection au cadre ; clic gauche sur un soldat = son escouade ; Maj = ajoute à la
     /// sélection ; clic droit = « aller à » (marche), double clic droit = course ; la formation garde ses écarts.
     /// Touches 1 à 5 : formation des escouades sélectionnées (ligne, colonne, coin, échelon, dispersion, T-S3-04) ; 0 : aucune.
+    /// Ordres (T-S3-05) : Ctrl + clic droit = Sneak (accroupi), Alt + clic droit = Face, Maj + clic droit = mis en file ;
+    /// H = Hold, G = Garrison dans la maison sous le curseur, R = Retreat au point de départ, F = Follow le soldat sous le
+    /// curseur. Un soldat accroupi (Sneak, garnison) est dessiné plus bas.
     /// Les ordres passent par des <see cref="Command"/> horodatées au tick suivant : rien ici n'écrit l'état de simulation.
     /// </summary>
     [RequireComponent(typeof(TerrainDemo))]
@@ -48,6 +51,8 @@ namespace Game.Presentation.Infantry
         private bool _dragging;
         private Vector2 _dragStart;
         private float _lastRightClick = -1f;
+        private int[] _houses;
+        private FVec2 _retreat;
         private CommandBuffer _record;
         private readonly Dictionary<Color, Material> _byColor = new Dictionary<Color, Material>();
 
@@ -75,6 +80,7 @@ namespace Game.Presentation.Infantry
             HandleSelection();
             HandleFormations();
             HandleOrders();
+            HandleOrderKeys();
             Draw(_accumulated / tickSeconds);
         }
 
@@ -101,7 +107,12 @@ namespace Game.Presentation.Infantry
                 File.ReadAllText(rolesPath), rolesPath);
             InfantryDemoSetup setup = InfantryDemoSetup.Load(reader, File.ReadAllText(setupPath), setupPath, rules);
             _style = Style.Load(reader, Path.Combine(data, "base", "render", "soldier_style.json"));
-            _sim = new InfantrySimulation(_map, scene.Layers, terrain.Generated.Woods, rules, setup.Total, navigation, formations);
+            string ordersPath = Path.Combine(data, "base", "units", "orders.json");
+            OrderRules orders = OrderRules.Load(reader, File.ReadAllText(ordersPath), ordersPath);
+            _houses = terrain.Generated.Houses.ToArray();
+            _retreat = new FVec2((Fix)(_map.Width / 2), (Fix)(_map.Height / 2));
+            _sim = new InfantrySimulation(_map, scene.Layers, terrain.Generated.Woods, rules, setup.Total, navigation, formations,
+                orders, _houses);
             setup.Spawn(_sim, _map.Width / 2, _map.Height / 2);
             _runner = new SimRunner(_sim, new CommandQueue(), SoldierMovement.TicksPerSecond);
             int n = _sim.Soldiers.Count;
@@ -145,6 +156,12 @@ namespace Game.Presentation.Infantry
                 {
                     var target = new FVec2(ToFix(_current[i].x + 15f), ToFix(_current[i].z + 6f));
                     _runner.Queue.Enqueue(InfantryCommands.Move(_sim.CurrentTick, 0, _sequence++, _sim.Soldiers.UidOf(i), target, Gait.Walk));
+                }
+                else if (_sim.Soldiers.SquadOf(i) == 1)
+                {
+                    // T-S3-05 : escouade 1 en Sneak vers le nord, accroupie (boîtes basses).
+                    var target = new FVec2(ToFix(_current[i].x), ToFix(_current[i].z + 8f));
+                    _runner.Queue.Enqueue(InfantryCommands.Sneak(_sim.CurrentTick, 0, _sequence++, _sim.Soldiers.UidOf(i), target));
                 }
             }
             for (int t = 0; t < ticks; t++)
@@ -291,13 +308,106 @@ namespace Game.Presentation.Infantry
             }
             centroid /= chosen.Count;
             long tick = _sim.CurrentTick + 1; // appliqué au tick suivant (T-S3-05)
+            bool sneak = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+            bool face = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
             foreach (int i in chosen)
             {
+                int uid = _sim.Soldiers.UidOf(i);
                 float x = Mathf.Clamp(target.x + (_current[i].x - centroid.x), 0.5f, _map.Width - 0.5f);
                 float z = Mathf.Clamp(target.z + (_current[i].z - centroid.z), 0.5f, _map.Height - 0.5f);
-                _runner.Queue.Enqueue(InfantryCommands.Move(tick, 0, _sequence++, _sim.Soldiers.UidOf(i),
-                    new FVec2(ToFix(x), ToFix(z)), run ? Gait.Run : Gait.Walk));
+                var goal = new FVec2(ToFix(x), ToFix(z));
+                Send(face ? InfantryCommands.Face(tick, 0, _sequence++, uid, new FVec2(ToFix(target.x), ToFix(target.z)))
+                    : sneak ? InfantryCommands.Sneak(tick, 0, _sequence++, uid, goal)
+                    : InfantryCommands.Move(tick, 0, _sequence++, uid, goal, run ? Gait.Run : Gait.Walk));
             }
+        }
+
+        // T-S3-05 : H = Hold, G = Garrison (maison sous le curseur), R = Retreat (point de départ), F = Follow (soldat sous le curseur).
+        private void HandleOrderKeys()
+        {
+            bool hold = Input.GetKeyDown(KeyCode.H), garrison = Input.GetKeyDown(KeyCode.G);
+            bool retreat = Input.GetKeyDown(KeyCode.R), follow = Input.GetKeyDown(KeyCode.F);
+            if (!hold && !garrison && !retreat && !follow)
+            {
+                return;
+            }
+            int house = -1, target = -1;
+            Camera camera = Camera.main;
+            if (garrison && camera != null && RaycastGround(camera.ScreenPointToRay(Input.mousePosition), out Vector3 hit))
+            {
+                house = NearestHouse(hit);
+            }
+            if (follow && camera != null)
+            {
+                target = Pick(camera, Input.mousePosition);
+            }
+            long tick = _sim.CurrentTick + 1;
+            for (int i = 0; i < _selected.Length; i++)
+            {
+                if (!_selected[i] || _sim.Soldiers.IsDead(i))
+                {
+                    continue;
+                }
+                int uid = _sim.Soldiers.UidOf(i);
+                if (hold)
+                {
+                    Send(InfantryCommands.Hold(tick, 0, _sequence++, uid));
+                }
+                else if (garrison && house >= 0)
+                {
+                    Send(InfantryCommands.Garrison(tick, 0, _sequence++, uid, house));
+                }
+                else if (retreat)
+                {
+                    Send(InfantryCommands.Retreat(tick, 0, _sequence++, uid, _retreat));
+                }
+                else if (follow && target >= 0 && target != i)
+                {
+                    Send(InfantryCommands.Follow(tick, 0, _sequence++, uid, _sim.Soldiers.UidOf(target)));
+                }
+            }
+        }
+
+        // Maj enfoncée : l'ordre est mis en file (T-S3-05).
+        private void Send(Command command)
+        {
+            bool queued = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            _runner.Queue.Enqueue(queued ? InfantryCommands.Queued(command) : command);
+        }
+
+        private int NearestHouse(Vector3 p)
+        {
+            int best = -1;
+            float bestDistance = float.MaxValue;
+            for (int h = 0; h + 3 < _houses.Length; h += 4)
+            {
+                float dx = Mathf.Max(_houses[h] - p.x, 0f, p.x - (_houses[h] + _houses[h + 2]));
+                float dz = Mathf.Max(_houses[h + 1] - p.z, 0f, p.z - (_houses[h + 1] + _houses[h + 3]));
+                float d = (dx * dx) + (dz * dz);
+                if (d < bestDistance)
+                {
+                    bestDistance = d;
+                    best = h / 4;
+                }
+            }
+            return best;
+        }
+
+        private int Pick(Camera camera, Vector2 mouse)
+        {
+            int nearest = -1;
+            float best = PickRadiusPx;
+            for (int i = 0; i < _current.Length; i++)
+            {
+                Vector3 s = camera.WorldToScreenPoint(_current[i] + (Vector3.up * (_style.Height / 2f)));
+                float d = Vector2.Distance(mouse, s);
+                if (s.z > 0f && d < best && !_sim.Soldiers.IsDead(i))
+                {
+                    best = d;
+                    nearest = i;
+                }
+            }
+            return nearest;
         }
 
         // Marche le long du rayon jusqu'à passer sous le relief (pas de collisionneur : aucun module physique requis).
@@ -332,7 +442,9 @@ namespace Game.Presentation.Infantry
                 }
                 Vector3 p = Vector3.Lerp(_previous[i], _current[i], alpha);
                 Color color = _selected[i] ? _style.Selected : _style.SquadColors[_sim.Soldiers.SquadOf(i) % _style.SquadColors.Length];
-                DrawBox(Matrix4x4.TRS(p, Quaternion.identity, size), color);
+                // T-S3-05 : accroupi (Sneak, garnison) = boîte à moitié de la hauteur.
+                Vector3 s = _sim.Soldiers.PostureOf(i) == Posture.Standing ? size : new Vector3(size.x, size.y * 0.5f, size.z);
+                DrawBox(Matrix4x4.TRS(p, Quaternion.identity, s), color);
                 if (_selected[i] && _sim.Navigation.HasGoal(i))
                 {
                     // T-S3-03 : chemin restant (points de passage lissés), destination au bout.
