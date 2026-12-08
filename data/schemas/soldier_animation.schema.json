@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "soldier_animation.schema.json",
+  "title": "Animation des soldats (T-S3-07)",
+  "description": "Machine d'états d'animation et interpolation de la vue des soldats : délais, foulées, hauteurs de posture, rebond, inclinaison, distance de téléportation. Présentation seulement, aucun effet sur la simulation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["stop_grace_seconds", "blend_seconds", "death_seconds", "walk_stride_m", "run_stride_m", "crouch_stride_m", "crawl_stride_m", "crouch_height", "prone_height", "walk_bob_m", "run_bob_m", "run_lean_deg", "snap_distance_m", "facing_marker_m", "dead_color", "source"],
+  "properties": {
+    "stop_grace_seconds": {"type": "number", "minimum": 0, "maximum": 2, "description": "Arrêt plus court que ce délai : l'animation de déplacement continue (pas de clignotement)."},
+    "blend_seconds": {"type": "number", "minimum": 0.01, "maximum": 2, "description": "Durée du fondu de hauteur entre deux postures, en s."},
+    "death_seconds": {"type": "number", "minimum": 0.01, "maximum": 5, "description": "Durée de la chute à la mort, en s."},
+    "walk_stride_m": {"type": "number", "minimum": 0.1, "maximum": 5, "description": "Distance d'un cycle de pas à la marche, en m."},
+    "run_stride_m": {"type": "number", "minimum": 0.1, "maximum": 5, "description": "Distance d'un cycle de pas à la course, en m."},
+    "crouch_stride_m": {"type": "number", "minimum": 0.1, "maximum": 5, "description": "Distance d'un cycle de pas accroupi, en m."},
+    "crawl_stride_m": {"type": "number", "minimum": 0.1, "maximum": 5, "description": "Distance d'un cycle de reptation, en m."},
+    "crouch_height": {"type": "number", "minimum": 0.05, "maximum": 1, "description": "Hauteur accroupi, fraction de la hauteur debout."},
+    "prone_height": {"type": "number", "minimum": 0.05, "maximum": 1, "description": "Hauteur couché, fraction de la hauteur debout."},
+    "walk_bob_m": {"type": "number", "minimum": 0, "maximum": 1, "description": "Rebond vertical à la marche, en m."},
+    "run_bob_m": {"type": "number", "minimum": 0, "maximum": 1, "description": "Rebond vertical à la course, en m."},
+    "run_lean_deg": {"type": "number", "minimum": 0, "maximum": 45, "description": "Inclinaison vers l'avant à la course, en degrés."},
+    "snap_distance_m": {"type": "number", "minimum": 0.1, "maximum": 100, "description": "Déplacement en un tick au-delà duquel le soldat est montré d'un coup (téléportation), en m."},
+    "facing_marker_m": {"type": "number", "minimum": 0.01, "maximum": 2, "description": "Côté du repère d'orientation posé devant le soldat, en m."},
+    "dead_color": {"type": "array", "minItems": 3, "description": "Couleur RVB d'un soldat mort.", "items": {"type": "integer", "minimum": 0, "maximum": 255, "description": "Composante."}},
+    "source": {"type": "string", "description": "Origine des réglages."}
+  }
+}

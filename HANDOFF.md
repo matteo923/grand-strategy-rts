@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-09, sprint S3 en cours (dernier ticket : T-S3-06)
+# HANDOFF : état au 2026-12-09, sprint S3 en cours (dernier ticket : T-S3-07)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -549,6 +549,22 @@
     détour d'un mur, hash et suite inchangés, but inaccessible, budget court, tampon court, sans navigation). Sabotage
     (rappel sans filtrer les morts) → 1 rouge. 626 tests .NET verts, formatage et build `-warnaserror` verts.
 
+- T-S3-07 Vue des soldats (branche `claude/t-s3-07-vue-soldats`, depuis `main` à `aac7097`, un commit ; partie a déjà dans `main`) :
+  - `unity/Assets/Game.Presentation/Infantry/Core/` (sans Unity, compilé par `tests/unit`) : `TickClock` (temps des images →
+    ticks à 20 Hz, `Alpha` dans [0, 1], 5 ticks par image au plus, retard abandonné) ; `TickInterpolator` (pose précédente et
+    courante par soldat, position et orientation par l'arc le plus court, jamais d'extrapolation, téléportation au-delà de
+    `snap_distance_m`) ; `SoldierAnimator` + `SoldierAnimState` (13 états pilotés par `SoldierState`, `Posture`, `Gait` :
+    repos, marche, course, accroupi, couché, rampe, visée, tir, rechargement, blessé, chute, mort définitive ; cycle de pas
+    lié à la distance, délai d'arrêt, fondu de hauteur, inclinaison de course) ; `SoldierAnimationSettings`.
+  - Données : `data/base/render/soldier_animation.json` + schéma (présentation, pas de valeur de jeu).
+  - Démo (`SoldierDemoView`, `CapsuleMesh`) : capsules orientées avec repère de poitrine, rebond du pas, course penchée,
+    postures en fondu, mort = chute puis corps gris au sol ; capture CI : marche, coin et Sneak animés. Compilé hors Unity
+    contre `UnityEngine.Modules` 2021.3.33 ; à essayer dans l'éditeur.
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `SoldierViewTests` (29 : 60 images = 20 ticks, trois alphas
+    par tick, plafond de rattrapage, positions strictement croissantes à pas régulier à 60 images/s, bornes, arc le plus
+    court, téléportation, vitesse, 12 états, chute définitive, délai d'arrêt, foulée, fondu de posture, rebond et
+    inclinaison, zéro allocation, données). Sabotage (orientation sans arc le plus court) → 1 rouge. 632 + 23 tests .NET
+    verts, formatage, build `-warnaserror` et `validate-data` verts ; étapes Python laissées à la CI.
 
 ## En cours
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
@@ -558,7 +574,7 @@
 - Sprint S3 : T-S3-01 dans `main` (PR 17), décisions dans `main` (PR 18), revue et menu « GSR > Démo S2 » (PR 20).
   T-S3-02 dans `main` (PR 21, avec la règle 10 et le budget de durée non bloquant en CI). T-S3-07 partie a (démo
   jouable : 40 soldats, sélection, clic droit) dans `main`. T-S3-03 Navigation sur `claude/t-s3-03-navigation` (PR 24) puis T-S3-04 Formations sur `claude/t-s3-04-formations` (avance rapide sur
-  T-S3-03), fusionnées dans `main`. T-S3-05 Ordres dans `main`. T-S3-06 Sélection sur `claude/t-s3-06-selection` (PR à ouvrir). Suivant : T-S3-07 (reste), puis clôture.
+  T-S3-03), fusionnées dans `main`. T-S3-05 Ordres dans `main`. T-S3-06 Sélection dans `main`. T-S3-07 Vue des soldats sur `claude/t-s3-07-vue-soldats` (PR à ouvrir). Suivant : clôture S3.
 - Ancien état : T-S2-01 à T-S2-07 sur `claude/blissful-fermi-njrtxk` (fusion des branches `claude/determined-keller-fuw6nm`
   et `claude/beautiful-cray-6q5tqc`), pas de PR ouverte ; T-S2-08 sur
   `claude/pensive-meitner-6g1sp2` (avance rapide sur T-S2-07). Reste la clôture du sprint.
@@ -1042,6 +1058,13 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S3-07) **Capsule maison** (`CapsuleMesh`, 12 côtés) plutôt que `GameObject.CreatePrimitive` (collisionneur, module physique)
+  ou une ressource intégrée au nom incertain. **Couché** = capsule écrasée à 25 % de la hauteur, pas allongée : lisible et simple.
+- (T-S3-07) **Course** lue dans `SoldierMovement.GaitOf` (état de simulation), pas déduite d'un seuil de vitesse. Visée, tir,
+  rechargement, blessé : états prêts mais aucun système ne les pose encore (combat : S4) ; ils ne changent que l'état.
+- (T-S3-07) **Délai d'arrêt** 0,15 s : un soldat arrêté un tick par la séparation garde son pas (pas de clignotement).
+- (T-S3-07) **Taille** : ~1 010 lignes ajoutées (code ~590, tests ~310, données ~45, docs ~60), au-delà de 800 ; 4 fichiers
+  existants modifiés. Découpage possible à la revue (a : horloge et interpolation, b : animation et capsules).
 - (T-S3-06) **Chiffres = groupes, formations sur Alt+1 à 5** (Alt+0 = aucune) : le rappel d'un groupe prend les chiffres seuls,
   comme annoncé en T-S3-04 ; barre d'ordres plus tard (T-S6-05). Dans l'éditeur, Ctrl+1 à 9 peut aussi viser les raccourcis
   de fenêtres d'Unity si la vue Game n'a pas le focus : à essayer sur le PC de l'utilisateur.

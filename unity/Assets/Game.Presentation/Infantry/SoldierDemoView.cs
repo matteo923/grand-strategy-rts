@@ -25,6 +25,8 @@ namespace Game.Presentation.Infantry
     /// H = Hold, G = Garrison dans la maison sous le curseur, R = Retreat au point de départ, F = Follow le soldat sous le
     /// curseur. Un soldat accroupi (Sneak, garnison) est dessiné plus bas.
     /// Les ordres passent par des <see cref="Command"/> horodatées au tick suivant : rien ici n'écrit l'état de simulation.
+    /// Vue des soldats (T-S3-07) : capsules orientées, <see cref="TickClock"/> et <see cref="TickInterpolator"/> (60 images/s
+    /// pour 20 ticks/s), <see cref="SoldierAnimator"/> (pas, course penchée, postures en fondu, chute puis corps gris).
     /// </summary>
     [RequireComponent(typeof(TerrainDemo))]
     public sealed class SoldierDemoView : MonoBehaviour
@@ -41,8 +43,12 @@ namespace Game.Presentation.Infantry
         private InfantrySimulation _sim;
         private SimRunner _runner;
         private Sim.Tactical.Map.TacticalMap _map;
-        private Vector3[] _previous;
         private Vector3[] _current;
+        private TickClock _clock;
+        private TickInterpolator _view;
+        private SoldierAnimator _animator;
+        private SoldierAnimationSettings _anim;
+        private Mesh _capsule;
         private UnitSelection _selection;
         private float[] _screenX;
         private float[] _screenY;
@@ -57,7 +63,6 @@ namespace Game.Presentation.Infantry
         private Vector3 _previewFrom;
         private int _previewCell = -1;
         private int _previewLeader = -1;
-        private float _accumulated;
         private int _sequence;
         private Style _style;
         private Mesh _box;
@@ -78,28 +83,31 @@ namespace Game.Presentation.Infantry
             {
                 return;
             }
-            float tickSeconds = 1f / SoldierMovement.TicksPerSecond;
-            _accumulated += Time.deltaTime;
-            int played = 0;
-            while (_accumulated >= tickSeconds && played < MaxTicksPerFrame)
+            int ticks = _clock.Advance(Time.deltaTime);
+            for (int t = 0; t < ticks; t++)
             {
-                System.Array.Copy(_current, _previous, _current.Length);
                 _runner.Step();
-                ReadPositions(_current);
-                _accumulated -= tickSeconds;
-                played++;
+                ReadPositions(commit: true);
             }
-            if (_accumulated >= tickSeconds)
-            {
-                _accumulated %= tickSeconds; // pas de spirale de rattrapage
-            }
+            Animate(Time.deltaTime);
             RefreshUnits(Camera.main);
             HandleSelection();
             HandleGroupsAndFormations();
             HandleOrders();
             HandleOrderKeys();
             UpdatePreview(Camera.main);
-            Draw(_accumulated / tickSeconds);
+            Draw((float)_clock.Alpha);
+        }
+
+        // T-S3-07 : machine d'états d'animation pilotée par l'état de simulation (lecture seule).
+        private void Animate(float dt)
+        {
+            Soldiers soldiers = _sim.Soldiers;
+            float tickSeconds = (float)_clock.TickSeconds;
+            for (int i = 0; i < _current.Length; i++)
+            {
+                _animator.Update(i, soldiers.StateOf(i), soldiers.PostureOf(i), _sim.Movement.GaitOf(i), _view.SpeedOf(i, tickSeconds), dt);
+            }
         }
 
         private bool TryStart()
@@ -134,8 +142,13 @@ namespace Game.Presentation.Infantry
             setup.Spawn(_sim, _map.Width / 2, _map.Height / 2);
             _runner = new SimRunner(_sim, new CommandQueue(), SoldierMovement.TicksPerSecond);
             int n = _sim.Soldiers.Count;
-            _previous = new Vector3[n];
             _current = new Vector3[n];
+            string animationPath = Path.Combine(data, "base", "render", "soldier_animation.json");
+            _anim = SoldierAnimationSettings.Load(reader, File.ReadAllText(animationPath), animationPath);
+            _clock = new TickClock(SoldierMovement.TicksPerSecond, MaxTicksPerFrame);
+            _view = new TickInterpolator(n, _anim.SnapDistanceM);
+            _animator = new SoldierAnimator(n, _anim);
+            _capsule = CapsuleMesh.Build();
             _selection = new UnitSelection(n);
             _screenX = new float[n];
             _screenY = new float[n];
@@ -144,9 +157,8 @@ namespace Game.Presentation.Infantry
             _squads = new int[n];
             _roles = new int[n];
             _preview = new FVec2[_style.PreviewMaxWaypoints];
-            ReadPositions(_current);
-            System.Array.Copy(_current, _previous, n);
-            _box = SilhouetteMeshes.Box();
+            ReadPositions(commit: false);
+            _box =SilhouetteMeshes.Box();
             _material = new Material(Shader.Find("GSR/Flat")) { enableInstancing = true };
             _lineMaterial = new Material(Shader.Find("Hidden/Internal-Colored"));
             _block = new MaterialPropertyBlock();
@@ -193,27 +205,38 @@ namespace Game.Presentation.Infantry
             for (int t = 0; t < ticks; t++)
             {
                 _runner.Step();
+                ReadPositions(commit: true);
+                Animate((float)_clock.TickSeconds); // T-S3-07 : poses de marche, de course et accroupies
             }
-            ReadPositions(_current);
             ComputePreview(Leader(), centroid + new Vector3(-14f, 0f, 12f)); // T-S3-06 : aperçu du trajet visible
-            System.Array.Copy(_current, _previous, _current.Length);
             camera.transform.position = centroid + new Vector3(0f, 22f, -26f);
             camera.transform.LookAt(centroid);
             var buffer = new CommandBuffer { name = "Soldats (capture)" };
             _record = buffer;
-            Draw(0f);
+            Draw(1f);
             _record = null;
             camera.AddCommandBuffer(CameraEvent.AfterForwardOpaque, buffer);
             return true;
         }
 
-        private void ReadPositions(Vector3[] into)
+        // Pose du tick courant : commit = nouveau tick pour l'interpolation, sinon mise en place (aucun mouvement).
+        private void ReadPositions(bool commit)
         {
             Soldiers soldiers = _sim.Soldiers;
-            for (int i = 0; i < into.Length; i++)
+            for (int i = 0; i < _current.Length; i++)
             {
                 FVec2 p = soldiers.PositionOf(i);
-                into[i] = Ground(ToFloat(p.X), ToFloat(p.Y));
+                Vector3 g = Ground(ToFloat(p.X), ToFloat(p.Y));
+                _current[i] = g;
+                float facing = ToFloat(soldiers.FacingOf(i));
+                if (commit)
+                {
+                    _view.Commit(i, g.x, g.y, g.z, facing);
+                }
+                else
+                {
+                    _view.Reset(i, g.x, g.y, g.z, facing);
+                }
             }
         }
 
@@ -517,15 +540,16 @@ namespace Game.Presentation.Infantry
             var marker = new Vector3(_style.MarkerSize, 0.05f, _style.MarkerSize);
             for (int i = 0; i < _current.Length; i++)
             {
+                _view.Sample(i, alpha, out float x, out float y, out float z, out float facing);
+                var p = new Vector3(x, y, z);
+                Color squad = _style.SquadColors[_sim.Soldiers.SquadOf(i) % _style.SquadColors.Length];
                 if (_sim.Soldiers.IsDead(i))
                 {
+                    RgbColor d = _anim.DeadColor;
+                    DrawSoldier(i, p, facing, Color.Lerp(squad, new Color32(d.R, d.G, d.B, 255), _animator.FallOf(i)), size);
                     continue;
                 }
-                Vector3 p = Vector3.Lerp(_previous[i], _current[i], alpha);
-                Color color = _selection.IsSelected(i) ? _style.Selected : _style.SquadColors[_sim.Soldiers.SquadOf(i) % _style.SquadColors.Length];
-                // T-S3-05 : accroupi (Sneak, garnison) = boîte à moitié de la hauteur.
-                Vector3 s = _sim.Soldiers.PostureOf(i) == Posture.Standing ? size : new Vector3(size.x, size.y * 0.5f, size.z);
-                DrawBox(Matrix4x4.TRS(p, Quaternion.identity, s), color);
+                DrawSoldier(i, p, facing, _selection.IsSelected(i) ? _style.Selected : squad, size);
                 if (_selection.IsSelected(i) && _sim.Navigation.HasGoal(i))
                 {
                     // T-S3-06 : tracé du chemin restant (points de passage lissés de T-S3-03), destination au bout.
@@ -577,15 +601,34 @@ namespace Game.Presentation.Infantry
             }
         }
 
-        private void DrawBox(Matrix4x4 matrix, Color color)
+        // T-S3-07 : capsule posée sur les pieds, tournée vers l'orientation de la simulation (angle depuis +x vers +z),
+        // hauteur de posture, rebond du pas, inclinaison de course, chute à la mort ; repère d'orientation devant la poitrine.
+        private void DrawSoldier(int i, Vector3 feet, float facing, Color color, Vector3 size)
+        {
+            float fall = _animator.FallOf(i);
+            float height = size.y * _animator.HeightOf(i);
+            var rotation = Quaternion.Euler(_animator.LeanOf(i) + (fall * 90f), 90f - (facing * Mathf.Rad2Deg), 0f);
+            Vector3 p = feet + (Vector3.up * _animator.BobOf(i));
+            DrawShape(_capsule, Matrix4x4.TRS(p, rotation, new Vector3(size.x, height, size.z)), color);
+            if (fall <= 0f)
+            {
+                Vector3 chest = p + (rotation * new Vector3(0f, height * 0.75f, size.x * 0.5f));
+                float m = _anim.FacingMarkerM;
+                DrawBox(Matrix4x4.TRS(chest, rotation, new Vector3(m, m, m)), color * 0.5f);
+            }
+        }
+
+        private void DrawBox(Matrix4x4 matrix, Color color) => DrawShape(_box, matrix, color);
+
+        private void DrawShape(Mesh mesh, Matrix4x4 matrix, Color color)
         {
             if (_record != null)
             {
-                _record.DrawMesh(_box, matrix, MaterialFor(color), 0, 0);
+                _record.DrawMesh(mesh, matrix, MaterialFor(color), 0, 0);
                 return;
             }
             _block.SetColor("_Color", color);
-            Graphics.DrawMesh(_box, matrix, _material, 0, null, 0, _block);
+            Graphics.DrawMesh(mesh, matrix, _material, 0, null, 0, _block);
         }
 
         // Capture : un matériau par couleur (un CommandBuffer ne garde pas l'état d'un bloc de propriétés partagé).

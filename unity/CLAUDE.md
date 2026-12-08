@@ -59,10 +59,10 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
 - Play : caméra WASD/flèches, Q/E, molette, bord d'écran ; F1 à F8 ; clic gauche glissé = cadre, clic = escouade, double clic =
   même rôle à l'écran, Maj = ajout ; Ctrl+1 à 9 = groupe, 1 à 9 = rappel (T-S3-06) ; clic droit = marche (double = course,
   Ctrl = Sneak, Alt = Face, Maj = en file) ; Alt+1 à 5 = formation, Alt+0 = aucune ; H Hold, G Garrison, R Retreat, F Follow.
-- `Infantry/Core/UnitSelection` (sans Unity, testée par `tests/unit`) ; aperçu du trajet par `InfantrySimulation.PreviewPath`
-  (lecture seule, budget dans `soldier_style.json`).
-- `Infantry/SoldierDemoView` : `InfantrySimulation` à 20 ticks/s par `SimRunner`, ordres en `Command` au tick suivant, boîtes
-  interpolées (`soldier_style.json`). Aucune scène versionnée (un clone s'ouvre sans ce menu) ; chaque ticket l'enrichit.
+- `Infantry/Core/` (sans Unity, testé par `tests/unit`) : `UnitSelection` ; `TickClock`, `TickInterpolator`, `SoldierAnimator`
+  (T-S3-07, `soldier_animation.json`). Aperçu du trajet : `InfantrySimulation.PreviewPath` (lecture seule, `soldier_style.json`).
+- `Infantry/SoldierDemoView` : `InfantrySimulation` à 20 ticks/s, ordres en `Command` au tick suivant, capsules animées et
+  interpolées à la fréquence d'image. Aucune scène versionnée (un clone s'ouvre sans ce menu) ; chaque ticket l'enrichit.
 - CI : `-captureDemoOut` capture la démo, `CAPTURE-B64 <png 480×270>` au journal (seule vue du rendu depuis le cloud).
 
 ## Tests
