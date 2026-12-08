@@ -88,6 +88,12 @@ perf() {
   tools/perf.py | sed 's/^/   /' || return 1
   local duree=$((SECONDS - debut))
   echo "   durée de tools/check : $duree s (budget : $budget_s s)"
+  # Décision du 2026-12-08 : bloquant sur le conteneur (machine de référence) ; en CI, les runners varient du simple au
+  # double, un dépassement n'y est qu'un avertissement.
+  if [ $duree -ge $budget_s ] && [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+    echo "::warning::tools/check a pris $duree s (budget : $budget_s s), runner CI lent : avertissement seulement"
+    return 0
+  fi
   [ $duree -lt $budget_s ]
 }
 
