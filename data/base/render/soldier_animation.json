@@ -1,0 +1,18 @@
+{
+  "stop_grace_seconds": 0.15,
+  "blend_seconds": 0.2,
+  "death_seconds": 0.8,
+  "walk_stride_m": 1.4,
+  "run_stride_m": 2.4,
+  "crouch_stride_m": 1.0,
+  "crawl_stride_m": 0.6,
+  "crouch_height": 0.55,
+  "prone_height": 0.25,
+  "walk_bob_m": 0.04,
+  "run_bob_m": 0.09,
+  "run_lean_deg": 12,
+  "snap_distance_m": 3,
+  "facing_marker_m": 0.25,
+  "dead_color": [90, 90, 90],
+  "source": "Réglage de conception de la vue des soldats (T-S3-07) : lisibilité, pas une donnée historique ni de jeu."
+}
