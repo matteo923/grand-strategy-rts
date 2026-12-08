@@ -109,6 +109,10 @@ Chapitre 2 et annexe B de la roadmap.
    sans bloquer.
 7. Fin : commit, `HANDOFF.md` à jour (`docs/modeles/handoff.md`), note de session dans `docs/journal/`
    (`docs/modeles/note-de-session.md`), résumé de 10 lignes au plus.
+8. Ticket suivant commencé avant la fusion du précédent : partir de sa branche en avance rapide, fusionner dans l'ordre.
+9. Sprint : brief `docs/sprints/Sxx.md` avant le premier ticket ; à la clôture, `tools/test-sprint-sxx.sh` reprend mot
+   pour mot les tests d'acceptation (vert, ou chaque écart dans « Dette connue ») ; un sprint n'est clos que fusionné
+   (chaque ticket dans `git log origin/main`, sinon nommer les PR à fusionner).
 
 ## Définition de « fini »
 Annexe D de la roadmap. Un ticket est fini quand toutes les cases sont cochées :
@@ -136,6 +140,14 @@ Ajoutés au fil des sprints ; une ligne par piège, avec le sprint d'origine.
   (fermeture complète, Unity n'est pas transitif). Jamais de `bin/` ni `obj/` sous `sim/`.
 - (S0) BannedApiAnalyzers 3.3.4 ne voit ni `float`/`double` ni `N:` (espace de noms) : `tools/Analyzers` complète.
   Une ligne de `BannedSymbols.txt` mal écrite est ignorée en silence : l'ajouter à `tools/test-analyseurs.sh`.
+- (S0) Conteneur cloud sans SDK .NET ni Unity : `apt-get update` puis `apt-get install -y dotnet-sdk-8.0` ; toute preuve
+  Unity vient du job CI `unity` (journaux par `gh api …/actions/jobs/<id>/logs`, artefacts bloqués par le proxy).
+- (S0) Une fusion rebase ou squash change les SHA : une branche partie de la branche fusionnée entre en conflit avec
+  `main` ; y fusionner `main` en gardant son propre contenu avant la PR.
+- (S2) Tests coûteux paramétrés par variable d'environnement (`MAP_SEEDS`) : rapides dans `tools/check`, complets dans
+  `tools/test-sprint-sxx.sh`.
+- (S2) Code Unity vérifiable sans Unity : le compiler contre le paquet NuGet `UnityEngine.Modules` (projet jetable hors
+  dépôt, `netstandard2.1`, C# 9).
 
 ## Où chercher
 - Roadmap complète : [docs/design/roadmap.md](docs/design/roadmap.md).
