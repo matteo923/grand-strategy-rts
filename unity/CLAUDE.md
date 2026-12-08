@@ -50,6 +50,12 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
   vue depuis le centre de l'écran, zones sales), même touche = éteint. Rendu par `Sim.Tactical.Debug.OverlayRasterizer`
   (même image que `export-overlay`), texture point posée par `GSR/Ground` via `_GsrOverlay`, `_GsrOverlayOn`, `_GsrOverlaySize`.
 
+## Démo dans l'éditeur (revue S3)
+- Menu « GSR > Démo S2 (carte, caméra, F1 à F8) » (`Editor/DemoScene.cs`) : crée si absente `Assets/Scenes/DemoS2.unity`
+  (caméra avec `RtsCameraRig`, objet Carte avec `TerrainView` et `TerrainDemo`) et l'ouvre ; ouverte seule au premier
+  lancement si la scène active est sans titre. Puis Play : WASD/flèches, Q/E, molette, bord d'écran, F1 à F8.
+- Aucune scène n'est versionnée : un clone s'ouvre sur une scène vide sans ce menu.
+
 ## Tests
 - Unity Test Framework (mode lecture) ; captures automatiques en mode batch (voir ci-dessus).
 
