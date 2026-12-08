@@ -5,6 +5,7 @@ using Core.Math;
 using Core.Sim;
 using Game.Presentation.Terrain;
 using Sim.Tactical.Debug;
+using Sim.Tactical.Navigation;
 using Sim.Tactical.Units;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -90,11 +91,13 @@ namespace Game.Presentation.Infantry
             string movementPath = Path.Combine(data, "base", "units", "movement.json");
             string rolesPath = Path.Combine(data, "base", "units", "roles.json");
             string setupPath = Path.Combine(data, "base", "units", "infantry_demo.json");
+            string navigationPath = Path.Combine(data, "base", "units", "navigation.json");
+            NavigationRules navigation = NavigationRules.Load(reader, File.ReadAllText(navigationPath), navigationPath);
             MovementRules rules = MovementRules.Load(reader, File.ReadAllText(movementPath), movementPath,
                 File.ReadAllText(rolesPath), rolesPath);
             InfantryDemoSetup setup = InfantryDemoSetup.Load(reader, File.ReadAllText(setupPath), setupPath, rules);
             _style = Style.Load(reader, Path.Combine(data, "base", "render", "soldier_style.json"));
-            _sim = new InfantrySimulation(_map, scene.Layers, terrain.Generated.Woods, rules, setup.Total);
+            _sim = new InfantrySimulation(_map, scene.Layers, terrain.Generated.Woods, rules, setup.Total, navigation);
             setup.Spawn(_sim, _map.Width / 2, _map.Height / 2);
             _runner = new SimRunner(_sim, new CommandQueue(), SoldierMovement.TicksPerSecond);
             int n = _sim.Soldiers.Count;
@@ -301,10 +304,16 @@ namespace Game.Presentation.Infantry
                 Vector3 p = Vector3.Lerp(_previous[i], _current[i], alpha);
                 Color color = _selected[i] ? _style.Selected : _style.SquadColors[_sim.Soldiers.SquadOf(i) % _style.SquadColors.Length];
                 DrawBox(Matrix4x4.TRS(p, Quaternion.identity, size), color);
-                if (_selected[i] && _sim.Movement.HasDestination(i))
+                if (_selected[i] && _sim.Navigation.HasGoal(i))
                 {
-                    FVec2 d = _sim.Movement.DestinationOf(i);
+                    // T-S3-03 : chemin restant (points de passage lissés), destination au bout.
+                    FVec2 d = _sim.Navigation.GoalOf(i);
                     DrawBox(Matrix4x4.TRS(Ground(ToFloat(d.X), ToFloat(d.Y)), Quaternion.identity, marker), _style.Destination);
+                    for (int k = 0; k + 1 < _sim.Navigation.WaypointCount(i); k++)
+                    {
+                        FVec2 w = _sim.Navigation.Waypoint(i, k);
+                        DrawBox(Matrix4x4.TRS(Ground(ToFloat(w.X), ToFloat(w.Y)), Quaternion.identity, marker * 0.5f), _style.Destination);
+                    }
                 }
             }
         }
