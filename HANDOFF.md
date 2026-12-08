@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-08, sprint S3 en cours (dernier ticket : T-S3-07 partie a)
+# HANDOFF : état au 2026-12-08, sprint S3 en cours (dernier ticket : T-S3-03)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -479,6 +479,28 @@
     300 soldats qui se croisent (aucun chevauchement > 0,3 m plus d'une seconde), même hash sur deux exécutions et après
     snapshot, zéro allocation, 300 soldats < 1,5 ms. 2 sabotages (pente `>=`, pas de côté nul) → rouges.
 
+- T-S3-03 Navigation (branche `claude/t-s3-03-navigation`, depuis `aa3e44a`, plusieurs commits de moins de 800 lignes) :
+  - Données : `data/base/units/navigation.json` (clusters 32, seuil du champ de flux 8, budget 400 unités de travail par
+    tick, marge du champ 32 cellules) et schéma `navigation.schema.json` ; `incertain`, source « roadmap ch. 6 ».
+  - `sim/Sim.Tactical/Navigation/` : `NavGrid` (coût = ⌈100 / (sol × bois dense × pente forte)⌉ d'après `MovementRules`,
+    0 = infranchissable ; la pente ralentit sans bloquer), `GridSearch` (A* octile reprenable, borné à un rectangle, jamais
+    de coin coupé), `ClusterGraph` (clusters 32×32, composantes par cluster, une entrée par suite franchissable de chaque
+    frontière, arêtes internes estimées), `PathFinder` (A* abstrait, raffinement par cluster, lissage par points tournants
+    à coût plafonné ; tranches à unités de travail déterministes), `FlowField` (Dijkstra à sources multiples reprenable),
+    `Navigator` (file FIFO sous budget, ordre remplacé sauté, champ de flux au-delà de 8 destinations avec repli en chemins
+    individuels, suivi des chemins, snapshot qui rejoue la recherche en cours, hash), `NavigationRules`, `SearchStatus`, `NavHeap`.
+  - `InfantrySimulation` : règles de navigation facultatives (sans elles, ligne droite comme avant : tests existants
+    inchangés) ; ordres `Move` d'un même joueur et d'une même allure au même tick = un groupe ; snapshot version 2.
+  - Démo Unity (`SoldierDemoView`) : les soldats contournent maisons, eau et obstacles ; soldats sélectionnés : petits
+    repères sur les points de passage restants, grand repère à la destination. Compilé hors Unity contre
+    `UnityEngine.Modules` ; à essayer dans l'éditeur (menu « GSR > Démo jouable »).
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/NavigationTests.cs` (20 : coûts, pente,
+    octile exact, heuristique, coin, but enfermé, rectangle, clusters, ligne droite, mur, serpentin < A* seul, tranches
+    identiques, zones séparées, 1 000 paires × 4 profils à 100 % (`NAV_PAIRS`)) et `tests/unit/NavigatorTests.cs` (14 :
+    contournement, points restants, ordre remplacé, but inaccessible, 50 requêtes au même tick (budget par tick et
+    temps), champ de flux > 8 et ≤ 8, zéro allocation, même hash sur deux exécutions et après un snapshot pris en pleine
+    recherche, groupe de commandes). Sabotages : coin coupé → 7 rouges ; recherche non rejouée au chargement → rouge.
+
 
 ## En cours
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
@@ -487,7 +509,7 @@
   valider ») ; T-S2-08, la clôture et le brief S3 dans `main` par la PR 16 (« Rebase and merge », `0329aa4`).
 - Sprint S3 : T-S3-01 dans `main` (PR 17), décisions dans `main` (PR 18), revue et menu « GSR > Démo S2 » (PR 20).
   T-S3-02 dans `main` (PR 21, avec la règle 10 et le budget de durée non bloquant en CI). T-S3-07 partie a (démo
-  jouable : 40 soldats, sélection, clic droit) sur sa propre PR. Suivant : T-S3-03 Navigation.
+  jouable : 40 soldats, sélection, clic droit) dans `main`. T-S3-03 Navigation sur `claude/t-s3-03-navigation`, PR à fusionner. Suivant : T-S3-04 Formations.
 - Ancien état : T-S2-01 à T-S2-07 sur `claude/blissful-fermi-njrtxk` (fusion des branches `claude/determined-keller-fuw6nm`
   et `claude/beautiful-cray-6q5tqc`), pas de PR ouverte ; T-S2-08 sur
   `claude/pensive-meitner-6g1sp2` (avance rapide sur T-S2-07). Reste la clôture du sprint.
@@ -971,7 +993,24 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
-- Aucune en attente : toutes tranchées par délégation le 2026-12-08 (voir « Décisions prises par délégation (2026-12-08) »).
+- (T-S3-03) **Dette « carte montagne » tranchée par la règle de T-S3-02** : la pente forte ralentit (× 0,6), elle ne bloque
+  jamais. Sur cette base, la plus grande zone franchissable couvre 99 % (montagne, graine 1) à 100 % (plaine, vallonné,
+  urbain) : 100 % des 1 000 paires trouvées. Le calque F3/`navigation` de T-S2-07 (pente > 60 % = bloqué) reste
+  provisoire et ne dit plus la même chose que la navigation (voir « Dette connue »). Alternative : relief adouci.
+- (T-S3-03) **Paires du critère « 1 000 paires »** : tirées dans la plus grande zone connexe (vérité par remplissage) ;
+  deux cellules séparées par une rivière sans pont n'ont pas de chemin, et le test le vérifie à part (introuvable).
+- (T-S3-03) **Budget « 0,5 ms par tick » en unités de travail déterministes** (une cellule développée par A* ; un nœud
+  abstrait ; quatre cellules lissées), jamais en temps réel (interdit dans `sim/`). 400 unités par tick, calibré sur ce
+  PC : 0,16 à 0,20 ms par tick quand la file est saturée (0,22 à 0,55 ms à 600 unités selon la charge de la machine).
+  Test du temps : moyenne par tick, meilleure de trois répétitions (comme `tools/perf.py`).
+- (T-S3-03) **Groupe** = ordres `Move` d'un même joueur, d'une même allure, au même tick. Au-delà de 8 : un champ de
+  flux sur le rectangle soldats + destinations + 32 cellules ; un soldat que le champ n'atteint pas (détour plus large)
+  repasse par un chemin individuel. Au pied du champ, chaque soldat fait le dernier bout par un court chemin.
+- (T-S3-03) **Arêtes internes des clusters estimées** (distance octile × coût moyen des deux bouts), sans recherche à la
+  construction : graphe bâti en quelques ms, complet (même composante), chemins parfois un peu plus longs qu'optimaux.
+- (T-S3-03) **Suivi** : point de passage intermédiaire validé à moins d'une cellule ; en flux, cible recalculée à chaque
+  tick depuis la cellule courante (sinon des soldats poussés par leurs voisins se bloquent en file). Destination sur une
+  cellule infranchissable : introuvable, le soldat s'arrête (pas de recherche de la cellule libre la plus proche).
 
 ## Pièges rencontrés et règles ajoutées à CLAUDE.md
 - (T-S1-06) Sabotage par copie `.bak` puis `mv` : la date d'origine revient, la compilation incrémentale garde le binaire
@@ -1006,11 +1045,19 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
 
 ## Dette connue
 - (ADR-008) Cause de l'écran vide sous Direct3D 12 non identifiée ; aucun build ni capture Windows en CI. `.meta` toujours non versionnés.
-- (Revue 2026-12-08) Carte `region_profile.mountain` : 28 à 33 % des cellules franchissables au calque F3 (pente > 60 %
-  = bloqué), en centaines d'îlots (plus grande zone : 4 à 7 % du franchissable, graines 1 à 3). Le critère de S3 « 100 %
-  des chemins trouvés sur 1 000 paires » est impossible sur ce profil tel quel. T-S3-03 doit trancher : relief adouci
-  (amplitude ou longueur d'onde du profil), pente qui ralentit sans bloquer (règle de T-S3-02), ou paires tirées dans
-  une même zone connexe. Plaine, vallonné, urbain : 96 à 98 % franchissables, d'un seul tenant.
+- (T-S3-03) Carte `region_profile.mountain` : résolu par la navigation (la pente ralentit sans bloquer, 99 % d'un seul
+  tenant). Reste : le calque F3/`navigation` de `export-overlay` (T-S2-07) montre encore l'ancien coût provisoire (pente
+  > 60 % = bloqué) ; à brancher sur `NavGrid` (hors périmètre de T-S3-03, un fichier de `Debug/` à changer).
+- (T-S3-03) Débit de la file : ~3 000 unités par longue recherche sur 512×512 ; 50 requêtes longues au même tick sont
+  servies en 365 ticks (18 s pour la dernière, les premières en quelques ticks). Un champ de flux de 90 000 cellules (grand
+  groupe, traversée de carte) demande ~225 ticks (11 s) avant le premier pas. Pistes : file de priorité à seaux (coûts
+  entiers) au lieu du tas binaire (~0,4 µs par cellule), champ de flux limité aux clusters du chemin abstrait, départ en
+  ligne droite pendant l'attente.
+- (T-S3-03) `ClusterGraph` et `NavGrid` ne suivent pas les zones sales de T-S2-04 : toute modification de la carte
+  (destruction, T-S4+) impose `NavGrid.Rebuild()` et un nouveau `ClusterGraph` (quelques ms sur 512×512).
+- (T-S3-03) Lissage : la ligne droite est testée au centre du soldat (rayon ignoré) ; un soldat peut frôler un coin de
+  mur. État « débloquer » (piège du sprint) : seulement le recalcul de cible en flux et la validation des points
+  intermédiaires ; un vrai déblocage (porte, soldat coincé) reste à faire avec les formations (T-S3-04) ou les ordres (T-S3-05).
 - (Revue 2026-12-08) Données de décors, à revoir avec le tir (S4-S5) : buisson et meule donnent une couverture légère
   alors qu'ils cachent sans protéger (dissimulation ≠ couverture) ; la haie ne bloque pas le passage, alors que le
   bocage normand de 1944 arrêtait l'infanterie comme les chars. Tout est `incertain` : rien d'historique n'est affirmé.
@@ -1062,6 +1109,10 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
 
 ## Mesures
+- T-S3-03 : 34 NUnit ajoutés (545 au total) + 23 FsCheck ; tests .NET en ~65 s sur le PC de l'utilisateur (Windows ; `tools/check`
+  complet non lancé : Python absent, étapes .NET lancées une à une, le reste en CI). 1 000 paires par profil : 1 à 3 s.
+  Serpentin 500 m : 15 006 unités (clusters) contre 402 702 (A* seul). A* : ~0,4 µs par cellule développée. 50 requêtes
+  au même tick : 0,16 à 0,20 ms par tick (budget 0,5). ~2 600 lignes neuves (code 1 830, tests 780), 5 fichiers existants modifiés.
 - T-S3-02 : `tools/check` 139 s (budget 180 s) ; 27 NUnit ajoutés (502 au total) + 23 FsCheck. 300 soldats en mouvement :
   0,47 à 0,65 ms par tick (séparation comprise). Croisement de 2 × 150 soldats : chevauchement > 0,3 m au plus 5 ticks
   d'affilée, 0,15 m au plus après 30 s. 13 fichiers neufs, 3 existants modifiés (`HANDOFF.md`, `docs/sprints/S3.md`,
@@ -1151,5 +1202,6 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S3-03 Navigation (A* octile, clusters 32×32, coût tiré de `MovementRules` ; voir la dette « carte montagne ») : dans la
-démo, les soldats contourneront maisons et rivières au lieu d'attendre devant. À l'utilisateur : menu « GSR > Démo jouable ».
+T-S3-04 Formations (ligne, colonne, coin, échelon, dispersion autour du chef ; cohésion 12 m ; colonne sur les ponts) :
+les emplacements deviennent les destinations d'un ordre de groupe de `Navigator` (champ de flux au-delà de 8). À l'utilisateur :
+menu « GSR > Démo jouable », sélectionner une escouade et cliquer derrière une maison : elle la contourne.
