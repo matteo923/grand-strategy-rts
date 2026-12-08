@@ -50,11 +50,18 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
   vue depuis le centre de l'écran, zones sales), même touche = éteint. Rendu par `Sim.Tactical.Debug.OverlayRasterizer`
   (même image que `export-overlay`), texture point posée par `GSR/Ground` via `_GsrOverlay`, `_GsrOverlayOn`, `_GsrOverlaySize`.
 
-## Démo dans l'éditeur (revue S3)
-- Menu « GSR > Démo S2 (carte, caméra, F1 à F8) » (`Editor/DemoScene.cs`) : crée si absente `Assets/Scenes/DemoS2.unity`
-  (caméra avec `RtsCameraRig`, objet Carte avec `TerrainView` et `TerrainDemo`) et l'ouvre ; ouverte seule au premier
-  lancement si la scène active est sans titre. Puis Play : WASD/flèches, Q/E, molette, bord d'écran, F1 à F8.
-- Aucune scène n'est versionnée : un clone s'ouvre sur une scène vide sans ce menu.
+## Démo jouable dans l'éditeur (S3, règle 10 de la méthode)
+- Menu « GSR > Démo jouable (carte, soldats, caméra) » (`Editor/DemoScene.cs`) : crée si absente
+  `Assets/Scenes/Demo.unity` (caméra avec `RtsCameraRig`, objet Carte avec `TerrainView`, `TerrainDemo`,
+  `SoldierDemoView`) et l'ouvre ; ouverte seule au premier lancement si la scène active est sans titre.
+- Play : caméra WASD/flèches, Q/E, molette, bord d'écran ; F1 à F8 ; clic gauche glissé = sélection au cadre, clic sur un
+  soldat = son escouade, Maj = ajout ; clic droit = marche, double clic droit = course (la formation garde ses écarts).
+- `Infantry/SoldierDemoView` : `InfantrySimulation` (Sim.Tactical) à 20 ticks/s par `SimRunner`, ordres en `Command`
+  au tick suivant, boîtes colorées par escouade interpolées entre ticks (`data/base/render/soldier_style.json`).
+  Pas encore de pathfinding (T-S3-03) : les soldats vont en ligne droite et attendent devant un obstacle.
+- Aucune scène n'est versionnée : un clone s'ouvre sur une scène vide sans ce menu. Chaque ticket enrichit cette scène.
+- CI : `-captureDemoOut` capture la démo (escouade 0 après 2 s de marche) et écrit `CAPTURE-B64 <png 480×270>` dans le
+  journal : seul moyen de voir le rendu depuis le conteneur cloud (artefacts bloqués par le proxy).
 
 ## Tests
 - Unity Test Framework (mode lecture) ; captures automatiques en mode batch (voir ci-dessus).

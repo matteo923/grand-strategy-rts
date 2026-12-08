@@ -25,6 +25,9 @@ namespace Game.Presentation.Terrain
         private byte[] _rgb;
         private int _active = -1;
 
+        /// <summary>Carte, décors et calques dérivés des calques de debug (démo jouable : obstacles des soldats), ou <c>null</c>.</summary>
+        public OverlayScene Scene => _scene;
+
         /// <summary>Calque affiché, ou <c>null</c>.</summary>
         public OverlayKind? Active => _active < 0 ? (OverlayKind?)null : (OverlayKind)_active;
 

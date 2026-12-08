@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-08, sprint S3 en cours (dernier ticket : T-S3-02)
+# HANDOFF : état au 2026-12-08, sprint S3 en cours (dernier ticket : T-S3-07 partie a)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -484,8 +484,8 @@
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
   valider ») ; T-S2-08, la clôture et le brief S3 dans `main` par la PR 16 (« Rebase and merge », `0329aa4`).
 - Sprint S3 : T-S3-01 dans `main` (PR 17), décisions dans `main` (PR 18), revue et menu « GSR > Démo S2 » (PR 20).
-  T-S3-02 (fait sur `claude/zen-edison-0qrs5k`) repris sur `claude/fervent-franklin-1qgqz4` avec le budget de durée non
-  bloquant en CI. Suivant : T-S3-07 partie a, démo jouable (ordre revu, `docs/sprints/S3.md`).
+  T-S3-02 dans `main` (PR 21, avec la règle 10 et le budget de durée non bloquant en CI). T-S3-07 partie a (démo
+  jouable : 40 soldats, sélection, clic droit) sur sa propre PR. Suivant : T-S3-03 Navigation.
 - Ancien état : T-S2-01 à T-S2-07 sur `claude/blissful-fermi-njrtxk` (fusion des branches `claude/determined-keller-fuw6nm`
   et `claude/beautiful-cray-6q5tqc`), pas de PR ouverte ; T-S2-08 sur
   `claude/pensive-meitner-6g1sp2` (avance rapide sur T-S2-07). Reste la clôture du sprint.
@@ -548,6 +548,12 @@ L'utilisateur a demandé de trancher les « Décisions à valider » restantes (
 - (T-S3-02) Taille : ~930 lignes neuves (code ~530, tests ~390, données ~50), au-delà de 800. Un seul commit : avance et
   séparation partagent `SoldierMovement.Step` et les tests de croisement ; découpage possible à la revue (a : données et
   `MovementRules`, b : `SoldierMovement`) si l'humain le préfère.
+- (T-S3-07a) Décisions à valider de la démo jouable : `InfantrySimulation` (Sim.Tactical) est le début de la simulation
+  tactique (commandes `Move` A = uid, B/C = destination en `Fix.Raw`, D = allure ; commande invalide ignorée). Mise en
+  place au centre de la carte, données `infantry_demo.json` (4 × 10, 5 par rang, 2 m, 100 PV : conception, `incertain`).
+  Formation gardée à l'ordre (décalage au centroïde, calculé par la présentation). Double clic droit = course. Boîtes au
+  lieu de capsules (maillage existant, pas de module physique). Taille : ~1 000 lignes (dont ~70 de données), au-delà de
+  800 : sim, tests et vue Unity sont indissociables pour une démo visible. Tests écrits avec le code, pas avant (écart).
 - Entrées acceptées (recopiées de « Décisions à valider ») :
 - (T-S3-01) Uid de soldat attribué par `Soldiers` (1, 2, 3… jamais réutilisés, compteur sauvegardé), pas fourni par
   l'appelant ; uid stratégique d'origine en `long` fourni à l'ajout (0 = aucune unité). Un mort reste dans les tableaux.
@@ -1142,6 +1148,5 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S3-07 partie a, démo jouable (ordre revu le 2026-12-08, `docs/sprints/S3.md`) : 40 soldats en 4 escouades en capsules
-sur la carte de la démo, sélection au cadre, clic droit = `Move`, interpolation entre ticks. Puis T-S3-03 Navigation
-(A* octile, clusters 32×32, coût tiré de `MovementRules` ; voir la dette « carte montagne »).
+T-S3-03 Navigation (A* octile, clusters 32×32, coût tiré de `MovementRules` ; voir la dette « carte montagne ») : dans la
+démo, les soldats contourneront maisons et rivières au lieu d'attendre devant. À l'utilisateur : menu « GSR > Démo jouable ».

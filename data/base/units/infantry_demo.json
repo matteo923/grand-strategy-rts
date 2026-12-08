@@ -1,0 +1,12 @@
+{
+  "squads": 4,
+  "soldiers_per_squad": 10,
+  "columns": 5,
+  "spacing_m": 2,
+  "hit_points": 100,
+  "leader_role": "role.squad_leader",
+  "heavy_role": "role.machine_gunner",
+  "rifleman_role": "role.rifleman",
+  "certainty": "incertain",
+  "sources": ["docs/design/roadmap.md (ch. 6, S3 : 40 soldats en 4 escouades)", "valeurs de conception sans source (démo S3) : columns, spacing_m, hit_points"]
+}

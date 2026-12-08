@@ -160,7 +160,7 @@ jobs:
           # T-S0-11 : capture de la scène Bootstrap puis build, dans le même lancement d'éditeur.
           buildMethod: Game.Presentation.EditorTools.Capture.CaptureThenBuildLinux
           # T-S2-05 : puis la carte tactique générée et rendue (scène Terrain).
-          customParameters: -captureScene Assets/Scenes/Bootstrap.unity -captureOut ../build/Captures/Bootstrap.png -captureTerrainOut ../build/Captures/Terrain.png
+          customParameters: -captureScene Assets/Scenes/Bootstrap.unity -captureOut ../build/Captures/Bootstrap.png -captureTerrainOut ../build/Captures/Terrain.png -captureDemoOut ../build/Captures/Demo.png
           buildName: Game
           buildsPath: build
           allowDirtyBuild: true
@@ -175,10 +175,13 @@ jobs:
         run: tools/check-png.py build/Captures/Bootstrap.png --min-size 1280x720
       - name: Capture Terrain (carte rendue, T-S2-05)
         run: tools/check-png.py build/Captures/Terrain.png --min-size 1280x720
+      - name: Capture Demo (démo jouable, soldats, S3)
+        run: tools/check-png.py build/Captures/Demo.png --min-size 1280x720
       - uses: actions/upload-artifact@v4
         with:
           name: captures
           path: |
             build/Captures/Bootstrap.png
             build/Captures/Terrain.png
+            build/Captures/Demo.png
           if-no-files-found: error

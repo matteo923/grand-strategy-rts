@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "infantry_demo.schema.json",
+  "title": "Infanterie de la démo jouable de S3 (T-S3-07 partie a)",
+  "description": "Escouades posées au centre de la carte de démo : nombre, effectif, disposition en colonnes et rôles. Le premier soldat de chaque escouade est le chef, le deuxième le rôle lourd, les autres des fusiliers. Démo seulement : la vraie composition viendra des unités stratégiques (pont, S14).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["squads", "soldiers_per_squad", "columns", "spacing_m", "hit_points", "leader_role", "heavy_role", "rifleman_role", "certainty", "sources"],
+  "properties": {
+    "squads": {"type": "integer", "minimum": 1, "maximum": 64, "description": "Nombre d'escouades."},
+    "soldiers_per_squad": {"type": "integer", "minimum": 1, "maximum": 32, "description": "Soldats par escouade."},
+    "columns": {"type": "integer", "minimum": 1, "maximum": 32, "description": "Soldats par rang dans la disposition de départ."},
+    "spacing_m": {"type": "integer", "minimum": 1, "maximum": 10, "description": "Écart entre deux soldats au départ, en m."},
+    "hit_points": {"type": "integer", "minimum": 1, "maximum": 10000, "description": "Points de vie initiaux de chaque soldat."},
+    "leader_role": {"type": "string", "x-ref": "role", "description": "Rôle du premier soldat de chaque escouade."},
+    "heavy_role": {"type": "string", "x-ref": "role", "description": "Rôle du deuxième soldat de chaque escouade."},
+    "rifleman_role": {"type": "string", "x-ref": "role", "description": "Rôle des autres soldats."},
+    "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+    "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
+  }
+}
