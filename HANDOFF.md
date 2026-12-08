@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-08, sprint S3 en cours (dernier ticket : T-S3-04)
+# HANDOFF : état au 2026-12-08, sprint S3 en cours (dernier ticket : T-S3-05)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -517,6 +517,23 @@
     géométrie des cinq formes, chacun à son emplacement à l'arrivée pour les cinq formes, ordre donné à un membre, vitesse
     du mitrailleur, chef qui attend un soldat à plus de 12 m, pont traversé en colonne puis ligne reprise, chemin creux en
     colonne, ordre invalide, formation retirée, hash sur deux exécutions et après snapshot, zéro allocation).
+- T-S3-05 Ordres (branche `claude/t-s3-05-ordres`, depuis `main` à `f84e9f6`, trois commits de moins de 800 lignes) :
+  - Données : `data/base/units/orders.json` (suivi à 3 m, nouveau chemin quand la cible s'éloigne de 2 m, file de
+    8 ordres, un emplacement de garnison toutes les 2 cellules) et schéma `orders.schema.json` ; `incertain`.
+  - `InfantryCommands` : `Move`, `MoveFast` (D = 1), `Sneak` (D = 2), `Hold` (3), `Face` (4), `Garrison` (5, B = maison),
+    `Retreat` (6), `Follow` (7, B = uid suivi), `Queued` (drapeau Maj dans le type), `KindOf`, `IsQueued`.
+  - `sim/Sim.Tactical/Units/` : `OrderKind`, `OrderRules`, `SoldierOrders` (ordre courant et file fixe par soldat, fin
+    d'ordre à l'arrivée, ordre suivant dépilé, suivi, garnison le long des murs, retraite qui ignore les ordres ; hash,
+    snapshot, zéro allocation). `InfantrySimulation` : règles d'ordres et maisons facultatives, snapshot version 4.
+  - Démo Unity (`SoldierDemoView`) : Ctrl/Alt/Maj + clic droit (Sneak, Face, file), H, G, R, F ; accroupi = boîte basse ;
+    capture CI : escouade 1 en Sneak. Compilé hors Unity contre `UnityEngine.Modules` ; à essayer dans l'éditeur.
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/OrderTests.cs` (23 : règles, sérialisation
+    des huit ordres et de Maj par un replay, tick suivant, trois allures, Sneak puis Move, Hold, Face, file dans l'ordre,
+    Maj sur soldat inactif, ordre sans Maj, file pleine, garnison (emplacements, maison pleine ou inconnue, sortie),
+    retraite, suivi, cible morte, ordres invalides, garnison d'une escouade formée, hash et snapshot, zéro allocation).
+    Sabotage (Maj ignorée) → 2 rouges.
+  - `tools/check` non lancé en entier sur ce PC (pas de Python) : formatage, build `-warnaserror` et 608 tests .NET verts ;
+    étapes Python et scripts laissés à la CI.
 
 
 ## En cours
@@ -527,7 +544,7 @@
 - Sprint S3 : T-S3-01 dans `main` (PR 17), décisions dans `main` (PR 18), revue et menu « GSR > Démo S2 » (PR 20).
   T-S3-02 dans `main` (PR 21, avec la règle 10 et le budget de durée non bloquant en CI). T-S3-07 partie a (démo
   jouable : 40 soldats, sélection, clic droit) dans `main`. T-S3-03 Navigation sur `claude/t-s3-03-navigation` (PR 24) puis T-S3-04 Formations sur `claude/t-s3-04-formations` (avance rapide sur
-  T-S3-03), PR à fusionner dans cet ordre. Suivant : T-S3-05 Ordres.
+  T-S3-03), fusionnées dans `main`. T-S3-05 Ordres sur `claude/t-s3-05-ordres` (PR à ouvrir). Suivant : T-S3-06.
 - Ancien état : T-S2-01 à T-S2-07 sur `claude/blissful-fermi-njrtxk` (fusion des branches `claude/determined-keller-fuw6nm`
   et `claude/beautiful-cray-6q5tqc`), pas de PR ouverte ; T-S2-08 sur
   `claude/pensive-meitner-6g1sp2` (avance rapide sur T-S2-07). Reste la clôture du sprint.
@@ -1011,6 +1028,21 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S3-05) **Garnison sans intérieur** : faute de `BuildingLayer` (le générateur ne pose que des rectangles de maisons), un
+  soldat en garnison tient un emplacement le long des murs (cellules franchissables du tour, une sur 2), accroupi, tourné
+  vers l'extérieur ; maison pleine = ordre ignoré. À remplacer par les fenêtres de garnison (T-S2-02) quand les maisons
+  auront des segments. Garnison donnée à un membre d'une escouade formée : la formation est dissoute.
+- (T-S3-05) **Retraite** : course vers le point porté par la commande (la démo prend le centre de la carte, point de départ) ;
+  pendant la retraite le soldat ignore tout ordre, même Maj, jusqu'à l'arrivée (comme une retraite qu'on ne peut annuler).
+- (T-S3-05) **Hold** = arrêt sur place et file vidée (aucun état « tenir la position » durable) ; **Face** = arrêt et
+  orientation vers le point ; les deux finissent tout de suite (avec Maj, l'ordre suivant part au tick d'après).
+- (T-S3-05) **Sneak** = déplacement accroupi (vitesse accroupie des règles) ; Move, MoveFast, Retreat, Garrison et Follow
+  remettent debout. **Follow** : s'arrête à 3 m, nouveau chemin quand la cible s'est éloignée de 2 m du dernier but, à
+  l'allure de la cible ; fini seulement par un ordre sans Maj ou la mort de la cible.
+- (T-S3-05) **Encodage** : Maj = bit 16 du type de commande ; Sneak = D = 2 d'un Move (type 1 gardé : replays et tests
+  existants inchangés). Ordres d'un membre d'une escouade formée → son chef, comme T-S3-04 (sauf Garrison, voir plus haut).
+- (T-S3-05) **Taille** : ~1 440 lignes neuves (code ~830, tests ~490, démo ~120) en trois commits, et 7 fichiers existants
+  modifiés (dont 4 de documentation) au lieu de 6.
 - (T-S3-04) **Chef = soldat vivant de plus petit indice** de l'escouade (le rôle `role.squad_leader` n'est pas lu) ; s'il meurt,
   le suivant prend la tête au tick suivant. **Un ordre `Move` donné à un membre va au chef** ; au même tick, l'ordre du chef
   lui-même l'emporte, sinon le premier ordre redirigé.
@@ -1074,6 +1106,10 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
 - Aucune : les règles proposées jusqu'au 2026-12-08 sont appliquées (méthode 8 et 9, pièges S0 et S2).
 
 ## Dette connue
+- (T-S3-05) État « débloquer » (piège du sprint) toujours absent : un soldat coincé garde son ordre (Move ne finit qu'à
+  l'arrivée ou quand la navigation renonce) ; Hold ou un nouvel ordre le libère. Les ordres dépilés de la file partent en
+  chemins individuels (pas de champ de flux de groupe). Follow sans cible atteignable relance un chemin à chaque
+  éloignement de 2 m. Pas de marqueur de file dans la démo (points d'ordres en attente non exposés).
 - (T-S3-04) Un soldat vraiment coincé (porte, impasse) fait attendre son chef sans fin : le rattrapage par chemin le
   débloque dans la plupart des cas, l'état « débloquer » reste à faire avec les ordres (T-S3-05). Les emplacements ne
   tiennent pas compte des autres escouades (deux formations qui se croisent se repoussent par la séparation seule).
