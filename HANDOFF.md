@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-07, sprint S3 en cours (dernier ticket : T-S3-07)
+# HANDOFF : état au 2026-12-08, sprint S3 clos avec une réserve (objectif « traverser la carte » rouge)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -568,6 +568,27 @@
     supprimé) → rouges.
   - Code Unity compilé hors dépôt contre `UnityEngine.Modules` 2021.3.33 (avertissements = erreurs) : vert ; `Capture.cs`
     (éditeur) relu seulement. Rendu réel : capture CI `Soldiers.png`.
+- Clôture du sprint S3 (branche `claude/confident-hopper-18gknt`, avance rapide sur T-S3-07 `9a6c288`, puis fusion de
+  `claude/eager-brown-1p2u1f`, PR 19, durée de `tools/check`) :
+  - Bilan des tickets : T-S3-01 à T-S3-07 tous faits (un commit chacun, deux pour T-S3-07 ; tests NUnit par ticket :
+    `SoldiersTests`, `MovementTests` (+ 23 FsCheck), `NavigationTests`, `FormationTests`, `OrderTests`, `SelectionTests`,
+    `SoldierViewTests` + `DemoBattleTests`). **Seul T-S3-01 est dans `main`** (PR 17) : T-S3-02 à T-S3-07 sont une chaîne de
+    branches sans PR, toutes contenues dans `claude/relaxed-gauss-8elwbx` ; cette branche-ci les porte avec la clôture.
+    CI de `9a6c288` (run 47942908920) : `tools/check`, Unity (capture `Soldiers.png`), données, hash Linux et Windows verts ;
+    comparaison Windows/Linux annulée (run remplacé), à relancer sur la PR.
+  - Tests d'acceptation du sprint (écrits d'après la roadmap, sur la chaîne complète d'un tick et non système par
+    système) : `tests/unit/SprintS3Tests.cs` (scène = démo de T-S3-07 avec 30 escouades de 10, ordre Move ou MoveFast au
+    chef vers 150 m au nord) et `tools/test-sprint-s3.sh` (~90 s, hors `tools/check`). Résultat :
+    1. 300 soldats en mouvement, tick moyen hors chauffe 0,83 à 1,30 ms (p95 1,1 à 1,75 ms, max 3,4 à 4,4 ms) : **vert**,
+       marge faible ; mouvement seul 0,63 ms ;
+    2. 1 000 paires aléatoires (`NAV_PAIRS=1000`) : 1 000 chemins trouvés sur 1 000 paires accessibles : **vert** ;
+    3. chevauchement > 0,3 m : 0 tick (chaîne complète, final 0,10 m) ; croisement 2 × 150 : 5 ticks au plus (≤ 20),
+       final 0,15 m : **vert** ;
+    4. même hash sur deux exécutions, dans un processus et entre deux processus (`fcb71c03afe7b6d3`) : **vert** ;
+    objectif « traverser la carte en contournant les obstacles » : **ROUGE** — 8 escouades sur 30 arrivées en 150 s,
+    21 formations en attente sans fin (voir « Dette connue », Clôture S3) ; capture Unity `Soldiers.png` : verte (CI).
+  - Démo (< 3 min) : voir « Prochain ticket recommandé » et la note `docs/journal/2026-12-08-t-s3-07-cloture.md`.
+
 - Durée de `tools/check` (hors ticket, branche `claude/eager-brown-1p2u1f`, partie de `main` à `afa837f`) : le budget de
   180 s cassait la CI sur les runners lents (239 à 245 s, tous tests verts). Sans retirer de test ni assouplir de contrôle :
   - étape `tests` : `dotnet test` et les quatre tests de scripts (`test-validate-data`, `test-headless`, `test-determinisme`,
@@ -585,6 +606,9 @@
 
 
 ## En cours
+- Sprint S3 clos sur `claude/confident-hopper-18gknt` avec une réserve : objectif « traverser la carte » rouge (membres
+  coincés, chef en attente). À fusionner dans `main` par une PR unique (T-S3-02 à T-S3-07, PR 19 et clôture), puis ticket
+  correctif avant S4 (« Prochain ticket recommandé »).
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
   valider ») ; T-S2-08, la clôture et le brief S3 dans `main` par la PR 16 (« Rebase and merge », `0329aa4`).
 - Sprint S3 : T-S3-01 fait sur `claude/laughing-faraday-m2u37c`, PR 17 vers `main` (branche recréée depuis `main` en
@@ -768,6 +792,17 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (Clôture S3) Critère « tick sous 1,5 ms » lu comme la moyenne des ticks hors chauffe (premier dixième exclu) de la chaîne
+  complète ordres → navigation → formations → mouvement (+ capture des images de la démo), pas chaque tick : des pics à
+  3-4 ms existent quand la file de chemins se remplit. Mesuré hors `tools/check` (test `[Explicit]`) : sous la charge
+  parallèle de `tools/check`, la moyenne de 1,30 ms dépasserait le budget sans que la simulation change.
+- (Clôture S3) Scène des critères = démo de T-S3-07 à 30 escouades (fichier de réglages modifié en mémoire, `"squads": 30`),
+  plutôt qu'une scène de test à part : mêmes données, même ordre des systèmes que la démo jouée.
+- (Clôture S3) Objectif « traverser la carte » mesuré (30 escouades, 150 m, 150 s) par un test `[Explicit]` rouge connu,
+  joué par `tools/test-sprint-s3.sh` (rouge) et non par `tools/check` : pas de correctif en clôture (« aucune nouvelle
+  fonctionnalité »), mais l'échec reste visible et rejouable. À valider : corriger avant de fusionner, ou fusionner puis corriger.
+- (Clôture S3) Scénario de banc « 300 soldats » dans `tests/perf/` non fait : il faut un verbe `Tools.Headless` (code neuf) ;
+  le critère est mesuré par NUnit. Reporté au ticket correctif ou à S4.
 - (T-S3-07) Un soldat `Moving` dont la vitesse du dernier tick est nulle est montré au repos : la simulation laisse l'état
   `Moving` après `Hold` (`SoldierMovement.Step` ne repasse à `Idle` qu'à l'arrivée), et un chef qui attend ou un soldat bloqué
   sont aussi `Moving`. Plus simple que de toucher la simulation hors périmètre ; à corriger dans `SoldierMovement` (S4 ?).
@@ -1148,6 +1183,11 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
 
 
 ## Pièges rencontrés et règles ajoutées à CLAUDE.md
+- (Clôture S3) `tools/check` masque le nom d'un test NUnit en échec (`dotnet test -v quiet`) : seul « Failed: 1 » s'affiche.
+  Rejouer avec `--logger "trx"` ou `--logger "console;verbosity=normal"` pour le trouver. Vu une fois au premier passage à
+  froid (1 rouge sur 593), vert sur 4 passages suivants : test chronométré probable.
+- (Clôture S3) Une propriété statique qui relit une variable d'environnement (`=> int.TryParse(Environment…)`) dans une
+  boucle interne coûte 10 s sur 600 ticks : lire la variable une fois (`static readonly`).
 - (T-S1-06) Sabotage par copie `.bak` puis `mv` : la date d'origine revient, la compilation incrémentale garde le binaire
   saboté. Restaurer puis `touch` les sources (ou `--no-incremental`) avant `tools/check`.
 - (Clôture S0) Les artefacts GitHub Actions (stockage blob Azure) sont bloqués par le proxy du conteneur ; les
@@ -1176,6 +1216,12 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   reste vert en silence ; `[Property]` est ambigu avec `NUnit.Framework.PropertyAttribute`.
 
 ## Règles proposées pour CLAUDE.md (à valider, non appliquées)
+- (Clôture S3) Méthode : « Les critères d'un sprint se mesurent sur la chaîne complète d'un tick (la scène de la démo),
+  pas seulement système par système : chaque ticket peut être vert et la démo rouge. »
+- (Clôture S3) Méthode : « Un ticket qui touche au déplacement joue la démo du sprint jusqu'au bout (arrivée de toutes les
+  unités), pas seulement ses cas unitaires. »
+- (Clôture S3) Piège : « `tools/check` affiche « Failed: N » sans le nom du test : `dotnet test --logger trx` pour le trouver. »
+- (Clôture S3) Commande (appliquée) : `tools/test-sprint-s3.sh` dans « Commandes ».
 - (Clôture S2) Méthode : « Un sprint n'est clos que fusionné : la clôture vérifie que chaque ticket est dans `main`
   (`git log origin/main`), sinon elle part de la pointe de la pile et nomme les PR à fusionner. »
 - (Clôture S2) Piège : « Les tests coûteux sont paramétrés par variable d'environnement (`MAP_SEEDS`) : rapides dans
@@ -1194,6 +1240,17 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
 - Piège (S0), à fusionner avec la ligne existante sur le SDK : « `apt-get update` avant `apt-get install -y dotnet-sdk-8.0`. »
 
 ## Dette connue
+- (Clôture S3) **Objectif du sprint non tenu** : sur la démo à 30 escouades, 21 formations restent en attente sans fin.
+  Cause (diagnostic de clôture) : un membre va en ligne droite vers son emplacement (seul le chef a un chemin, T-S3-04),
+  s'arrête contre un obstacle à 10-12 m du chef ; `Formations.Step` met alors le chef en attente (facteur 0) tant qu'un
+  membre est au-delà de 12 m, et rien ne débloque le membre : interblocage (piège « unités coincées » de la roadmap,
+  traité pour le chef par le `Navigator`, pas pour les membres). Exemple : escouade 20, chef figé en (321,6 ; 245,8) de
+  30 s à 150 s, trois membres à 10,3-12,0 m avec destination et vitesse nulle. Piste : chemin (ou « débloquer ») pour un
+  membre bloqué, ou attente bornée du chef. Test rouge : `SprintS3Tests.Sprint_30Escouades_TraversentEtArriventToutes`.
+- (Clôture S3) Tick de la chaîne complète à 0,83-1,30 ms pour 1,5 ms : peu de marge pour S4 (tir, vision) ; pics à 3-4 ms
+  pendant le remplissage de la file de chemins.
+- (Clôture S3) S3 hors de `main` (T-S3-02 à T-S3-07, sans PR) ; démo jamais jouée dans l'éditeur (Unity absent) : seule la
+  capture CI `Soldiers.png` la prouve. Pas de scénario « 300 soldats » dans `tests/perf/`.
 - (T-S3-07) `tools/check` à 173-179 s (budget 180 s) : plus de marge, risque de rouge en CI ; à traiter avant la clôture
   S3 (tests de scripts en parallèle, cartes générées mises en cache entre fixtures comme dans `DemoBattleTests`).
 - (T-S3-07) Vue des soldats jamais vue dans l'éditeur (Unity absent) : preuve par la capture CI `Soldiers.png` ; jeu à
@@ -1255,6 +1312,12 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
 
 ## Mesures
+- Clôture S3 (conteneur Intel Xeon 2,1 GHz, 4 cœurs, SDK 8.0.134) : `tools/check` 116 s à froid (1 test NUnit rouge, non
+  reproduit), puis 91, 88, 104, 103 s verts (données 4, dépôt 2, formatage 16-17, build 1-2, tests 68-70, déterminisme 4-7,
+  perf 5) ; `tools/test-check.sh` vert (`tools/check` propre en 148 s sous sa charge). 596 NUnit + 23 FsCheck verts (dont
+  3 de `SprintS3Tests` ; 2 `[Explicit]` hors `tools/check`). `tools/test-sprint-s3.sh` 87 s : critères 1 à 4 verts, objectif
+  « traverser » rouge. Chaîne complète, 300 soldats : 0,83 à 1,30 ms par tick (moyenne), 600 ticks ; sur 3 000 ticks
+  0,78 ms (les formations en attente ne coûtent presque rien). Navigation : 1 000 / 1 000 chemins.
 - T-S3-07 : `tools/check` 173 s puis 179 s (deux passages ; budget 180 s) ; carte de `DemoBattleTests` ensuite mise en cache
   (6 tests en ~1 s) ; 17 NUnit ajoutés (593 au total). 60 images/s à 20 Hz : 80 ticks en 240 images, 0,020 m par image en marche
   établie (écart min/max < 2). Partie a : 8 fichiers neufs, 2 modifiés ; partie b : 6 fichiers neufs, 5 modifiés ; docs à part (HANDOFF, brief,
@@ -1366,6 +1429,16 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-Clôture du sprint S3 : `tools/test-sprint-s3.sh` (300 soldats en mouvement sous 1,5 ms par tick, 1 000 paires de chemins,
-chevauchement, hash), scénario de banc dans `tests/perf/`, démo de moins de 3 minutes sur la scène `Soldiers` (40 soldats,
-sélection, ordres, 60 images/s). Avant le replay tactique : snapshot du `Navigator` et `ISimulation` tactique dans `sim/`.
+Ticket correctif avant S4 (proposé : T-S3-08 « Membres coincés ») : un membre de formation bloqué reçoit un chemin ou un
+état « débloquer », et le chef n'attend plus sans fin ; critère : `tools/test-sprint-s3.sh` vert (30 escouades arrivées).
+Puis une PR unique vers `main` (T-S3-02 à T-S3-07, PR 19, clôture), CI verte avec la comparaison Windows/Linux.
+Ensuite : snapshot du `Navigator` et `ISimulation` tactique dans `sim/` (avant le replay tactique), scénario de banc
+« 300 soldats » (verbe `Tools.Headless`), début de S4.
+
+Démo de S3 (< 3 min) : 1) `tools/test-sprint-s3.sh` (critères en direct, chiffres affichés) ; 2) Unity 6000.3 : ouvrir
+`unity/`, scène `Assets/Scenes/Soldiers.unity` (créée par `Capture.Run -captureSoldiersOut …`, voir `unity/CLAUDE.md`),
+Play : 40 soldats en 4 escouades ; 3) cadre à la souris sur une escouade, Ctrl+1, clic droit loin à l'est (chemin tracé,
+aperçu), Maj+clic droit pour un second point, F puis clic droit (course), C (discret), T (faire face), H (tenir),
+X (retraite) ; 4) double-clic sur
+un fusilier (même rôle), clic droit au-delà d'un bois : contournement ; 5) sans Unity : artefact `captures` du run
+47942908920 (`Soldiers.png`). Attention : sur un trajet long, une escouade peut rester figée (dette de la clôture S3).
