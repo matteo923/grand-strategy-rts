@@ -18,7 +18,9 @@ namespace Game.Presentation.Infantry
     /// <see cref="SimRunner"/>, et l'affiche en boîtes colorées par escouade, interpolées entre deux ticks.
     /// Commandes : clic gauche glissé = sélection au cadre ; clic gauche sur un soldat = son escouade ; Maj = ajoute à la
     /// sélection ; clic droit = « aller à » (marche), double clic droit = course ; la formation garde ses écarts.
-    /// Touches 1 à 5 : formation des escouades sélectionnées (ligne, colonne, coin, échelon, dispersion, T-S3-04) ; 0 : aucune.
+    /// Sélection (T-S3-06, <see cref="UnitSelection"/>) : double clic gauche = même rôle à l'écran ; Ctrl+1 à 9 enregistre un
+    /// groupe, 1 à 9 le rappelle (Maj = ajout) ; tracé du chemin des sélectionnés, aperçu du trajet du premier jusqu'au curseur.
+    /// Alt+1 à 5 : formation des escouades sélectionnées (ligne, colonne, coin, échelon, dispersion, T-S3-04) ; Alt+0 : aucune.
     /// Ordres (T-S3-05) : Ctrl + clic droit = Sneak (accroupi), Alt + clic droit = Face, Maj + clic droit = mis en file ;
     /// H = Hold, G = Garrison dans la maison sous le curseur, R = Retreat au point de départ, F = Follow le soldat sous le
     /// curseur. Un soldat accroupi (Sneak, garnison) est dessiné plus bas.
@@ -34,13 +36,27 @@ namespace Game.Presentation.Infantry
         private const float RayStepM = 0.5f;
         private const float RayMaxM = 3000f;
         private const int MaxTicksPerFrame = 5;
+        private const float PathPieceM = 2f;
 
         private InfantrySimulation _sim;
         private SimRunner _runner;
         private Sim.Tactical.Map.TacticalMap _map;
         private Vector3[] _previous;
         private Vector3[] _current;
-        private bool[] _selected;
+        private UnitSelection _selection;
+        private float[] _screenX;
+        private float[] _screenY;
+        private bool[] _alive;
+        private bool[] _onScreen;
+        private int[] _squads;
+        private int[] _roles;
+        private float _lastLeftClick = -1f;
+        private int _lastPicked = -1;
+        private FVec2[] _preview;
+        private int _previewCount;
+        private Vector3 _previewFrom;
+        private int _previewCell = -1;
+        private int _previewLeader = -1;
         private float _accumulated;
         private int _sequence;
         private Style _style;
@@ -77,10 +93,12 @@ namespace Game.Presentation.Infantry
             {
                 _accumulated %= tickSeconds; // pas de spirale de rattrapage
             }
+            RefreshUnits(Camera.main);
             HandleSelection();
-            HandleFormations();
+            HandleGroupsAndFormations();
             HandleOrders();
             HandleOrderKeys();
+            UpdatePreview(Camera.main);
             Draw(_accumulated / tickSeconds);
         }
 
@@ -118,7 +136,14 @@ namespace Game.Presentation.Infantry
             int n = _sim.Soldiers.Count;
             _previous = new Vector3[n];
             _current = new Vector3[n];
-            _selected = new bool[n];
+            _selection = new UnitSelection(n);
+            _screenX = new float[n];
+            _screenY = new float[n];
+            _alive = new bool[n];
+            _onScreen = new bool[n];
+            _squads = new int[n];
+            _roles = new int[n];
+            _preview = new FVec2[_style.PreviewMaxWaypoints];
             ReadPositions(_current);
             System.Array.Copy(_current, _previous, n);
             _box = SilhouetteMeshes.Box();
@@ -146,13 +171,14 @@ namespace Game.Presentation.Infantry
             for (int i = 0; i < _current.Length; i++)
             {
                 centroid += _current[i];
-                _selected[i] = _sim.Soldiers.SquadOf(i) == 0;
             }
+            RefreshUnits(null);
+            _selection.SelectMatching(0, _squads, _alive, add: false);
             centroid /= Mathf.Max(1, _current.Length);
             _runner.Queue.Enqueue(SquadFormations.Order(_sim.CurrentTick, 0, _sequence++, 0, FormationShape.Wedge)); // T-S3-04 : coin visible
             for (int i = 0; i < _current.Length; i++)
             {
-                if (_selected[i])
+                if (_selection.IsSelected(i))
                 {
                     var target = new FVec2(ToFix(_current[i].x + 15f), ToFix(_current[i].z + 6f));
                     _runner.Queue.Enqueue(InfantryCommands.Move(_sim.CurrentTick, 0, _sequence++, _sim.Soldiers.UidOf(i), target, Gait.Walk));
@@ -169,6 +195,7 @@ namespace Game.Presentation.Infantry
                 _runner.Step();
             }
             ReadPositions(_current);
+            ComputePreview(Leader(), centroid + new Vector3(-14f, 0f, 12f)); // T-S3-06 : aperçu du trajet visible
             System.Array.Copy(_current, _previous, _current.Length);
             camera.transform.position = centroid + new Vector3(0f, 22f, -26f);
             camera.transform.LookAt(centroid);
@@ -200,6 +227,23 @@ namespace Game.Presentation.Infantry
 
         private static Fix ToFix(float f) => Fix.FromRaw((long)(f * 4294967296.0));
 
+        // Positions à l'écran, vivants, escouades et rôles de chaque soldat, lus une fois par image pour UnitSelection.
+        private void RefreshUnits(Camera camera)
+        {
+            for (int i = 0; i < _alive.Length; i++)
+            {
+                _alive[i] = !_sim.Soldiers.IsDead(i);
+                _squads[i] = _sim.Soldiers.SquadOf(i);
+                _roles[i] = _sim.Soldiers.RoleOf(i);
+                Vector3 s = camera == null ? Vector3.zero : camera.WorldToScreenPoint(_current[i] + (Vector3.up * (_style.Height / 2f)));
+                _screenX[i] = s.x;
+                _screenY[i] = s.y;
+                _onScreen[i] = _alive[i] && s.z > 0f && s.x >= 0f && s.y >= 0f && s.x <= Screen.width && s.y <= Screen.height;
+            }
+            _selection.Prune(_alive);
+        }
+
+        // T-S3-06 : glisser = cadre ; clic = escouade du soldat ; double-clic = même rôle à l'écran ; Maj = ajout.
         private void HandleSelection()
         {
             Vector2 mouse = Input.mousePosition;
@@ -208,76 +252,130 @@ namespace Game.Presentation.Infantry
                 _dragStart = mouse;
                 _dragging = true;
             }
-            if (!_dragging || !Input.GetMouseButtonUp(0))
+            if (!_dragging || !Input.GetMouseButtonUp(0) || Camera.main == null)
             {
                 return;
             }
             _dragging = false;
-            bool add = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-            if (!add)
+            bool add = Shift();
+            if (Vector2.Distance(mouse, _dragStart) >= DragThresholdPx)
             {
-                System.Array.Clear(_selected, 0, _selected.Length);
-            }
-            Camera camera = Camera.main;
-            if (camera == null)
-            {
+                _selection.SelectBox(_dragStart.x, _dragStart.y, mouse.x, mouse.y, _screenX, _screenY, _onScreen, add);
                 return;
             }
-            if (Vector2.Distance(mouse, _dragStart) < DragThresholdPx)
+            int picked = UnitSelection.Pick(mouse.x, mouse.y, PickRadiusPx, _screenX, _screenY, _onScreen);
+            bool twice = picked >= 0 && picked == _lastPicked && Time.unscaledTime - _lastLeftClick < DoubleClickSeconds;
+            _lastLeftClick = Time.unscaledTime;
+            _lastPicked = picked;
+            if (picked < 0)
             {
-                int nearest = -1;
-                float best = PickRadiusPx;
-                for (int i = 0; i < _current.Length; i++)
+                if (!add)
                 {
-                    Vector3 s = camera.WorldToScreenPoint(_current[i] + (Vector3.up * (_style.Height / 2f)));
-                    float d = Vector2.Distance(mouse, s);
-                    if (s.z > 0f && d < best && !_sim.Soldiers.IsDead(i))
-                    {
-                        best = d;
-                        nearest = i;
-                    }
+                    _selection.Clear();
                 }
-                if (nearest >= 0)
-                {
-                    int squad = _sim.Soldiers.SquadOf(nearest);
-                    for (int i = 0; i < _selected.Length; i++)
-                    {
-                        _selected[i] |= _sim.Soldiers.SquadOf(i) == squad && !_sim.Soldiers.IsDead(i);
-                    }
-                }
-                return;
             }
-            Rect box = Rect.MinMaxRect(Mathf.Min(mouse.x, _dragStart.x), Mathf.Min(mouse.y, _dragStart.y),
-                Mathf.Max(mouse.x, _dragStart.x), Mathf.Max(mouse.y, _dragStart.y));
-            for (int i = 0; i < _current.Length; i++)
+            else if (twice)
             {
-                Vector3 s = camera.WorldToScreenPoint(_current[i]);
-                _selected[i] |= s.z > 0f && box.Contains(s) && !_sim.Soldiers.IsDead(i);
+                _selection.SelectMatching(_roles[picked], _roles, _onScreen, add);
+            }
+            else
+            {
+                _selection.SelectMatching(_squads[picked], _squads, _alive, add);
             }
         }
 
-        // Touches 1 à 5 : formation des escouades qui ont au moins un soldat sélectionné ; 0 : formation retirée.
-        private void HandleFormations()
+        // T-S3-06 : Ctrl+1 à 9 = enregistre le groupe, 1 à 9 = le rappelle (Maj = ajout). Alt+1 à 5 = formation des escouades
+        // sélectionnées (T-S3-04, déplacées des chiffres seuls), Alt+0 = aucune.
+        private void HandleGroupsAndFormations()
         {
-            for (int key = 0; key <= (int)FormationShape.Dispersed; key++)
+            bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+            bool alt = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+            for (int key = 0; key <= UnitSelection.GroupCount; key++)
             {
                 if (!Input.GetKeyDown(KeyCode.Alpha0 + key))
                 {
                     continue;
                 }
-                var squads = new SortedSet<int>();
-                for (int i = 0; i < _selected.Length; i++)
+                if (alt)
                 {
-                    if (_selected[i] && !_sim.Soldiers.IsDead(i))
+                    if (key <= (int)FormationShape.Dispersed)
                     {
-                        squads.Add(_sim.Soldiers.SquadOf(i));
+                        SendFormation((FormationShape)key);
                     }
                 }
-                foreach (int squad in squads)
+                else if (key > 0 && ctrl)
                 {
-                    _runner.Queue.Enqueue(SquadFormations.Order(_sim.CurrentTick + 1, 0, _sequence++, squad, (FormationShape)key));
+                    _selection.AssignGroup(key);
+                }
+                else if (key > 0)
+                {
+                    _selection.RecallGroup(key, _alive, Shift());
                 }
             }
+        }
+
+        private void SendFormation(FormationShape shape)
+        {
+            var squads = new SortedSet<int>();
+            for (int i = 0; i < _alive.Length; i++)
+            {
+                if (_selection.IsSelected(i))
+                {
+                    squads.Add(_squads[i]);
+                }
+            }
+            foreach (int squad in squads)
+            {
+                _runner.Queue.Enqueue(SquadFormations.Order(_sim.CurrentTick + 1, 0, _sequence++, squad, shape));
+            }
+        }
+
+        private static bool Shift() => Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+
+        // Premier soldat sélectionné vivant (indice croissant) : départ de l'aperçu du trajet ; −1 sans sélection.
+        private int Leader()
+        {
+            for (int i = 0; i < _alive.Length; i++)
+            {
+                if (_selection.IsSelected(i))
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        // T-S3-06 : aperçu du trajet du premier sélectionné jusqu'au curseur, recalculé quand la cellule visée ou ce soldat
+        // change (budget de travail de soldier_style.json : jamais de pic de calcul) ; lecture seule de la simulation.
+        private void UpdatePreview(Camera camera)
+        {
+            int leader = Leader();
+            if (leader < 0 || camera == null || !RaycastGround(camera.ScreenPointToRay(Input.mousePosition), out Vector3 hit))
+            {
+                _previewCount = 0;
+                _previewCell = -1;
+                return;
+            }
+            int cell = ((int)hit.z * _map.Width) + (int)hit.x;
+            if (cell != _previewCell || leader != _previewLeader)
+            {
+                ComputePreview(leader, hit);
+                _previewCell = cell;
+            }
+        }
+
+        private void ComputePreview(int leader, Vector3 target)
+        {
+            _previewLeader = leader;
+            _previewCount = 0;
+            if (leader < 0)
+            {
+                return;
+            }
+            float x = Mathf.Clamp(target.x, 0.5f, _map.Width - 0.5f), z = Mathf.Clamp(target.z, 0.5f, _map.Height - 0.5f);
+            int found = _sim.PreviewPath(_sim.Soldiers.PositionOf(leader), new FVec2(ToFix(x), ToFix(z)), _style.PreviewWorkBudget, _preview);
+            _previewCount = Mathf.Min(found, _preview.Length);
+            _previewFrom = _current[leader];
         }
 
         private void HandleOrders()
@@ -294,9 +392,9 @@ namespace Game.Presentation.Infantry
             }
             var chosen = new List<int>();
             Vector3 centroid = Vector3.zero;
-            for (int i = 0; i < _selected.Length; i++)
+            for (int i = 0; i < _alive.Length; i++)
             {
-                if (_selected[i] && !_sim.Soldiers.IsDead(i))
+                if (_selection.IsSelected(i))
                 {
                     chosen.Add(i);
                     centroid += _current[i];
@@ -339,12 +437,12 @@ namespace Game.Presentation.Infantry
             }
             if (follow && camera != null)
             {
-                target = Pick(camera, Input.mousePosition);
+                target = UnitSelection.Pick(Input.mousePosition.x, Input.mousePosition.y, PickRadiusPx, _screenX, _screenY, _onScreen);
             }
             long tick = _sim.CurrentTick + 1;
-            for (int i = 0; i < _selected.Length; i++)
+            for (int i = 0; i < _alive.Length; i++)
             {
-                if (!_selected[i] || _sim.Soldiers.IsDead(i))
+                if (!_selection.IsSelected(i))
                 {
                     continue;
                 }
@@ -393,23 +491,6 @@ namespace Game.Presentation.Infantry
             return best;
         }
 
-        private int Pick(Camera camera, Vector2 mouse)
-        {
-            int nearest = -1;
-            float best = PickRadiusPx;
-            for (int i = 0; i < _current.Length; i++)
-            {
-                Vector3 s = camera.WorldToScreenPoint(_current[i] + (Vector3.up * (_style.Height / 2f)));
-                float d = Vector2.Distance(mouse, s);
-                if (s.z > 0f && d < best && !_sim.Soldiers.IsDead(i))
-                {
-                    best = d;
-                    nearest = i;
-                }
-            }
-            return nearest;
-        }
-
         // Marche le long du rayon jusqu'à passer sous le relief (pas de collisionneur : aucun module physique requis).
         private bool RaycastGround(Ray ray, out Vector3 hit)
         {
@@ -441,21 +522,58 @@ namespace Game.Presentation.Infantry
                     continue;
                 }
                 Vector3 p = Vector3.Lerp(_previous[i], _current[i], alpha);
-                Color color = _selected[i] ? _style.Selected : _style.SquadColors[_sim.Soldiers.SquadOf(i) % _style.SquadColors.Length];
+                Color color = _selection.IsSelected(i) ? _style.Selected : _style.SquadColors[_sim.Soldiers.SquadOf(i) % _style.SquadColors.Length];
                 // T-S3-05 : accroupi (Sneak, garnison) = boîte à moitié de la hauteur.
                 Vector3 s = _sim.Soldiers.PostureOf(i) == Posture.Standing ? size : new Vector3(size.x, size.y * 0.5f, size.z);
                 DrawBox(Matrix4x4.TRS(p, Quaternion.identity, s), color);
-                if (_selected[i] && _sim.Navigation.HasGoal(i))
+                if (_selection.IsSelected(i) && _sim.Navigation.HasGoal(i))
                 {
-                    // T-S3-03 : chemin restant (points de passage lissés), destination au bout.
+                    // T-S3-06 : tracé du chemin restant (points de passage lissés de T-S3-03), destination au bout.
                     FVec2 d = _sim.Navigation.GoalOf(i);
-                    DrawBox(Matrix4x4.TRS(Ground(ToFloat(d.X), ToFloat(d.Y)), Quaternion.identity, marker), _style.Destination);
-                    for (int k = 0; k + 1 < _sim.Navigation.WaypointCount(i); k++)
+                    Vector3 goal = Ground(ToFloat(d.X), ToFloat(d.Y)), from = p;
+                    for (int k = 0; k < _sim.Navigation.WaypointCount(i); k++)
                     {
                         FVec2 w = _sim.Navigation.Waypoint(i, k);
-                        DrawBox(Matrix4x4.TRS(Ground(ToFloat(w.X), ToFloat(w.Y)), Quaternion.identity, marker * 0.5f), _style.Destination);
+                        Vector3 to = Ground(ToFloat(w.X), ToFloat(w.Y));
+                        DrawPath(from, to, _style.Destination);
+                        from = to;
                     }
+                    DrawPath(from, goal, _style.Destination); // suivi par champ de flux : segment direct
+                    DrawBox(Matrix4x4.TRS(goal, Quaternion.identity, marker), _style.Destination);
                 }
+            }
+            if (_previewCount > 0)
+            {
+                // T-S3-06 : aperçu du trajet jusqu'au curseur (avant l'ordre).
+                Vector3 from = _previewFrom;
+                for (int k = 0; k < _previewCount; k++)
+                {
+                    Vector3 to = Ground(ToFloat(_preview[k].X), ToFloat(_preview[k].Y));
+                    DrawPath(from, to, _style.Preview);
+                    from = to;
+                }
+                DrawBox(Matrix4x4.TRS(from, Quaternion.identity, marker), _style.Preview);
+            }
+        }
+
+        // Segment au sol, découpé en tronçons qui suivent le relief : boîtes allongées (aussi dans la capture CI).
+        private void DrawPath(Vector3 a, Vector3 b, Color color)
+        {
+            float length = Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
+            int pieces = Mathf.Max(1, Mathf.CeilToInt(length / PathPieceM));
+            Vector3 lift = Vector3.up * _style.PathWidth;
+            Vector3 previous = a;
+            for (int k = 1; k <= pieces; k++)
+            {
+                Vector3 flat = Vector3.Lerp(a, b, (float)k / pieces);
+                Vector3 next = Ground(flat.x, flat.z);
+                Vector3 delta = next - previous;
+                if (delta.sqrMagnitude > 1e-6f)
+                {
+                    var scale = new Vector3(_style.PathWidth, _style.PathWidth, delta.magnitude);
+                    DrawBox(Matrix4x4.TRS(((previous + next) * 0.5f) + lift, Quaternion.LookRotation(delta), scale), color);
+                }
+                previous = next;
             }
         }
 
@@ -517,6 +635,10 @@ namespace Game.Presentation.Infantry
             public Color Selected;
             public Color Destination;
             public Color Box;
+            public Color Preview;
+            public float PathWidth;
+            public int PreviewWorkBudget;
+            public int PreviewMaxWaypoints;
 
             public static Style Load(StrictJsonReader reader, string path)
             {
@@ -536,6 +658,10 @@ namespace Game.Presentation.Infantry
                     Selected = Rgb(root.Get("selected_color")),
                     Destination = Rgb(root.Get("destination_color")),
                     Box = Rgb(root.Get("box_color")),
+                    Preview = Rgb(root.Get("preview_color")),
+                    PathWidth = ToFloat(root.Get("path_width_m").AsFix()),
+                    PreviewWorkBudget = root.Get("preview_work_budget").AsInt(),
+                    PreviewMaxWaypoints = root.Get("preview_max_waypoints").AsInt(),
                 };
             }
 

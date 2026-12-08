@@ -43,6 +43,7 @@ namespace Sim.Tactical.Units
         private readonly FormationRules _formationRules;
         private readonly OrderRules _orderRules;
         private readonly int[] _houses;
+        private PathFinder _preview; // aperçu du trajet (T-S3-06) : hors état, ni hash ni snapshot
 
         /// <param name="houses">Maisons pour <c>Garrison</c> (rectangles x, y, largeur, hauteur, comme
         /// <c>GeneratedMap.Houses</c>), lues seulement avec des règles d'ordres.</param>
@@ -93,6 +94,33 @@ namespace Sim.Tactical.Units
         public SoldierOrders Orders { get; private set; }
 
         public long CurrentTick { get; private set; }
+
+        /// <summary>
+        /// Aperçu du trajet (T-S3-06) : chemin de <paramref name="start"/> à <paramref name="goal"/>, calculé par un
+        /// <see cref="PathFinder"/> à part sur la grille de la simulation. Lecture seule : ni état, ni hash, ni snapshot
+        /// touchés. Au plus <paramref name="workBudget"/> unités de travail ; copie les points de passage qui tiennent dans
+        /// <paramref name="waypoints"/> et rend leur nombre total, ou −1 (sans navigation, but inaccessible, budget épuisé).
+        /// </summary>
+        public int PreviewPath(FVec2 start, FVec2 goal, int workBudget, Span<FVec2> waypoints)
+        {
+            if (_graph == null)
+            {
+                return -1;
+            }
+            _preview ??= new PathFinder(_grid, _graph);
+            _preview.Begin(start, goal);
+            _preview.Advance(workBudget);
+            if (_preview.Status != SearchStatus.Found)
+            {
+                return -1;
+            }
+            int count = _preview.WaypointCount;
+            for (int k = 0; k < count && k < waypoints.Length; k++)
+            {
+                waypoints[k] = _preview.Waypoint(k);
+            }
+            return count;
+        }
 
         /// <summary>Vrai si un soldat peut se tenir dans la cellule (<paramref name="x"/>, <paramref name="y"/>).</summary>
         public bool IsPassableCell(int x, int y) =>

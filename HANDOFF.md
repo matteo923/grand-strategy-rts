@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-08, sprint S3 en cours (dernier ticket : T-S3-05)
+# HANDOFF : état au 2026-12-09, sprint S3 en cours (dernier ticket : T-S3-06)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -534,6 +534,20 @@
     Sabotage (Maj ignorée) → 2 rouges.
   - `tools/check` non lancé en entier sur ce PC (pas de Python) : formatage, build `-warnaserror` et 608 tests .NET verts ;
     étapes Python et scripts laissés à la CI.
+- T-S3-06 Sélection et interface (branche `claude/t-s3-06-selection`, depuis `main` à `27b2e8a`, un commit) :
+  - `InfantrySimulation.PreviewPath(départ, but, budget, points)` : aperçu du trajet par un `PathFinder` à part sur la grille
+    de la simulation ; lecture seule (ni état, ni hash, ni snapshot), budget en unités de travail, −1 si introuvable.
+  - `unity/Assets/Game.Presentation/Infantry/Core/UnitSelection` (sans Unity, compilé par `tests/unit`) : cadre, clic,
+    clé commune (escouade, rôle), Maj = ajout, groupes 1 à 9 (copies), rappel sans les morts, `Prune`, `Pick`.
+  - Démo (`SoldierDemoView`) : double clic gauche = même rôle à l'écran ; Ctrl+1 à 9 enregistre, 1 à 9 rappelle (Maj =
+    ajout) ; formations déplacées sur Alt+1 à 5 (Alt+0 = aucune) ; chemins des sélectionnés tracés au sol (segments qui
+    suivent le relief) ; aperçu du trajet du premier sélectionné jusqu'au curseur, recalculé quand la cellule change.
+    Capture CI : aperçu du trajet de l'escouade 0 en plus. Compilé hors Unity contre `UnityEngine.Modules` 2021.3.33.
+  - Données : `soldier_style.json` + schéma (`preview_color`, `path_width_m`, `preview_work_budget` 8 000, soit ~3 ms au
+    pire par changement de cellule, `preview_max_waypoints`) ; présentation, pas de valeur de jeu.
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `UnitSelectionTests` (12) et `PathPreviewTests` (6 :
+    détour d'un mur, hash et suite inchangés, but inaccessible, budget court, tampon court, sans navigation). Sabotage
+    (rappel sans filtrer les morts) → 1 rouge. 626 tests .NET verts, formatage et build `-warnaserror` verts.
 
 
 ## En cours
@@ -544,7 +558,7 @@
 - Sprint S3 : T-S3-01 dans `main` (PR 17), décisions dans `main` (PR 18), revue et menu « GSR > Démo S2 » (PR 20).
   T-S3-02 dans `main` (PR 21, avec la règle 10 et le budget de durée non bloquant en CI). T-S3-07 partie a (démo
   jouable : 40 soldats, sélection, clic droit) dans `main`. T-S3-03 Navigation sur `claude/t-s3-03-navigation` (PR 24) puis T-S3-04 Formations sur `claude/t-s3-04-formations` (avance rapide sur
-  T-S3-03), fusionnées dans `main`. T-S3-05 Ordres sur `claude/t-s3-05-ordres` (PR à ouvrir). Suivant : T-S3-06.
+  T-S3-03), fusionnées dans `main`. T-S3-05 Ordres dans `main`. T-S3-06 Sélection sur `claude/t-s3-06-selection` (PR à ouvrir). Suivant : T-S3-07 (reste), puis clôture.
 - Ancien état : T-S2-01 à T-S2-07 sur `claude/blissful-fermi-njrtxk` (fusion des branches `claude/determined-keller-fuw6nm`
   et `claude/beautiful-cray-6q5tqc`), pas de PR ouverte ; T-S2-08 sur
   `claude/pensive-meitner-6g1sp2` (avance rapide sur T-S2-07). Reste la clôture du sprint.
@@ -1028,6 +1042,17 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S3-06) **Chiffres = groupes, formations sur Alt+1 à 5** (Alt+0 = aucune) : le rappel d'un groupe prend les chiffres seuls,
+  comme annoncé en T-S3-04 ; barre d'ordres plus tard (T-S6-05). Dans l'éditeur, Ctrl+1 à 9 peut aussi viser les raccourcis
+  de fenêtres d'Unity si la vue Game n'a pas le focus : à essayer sur le PC de l'utilisateur.
+- (T-S3-06) **Groupes** = copies de la sélection (un soldat peut être dans plusieurs groupes), sans exclusivité ; rappel = membres
+  vivants, groupe vide ou tout mort = sélection inchangée. **Double clic** = deux clics à moins de 0,3 s sur le même soldat :
+  sélection de tous les soldats vivants de son rôle visibles à l'écran (le clic simple garde l'escouade entière).
+- (T-S3-06) **Aperçu du trajet** = chemin du premier soldat sélectionné (plus petit indice) jusqu'au curseur, pas un aperçu par
+  soldat ni de la formation ; affiché dès qu'une sélection existe (pas seulement pendant un clic). Pas d'aperçu si le budget
+  (8 000 unités) ne suffit pas.
+- (T-S3-06) **Taille** : ~750 lignes neuves (code ~410, tests ~280, données et docs ~60), sous 800, mais 8 fichiers existants modifiés (dont 3 de
+  documentation) au lieu de 6.
 - (T-S3-05) **Garnison sans intérieur** : faute de `BuildingLayer` (le générateur ne pose que des rectangles de maisons), un
   soldat en garnison tient un emplacement le long des murs (cellules franchissables du tour, une sur 2), accroupi, tourné
   vers l'extérieur ; maison pleine = ordre ignoré. À remplacer par les fenêtres de garnison (T-S2-02) quand les maisons

@@ -56,14 +56,14 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
 - Menu « GSR > Démo jouable (carte, soldats, caméra) » (`Editor/DemoScene.cs`) : crée si absente
   `Assets/Scenes/Demo.unity` (caméra avec `RtsCameraRig`, objet Carte avec `TerrainView`, `TerrainDemo`,
   `SoldierDemoView`) et l'ouvre ; ouverte seule au premier lancement si la scène active est sans titre.
-- Play : caméra WASD/flèches, Q/E, molette, bord d'écran ; F1 à F8 ; clic gauche glissé = sélection au cadre, clic sur un
-  soldat = son escouade, Maj = ajout ; clic droit = marche (double = course, Ctrl = Sneak, Alt = Face, Maj = en file) ;
-  1 à 5 = formation des escouades sélectionnées, 0 = aucune ; H Hold, G Garrison, R Retreat, F Follow (T-S3-05).
-- `Infantry/SoldierDemoView` : `InfantrySimulation` (Sim.Tactical) à 20 ticks/s par `SimRunner`, ordres en `Command`
-  au tick suivant, boîtes colorées par escouade interpolées entre ticks (`soldier_style.json`), chemins (T-S3-03), formations (T-S3-04).
-- Aucune scène n'est versionnée : un clone s'ouvre sur une scène vide sans ce menu. Chaque ticket enrichit cette scène.
-- CI : `-captureDemoOut` capture la démo (escouade 0 en coin après 2 s de marche) et écrit `CAPTURE-B64 <png 480×270>` dans le
-  journal : seul moyen de voir le rendu depuis le conteneur cloud (artefacts bloqués par le proxy).
+- Play : caméra WASD/flèches, Q/E, molette, bord d'écran ; F1 à F8 ; clic gauche glissé = cadre, clic = escouade, double clic =
+  même rôle à l'écran, Maj = ajout ; Ctrl+1 à 9 = groupe, 1 à 9 = rappel (T-S3-06) ; clic droit = marche (double = course,
+  Ctrl = Sneak, Alt = Face, Maj = en file) ; Alt+1 à 5 = formation, Alt+0 = aucune ; H Hold, G Garrison, R Retreat, F Follow.
+- `Infantry/Core/UnitSelection` (sans Unity, testée par `tests/unit`) ; aperçu du trajet par `InfantrySimulation.PreviewPath`
+  (lecture seule, budget dans `soldier_style.json`).
+- `Infantry/SoldierDemoView` : `InfantrySimulation` à 20 ticks/s par `SimRunner`, ordres en `Command` au tick suivant, boîtes
+  interpolées (`soldier_style.json`). Aucune scène versionnée (un clone s'ouvre sans ce menu) ; chaque ticket l'enrichit.
+- CI : `-captureDemoOut` capture la démo, `CAPTURE-B64 <png 480×270>` au journal (seule vue du rendu depuis le cloud).
 
 ## Tests
 - Unity Test Framework (mode lecture) ; captures automatiques en mode batch (voir ci-dessus).

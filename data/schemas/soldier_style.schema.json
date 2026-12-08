@@ -2,10 +2,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "soldier_style.schema.json",
   "title": "Rendu des soldats de la démo jouable (T-S3-07 partie a)",
-  "description": "Silhouettes provisoires (boîtes) des soldats : taille, couleur par escouade (cycle si plus d'escouades que de couleurs), couleur de la sélection, marqueurs de destination et cadre de sélection. Présentation seulement, aucun effet sur la simulation.",
+  "description": "Silhouettes provisoires (boîtes) des soldats : taille, couleur par escouade (cycle si plus d'escouades que de couleurs), couleur de la sélection, marqueurs de destination, cadre de sélection, tracé des chemins et aperçu du trajet (T-S3-06). Présentation seulement, aucun effet sur la simulation.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["width_m", "height_m", "squad_colors", "selected_color", "destination_color", "marker_size_m", "box_color", "source"],
+  "required": ["width_m", "height_m", "squad_colors", "selected_color", "destination_color", "marker_size_m", "box_color", "preview_color", "path_width_m", "preview_work_budget", "preview_max_waypoints", "source"],
   "properties": {
     "width_m": {"type": "number", "minimum": 0.1, "maximum": 5, "description": "Largeur de la silhouette, en m."},
     "height_m": {"type": "number", "minimum": 0.1, "maximum": 5, "description": "Hauteur de la silhouette, en m."},
@@ -14,6 +14,10 @@
     "destination_color": {"type": "array", "minItems": 3, "description": "Couleur RVB des marqueurs de destination.", "items": {"type": "integer", "minimum": 0, "maximum": 255, "description": "Composante."}},
     "marker_size_m": {"type": "number", "minimum": 0.1, "maximum": 5, "description": "Côté d'un marqueur de destination, en m."},
     "box_color": {"type": "array", "minItems": 3, "description": "Couleur RVB du cadre de sélection.", "items": {"type": "integer", "minimum": 0, "maximum": 255, "description": "Composante."}},
+    "preview_color": {"type": "array", "minItems": 3, "description": "Couleur RVB de l'aperçu du trajet jusqu'au curseur (T-S3-06).", "items": {"type": "integer", "minimum": 0, "maximum": 255, "description": "Composante."}},
+    "path_width_m": {"type": "number", "minimum": 0.01, "maximum": 2, "description": "Largeur et épaisseur du tracé des chemins, en m (T-S3-06)."},
+    "preview_work_budget": {"type": "integer", "minimum": 1, "maximum": 1000000, "description": "Unités de travail de recherche de chemin pour un aperçu du trajet (T-S3-03 : ~0,4 µs l'unité) ; au-delà, pas d'aperçu."},
+    "preview_max_waypoints": {"type": "integer", "minimum": 1, "maximum": 4096, "description": "Points de passage affichés au plus par l'aperçu du trajet."},
     "source": {"type": "string", "description": "Origine des réglages."}
   }
 }
