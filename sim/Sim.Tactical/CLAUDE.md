@@ -31,7 +31,8 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
 - Calques de debug (`Debug/`, sous-espace `Sim.Tactical.Debug`, T-S2-07) : `OverlayRasterizer.Render` écrit un des
   8 calques (`OverlayKind`) en RVB, rangée y = 0 d'abord, sans Unity ; partagé par `export-overlay` et F1 à F8.
   Réglages `data/base/render/debug_overlays.json` (`DebugOverlayStyle`). `Viewshed` et le coût de navigation sont
-  provisoires (S3 les remplace) ; `OverlayScene` copie la carte générée, ne la modifie jamais.
+  provisoires (le vrai coût est `Navigation/NavGrid`, T-S3-03 ; F3 pas encore rebranché) ; `OverlayScene` copie la
+  carte générée, ne la modifie jamais.
 - Soldats (`Units/`, sous-espace `Sim.Tactical.Units`, T-S3-01) : `Soldiers`, tableaux parallèles de capacité fixe
   (uid, uid stratégique d'origine, position, vitesse, orientation, `Posture`, `SoldierState`, escouade, rôle, points de vie).
   Uid attribués de 1 en 1, jamais réutilisés ; un mort n'est jamais retiré (indice stable, uid croissants : `IndexOf`
@@ -46,7 +47,16 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
 - Format de carte (`MapGen/TacticalMapFile`, T-S2-08) : `.tmap` = `TMAP`, longueur, en-tête JSON, bloc binaire
   little-endian (disposition sur la classe). Toute modification de la disposition ou de `GeneratedMap` impose une
   nouvelle `FormatVersion` ; tout changement du générateur change le golden `tests/golden/map_hashes.json` (à expliquer).
-- Ordre des systèmes par tick (à compléter à chaque système) : 1) `SoldierMovement.Step` : avance de chaque soldat
+- Navigation (`Navigation/`, sous-espace `Sim.Tactical.Navigation`, T-S3-03) : `NavGrid` (coût par cellule tiré de
+  `MovementRules`, 0 = infranchissable, la pente ralentit sans bloquer), `GridSearch` (A* octile), `ClusterGraph` (32×32),
+  `PathFinder` (abstrait, raffinement, lissage), `FlowField`, `Navigator` (file et suivi). Règles dans
+  `data/base/units/navigation.json`. Tout travail se compte en unités déterministes (jamais en temps) ; `Advance(budget)`
+  ne dépasse jamais le budget et le résultat ne dépend pas du découpage : un snapshot garde le nombre d'unités faites et
+  rejoue la recherche au chargement. Carte modifiée : `NavGrid.Rebuild()` puis nouveau `ClusterGraph`. Test coûteux :
+  `NAV_PAIRS` (paires par profil, 1 000 par défaut).
+- Ordre des systèmes par tick (à compléter à chaque système) :
+  1) `Navigator.Step` (si la simulation a des règles de navigation) : file de requêtes sous budget, puis suivi des
+  chemins par indice croissant ; 2) `SoldierMovement.Step` : avance de chaque soldat
   vivant par indice croissant, puis séparation (poussées sommées en Jacobi, appliquées si la cellule est franchissable).
 
 ## Pièges connus
