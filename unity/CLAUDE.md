@@ -57,12 +57,12 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
   `Assets/Scenes/Demo.unity` (caméra avec `RtsCameraRig`, objet Carte avec `TerrainView`, `TerrainDemo`,
   `SoldierDemoView`) et l'ouvre ; ouverte seule au premier lancement si la scène active est sans titre.
 - Play : caméra WASD/flèches, Q/E, molette, bord d'écran ; F1 à F8 ; clic gauche glissé = sélection au cadre, clic sur un
-  soldat = son escouade, Maj = ajout ; clic droit = marche, double clic droit = course (la formation garde ses écarts).
+  soldat = son escouade, Maj = ajout ; clic droit = marche, double clic droit = course ; touches 1 à 5 = formation des
+  escouades sélectionnées (ligne, colonne, coin, échelon, dispersion), 0 = aucune (sans formation, chacun garde ses écarts).
 - `Infantry/SoldierDemoView` : `InfantrySimulation` (Sim.Tactical) à 20 ticks/s par `SimRunner`, ordres en `Command`
-  au tick suivant, boîtes colorées par escouade interpolées entre ticks (`data/base/render/soldier_style.json`).
-  Pas encore de pathfinding (T-S3-03) : les soldats vont en ligne droite et attendent devant un obstacle.
+  au tick suivant, boîtes colorées par escouade interpolées entre ticks (`soldier_style.json`), chemins (T-S3-03), formations (T-S3-04).
 - Aucune scène n'est versionnée : un clone s'ouvre sur une scène vide sans ce menu. Chaque ticket enrichit cette scène.
-- CI : `-captureDemoOut` capture la démo (escouade 0 après 2 s de marche) et écrit `CAPTURE-B64 <png 480×270>` dans le
+- CI : `-captureDemoOut` capture la démo (escouade 0 en coin après 2 s de marche) et écrit `CAPTURE-B64 <png 480×270>` dans le
   journal : seul moyen de voir le rendu depuis le conteneur cloud (artefacts bloqués par le proxy).
 
 ## Tests
