@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-09, sprint S3 en cours (dernier ticket : T-S3-07)
+# HANDOFF : état au 2026-12-09, sprint S3 clos (clôture après T-S3-07), objectif de démo rouge, S4 à venir
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -566,12 +566,39 @@
     inclinaison, zéro allocation, données). Sabotage (orientation sans arc le plus court) → 1 rouge. 632 + 23 tests .NET
     verts, formatage, build `-warnaserror` et `validate-data` verts ; étapes Python laissées à la CI.
 
+- Clôture du sprint S3 (branche `claude/cloture-s3`, depuis `main` à `ccc5fa7`) :
+  - Bilan des tickets : T-S3-01 à T-S3-07 tous faits **et fusionnés dans `main`** (PR 17, 21, 22, 24, 25, 26, 27, 28 ;
+    16 commits `T-S3` dans `git log origin/main`), chacun avec ses tests NUnit (`SoldiersTests`, `MovementTests`,
+    `NavigationTests` + `NavigatorTests`, `FormationTests`, `OrderTests`, `UnitSelectionTests` + `PathPreviewTests`,
+    `SoldierViewTests`). Aucun ticket manquant.
+  - Test manquant écrit : `tests/unit/SprintS3Tests.cs` (7 cas), critères du sprint sur la **simulation complète**
+    (navigation, formations, ordres, mouvement) et la **carte de la démo** (vallonné, graine 1933), là où les tests des
+    tickets mesuraient chaque système seul sur carte plate : 300 soldats en 30 escouades, deux blocs qui se croisent,
+    formés ou non ; chrono (budget vérifié en Release seulement), chevauchement, hash (deux exécutions, snapshot rechargé
+    en pleine marche dans un monde vide) ; traversée de 200 m par les 40 soldats de la démo, formés ou non.
+  - Test d'acceptation du sprint : `tools/test-sprint-s3.sh` (~85 s, hors `tools/check`). Résultat : **ROUGE**.
+    Vert : 1. 300 soldats en mouvement, simulation complète en Release : 0,20 à 0,56 ms par tick (mouvement seul de
+    T-S3-02 : 0,95 à 1,04 ms ; < 1,5 ms) ; 2. 1 000 paires × 4 profils : 100 % des chemins trouvés ; 3. chevauchement
+    > 0,3 m au plus 8 ticks d'affilée (0,4 s) sur 2 min de simulation (0 dans les scénarios complets) ; 4. hash identique
+    sur deux exécutions, après snapshot et entre deux processus ; 60 images/s pour 20 ticks/s (`SoldierViewTests`) ;
+    capture CI de la démo (run 48187425272). **Rouge : objectif « traversent la carte en contournant les obstacles »**
+    (voir « Dette connue ») : en formation, les 4 escouades s'arrêtent après ~20 m et n'arrivent jamais ; sans formation,
+    37 soldats sur 40 arrivent, 3 restent coincés contre un obstacle.
+  - Démo (< 3 min) : `git switch main` puis `git pull`, ouvrir `unity/` (Unity 6000.3), menu « GSR > Démo jouable » puis
+    Play ; cadre au clic gauche sur une escouade, Alt+1 à 5 pour la formation, clic droit loin à l'est (double = course),
+    Ctrl+1 pour un groupe, H, G, R, F pour les ordres. Les 40 capsules partent en formation, contournent maisons et bois ;
+    défaut connu : des escouades formées restent bloquées après quelques mètres (sans formation, Alt+0, presque tous
+    arrivent ; non essayé dans l'éditeur, constaté par les tests). Sans Unity : `tools/test-sprint-s3.sh` (critères en
+    direct) et la capture CI `Demo`.
+
 ## En cours
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
   valider ») ; T-S2-08, la clôture et le brief S3 dans `main` par la PR 16 (« Rebase and merge », `0329aa4`).
-- Sprint S3 : T-S3-01 dans `main` (PR 17), décisions dans `main` (PR 18), revue et menu « GSR > Démo S2 » (PR 20).
+- Sprint S3 clos (clôture sur `claude/cloture-s3`, PR à fusionner) : critères chiffrés verts, objectif de démo rouge
+  (escouades formées bloquées). Ouverte hors sprint : PR 19 (`tools/check` sous 180 s sur les runners lents).
+- Historique S3 : T-S3-01 dans `main` (PR 17), décisions dans `main` (PR 18), revue et menu « GSR > Démo S2 » (PR 20).
   T-S3-02 dans `main` (PR 21, avec la règle 10 et le budget de durée non bloquant en CI). T-S3-07 partie a (démo
   jouable : 40 soldats, sélection, clic droit) dans `main`. T-S3-03 Navigation sur `claude/t-s3-03-navigation` (PR 24) puis T-S3-04 Formations sur `claude/t-s3-04-formations` (avance rapide sur
   T-S3-03), fusionnées dans `main`. T-S3-05 Ordres dans `main`. T-S3-06 Sélection dans `main`. T-S3-07 Vue des soldats sur `claude/t-s3-07-vue-soldats` (PR à ouvrir). Suivant : clôture S3.
@@ -1058,6 +1085,16 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (Clôture S3) **Objectif de démo rouge, sprint clos quand même** : la clôture ne code rien (consigne) ; le défaut est
+  décrit dans « Dette connue » et `SprintS3Tests.Demo_…` est `[Explicit]` (lancé par `tools/test-sprint-s3.sh`, rouge) pour
+  garder `tools/check` vert. À trancher : ticket correctif « débloquer » avant S4 (recommandé), ou dans S4.
+- (Clôture S3) **Budget de 1,5 ms vérifié en Release** (configuration livrée) : `tools/check` compile en Debug, où `Fix`
+  n'est pas optimisé (~5 fois plus lent : 1,07 ms contre 0,20 ms) ; en Debug le test affiche la mesure sans la juger.
+  Scénario chronométré **sans formation** (chaque soldat son `Move`, champs de flux) : avec formations, les escouades
+  bloquées ne bougent plus et la mesure serait flatteuse. Moyenne sur 30 s, attente de la file de chemins comprise,
+  meilleure de trois exécutions ; au moins 90 % des soldats doivent avoir bougé dans les 5 dernières secondes.
+- (Clôture S3) **« Durable » = plus d'une seconde (20 ticks)**, comme T-S3-02 ; « traverser la carte » = 200 m vers l'est
+  depuis le centre en moins de 300 s, chacun à 12 m (cohésion) du but de son escouade, jamais sur une cellule infranchissable.
 - (T-S3-07) **Capsule maison** (`CapsuleMesh`, 12 côtés) plutôt que `GameObject.CreatePrimitive` (collisionneur, module physique)
   ou une ressource intégrée au nom incertain. **Couché** = capsule écrasée à 25 % de la hauteur, pas allongée : lisible et simple.
 - (T-S3-07) **Course** lue dans `SoldierMovement.GaitOf` (état de simulation), pas déduite d'un seuil de vitesse. Visée, tir,
@@ -1151,9 +1188,30 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   reste vert en silence ; `[Property]` est ambigu avec `NUnit.Framework.PropertyAttribute`.
 
 ## Règles proposées pour CLAUDE.md (à valider, non appliquées)
-- Aucune : les règles proposées jusqu'au 2026-12-08 sont appliquées (méthode 8 et 9, pièges S0 et S2).
+- Les règles proposées jusqu'au 2026-12-08 sont appliquées (méthode 8 et 9, pièges S0 et S2).
+- (Clôture S3) Piège : « Les budgets de temps se mesurent en Release ; `tools/check` compile en Debug, où `Fix` est ~5 fois
+  plus lent. »
+- (Clôture S3) Piège : « Un test d'allocation nulle chauffe chaque appel mesuré avant la mesure : en Release, la première
+  passe alloue (JIT à étages). »
+- (Clôture S3) Méthode : « L'objectif de démo d'un sprint a un test de bout en bout sur la carte de la démo (tous les
+  systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
+- (Clôture S3) **Escouades formées bloquées (objectif de démo rouge)** : sur la carte de la démo, deux soldats d'escouades
+  voisines (soldat 5, escouade 0, et soldat 16, escouade 1, vers (242, 244)) se bloquent l'un l'autre, vitesse nulle, l'un
+  à 0,14 m de son emplacement sans jamais l'atteindre ; leurs chefs les attendent sans fin (cohésion de 12 m), et les
+  4 escouades s'arrêtent après ~20 m. Sans formation, 3 soldats de l'escouade 3 poussent contre un obstacle vers
+  (327, 258) sans avancer. Cause commune : aucun état « débloquer » (piège du sprint, déjà noté par T-S3-03 à T-S3-05) et
+  emplacements qui ignorent les autres escouades. Reproduction : `SprintS3Tests.Demo_…` (`[Explicit]`).
+- (Clôture S3) `SoldierViewTests.Update_DoesNotAllocate` (T-S3-07) rouge en Release : 568 octets à la première passe
+  (seul `Update` est chauffé, pas `Commit` ni `Sample`), 0 ensuite ; vert en Debug (`tools/check`). Test non modifié
+  (règle 8) ; `tools/test-sprint-s3.sh` lance ce groupe en Debug.
+- (Clôture S3) Pas de scénario « 300 soldats » dans `tests/perf/` (`bench` ne joue que la simulation jouet) : le budget de
+  1,5 ms n'est suivi que par `tools/test-sprint-s3.sh`, sans référence ni alerte de régression de 10 %.
+- (Clôture S3) `tools/check` jamais lancé en entier sur le PC de l'utilisateur (pas de Python : étapes `depot`,
+  `check-modeles`, `test-capture`, `check-sprints`) ; étapes .NET vertes à la main, le reste en CI.
+- (Clôture S3) Grands groupes : ~11 s d'attente du champ de flux avant le premier pas (dette de débit de T-S3-03),
+  visible dans la démo quand on envoie beaucoup de soldats loin avec des destinations distinctes.
 - (T-S3-05) État « débloquer » (piège du sprint) toujours absent : un soldat coincé garde son ordre (Move ne finit qu'à
   l'arrivée ou quand la navigation renonce) ; Hold ou un nouvel ordre le libère. Les ordres dépilés de la file partent en
   chemins individuels (pas de champ de flux de groupe). Follow sans cible atteignable relance un chemin à chaque
@@ -1228,6 +1286,11 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
 
 ## Mesures
+- Clôture S3 (PC de l'utilisateur, Windows, SDK 11.0.100) : `tools/test-sprint-s3.sh` 82 à 86 s. 300 soldats, simulation
+  complète : Release 0,20 à 0,56 ms par tick (selon la charge), Debug 1,04 à 1,11 ms ; mouvement seul Release 0,95 à
+  1,04 ms. Chevauchement > 0,3 m : 0 tick (scénarios complets, 30 s et 2 min), 5 à 8 ticks (croisement serré de T-S3-02).
+  Tests .NET : 637 NUnit + 23 FsCheck verts (+ 2 `Explicit` rouges), 125 s de tests dont ~10 s pour `SprintS3Tests` ;
+  formatage 22 s, build 2 s. `tools/check` arrêté à l'étape `depot` (Python absent).
 - T-S3-04 : 17 NUnit ajoutés ; 300 soldats formés : 1,25 ms par tick. ~1 100 lignes neuves (code ~570 en fichiers neufs et ~130 dans les existants, tests ~370, données ~35), au-delà
   de 800 : deux commits de moins de 800 lignes (règles et système, puis branchement, tests et démo) ; 4 fichiers de code existants modifiés (`Navigator`, `SoldierMovement`, `InfantrySimulation`, `SoldierDemoView`), plus la documentation.
 - T-S3-03 : 34 NUnit ajoutés (545 au total) + 23 FsCheck ; tests .NET en ~65 s sur le PC de l'utilisateur (Windows ; `tools/check`
@@ -1316,6 +1379,8 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
 - `tools/determinisme.sh [--threads N]` (harnais, ~7 s, après build) ; `tools/test-determinisme.sh` (~25 s).
 - `tools/perf.py [--update]` (bancs d'essai, ~5 s, après build) ; `tools/test-perf.sh` (~10 s). `bench --repeat N`.
 - `tools/test-sprint-s2.sh` (critères du sprint S2, ~100 s ; `MAP_SEEDS=N` pour `MapGeneratorTests`).
+- `tools/test-sprint-s3.sh` (critères du sprint S3, ~90 s ; chrono en Release ; `S3_TICKS=N`, `NAV_PAIRS=N`).
+- `tools/test-sprint-s3.sh` (critères du sprint S3, ~90 s ; Release pour le chrono ; `S3_TICKS=N`, `NAV_PAIRS=N`).
 - `tools/test-sprint-s1.sh` (critères du sprint S1, ~3 min) ; `hash --reload-at K` (snapshot rechargé au tick K).
 - `dotnet run --project tools/Headless -- export-overlay <grid|height|slope|navigation|cover|blockers|view|dirty> <png>
   [--profile ID] [--seed N] [--at X,Y] [--dirty X,Y]` (T-S2-07, < 1 s par calque).
@@ -1323,6 +1388,7 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S3-04 Formations (ligne, colonne, coin, échelon, dispersion autour du chef ; cohésion 12 m ; colonne sur les ponts) :
-les emplacements deviennent les destinations d'un ordre de groupe de `Navigator` (champ de flux au-delà de 8). À l'utilisateur :
-menu « GSR > Démo jouable », sélectionner une escouade et cliquer derrière une maison : elle la contourne.
+Ticket correctif avant S4 (à valider) : état « débloquer » (soldat sans progrès pendant N ticks : pas de côté, nouveau
+chemin, ou emplacement abandonné ; le chef cesse d'attendre un soldat bloqué), jusqu'à ce que `SprintS3Tests.Demo_…`
+passe sans `[Explicit]`. Puis brief S4 (Combat d'infanterie). À l'utilisateur : menu « GSR > Démo jouable », Alt+1 sur
+une escouade puis clic droit loin à l'est, pour voir le défaut.
