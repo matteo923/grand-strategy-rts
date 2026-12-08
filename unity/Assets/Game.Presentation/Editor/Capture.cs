@@ -6,8 +6,10 @@
 // Il faut un périphérique graphique : pas de -nographics (sous Linux sans écran : xvfb-run).
 // Vérification du PNG produit : tools/check-png.py ; test d'acceptation : tools/test-capture.sh.
 // T-S2-05 : [-captureTerrainOut Build/Captures/Terrain.png] capture en plus la scène Terrain (carte générée et rendue).
+// S3 : [-captureDemoOut Build/Captures/Demo.png] capture la démo jouable (soldats) et écrit une miniature CAPTURE-B64.
 using System;
 using System.IO;
+using Game.Presentation.Infantry;
 using Game.Presentation.Terrain;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -26,6 +28,11 @@ namespace Game.Presentation.EditorTools
         // Résolution par défaut de l'outil (pas une valeur de jeu) : 720p, lisible en revue de PR.
         private const int DefaultWidth = 1280;
         private const int DefaultHeight = 720;
+
+        // Capture de la démo jouable : 2 s de marche à 20 ticks/s ; miniature du journal CI.
+        private const int DemoCaptureTicks = 40;
+        private const int ThumbWidth = 480;
+        private const int ThumbHeight = 270;
 
         // Point d'entrée batch : capture puis quitte (0 si le PNG est écrit, 1 sinon).
         public static void Run()
@@ -62,6 +69,10 @@ namespace Game.Presentation.EditorTools
             {
                 EnsureTerrainScene();
             }
+            else if (scenePath == DemoScene.ScenePath)
+            {
+                DemoScene.EnsureScene();
+            }
 
             EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
             Camera camera = Camera.main != null ? Camera.main : Object.FindFirstObjectByType<Camera>();
@@ -76,7 +87,21 @@ namespace Game.Presentation.EditorTools
                 demo.Build(camera, true);
             }
 
+            // Démo jouable (S3) : infanterie posée, escouade 0 en marche, caméra rapprochée sur les soldats.
+            foreach (SoldierDemoView soldiers in Object.FindObjectsByType<SoldierDemoView>(FindObjectsSortMode.None))
+            {
+                if (!soldiers.PrepareCapture(camera, DemoCaptureTicks))
+                {
+                    throw new InvalidOperationException("démo jouable : carte non prête pour les soldats");
+                }
+            }
+
             byte[] png = Render(camera, width, height);
+            if (scenePath == DemoScene.ScenePath)
+            {
+                // Les artefacts CI ne sont pas lisibles depuis le conteneur cloud (proxy) : miniature en base64 dans le journal.
+                Console.WriteLine("CAPTURE-B64 " + Convert.ToBase64String(Render(camera, ThumbWidth, ThumbHeight)));
+            }
             string directory = Path.GetDirectoryName(Path.GetFullPath(outputPath));
             Directory.CreateDirectory(directory);
             File.WriteAllBytes(outputPath, png);
@@ -161,6 +186,11 @@ namespace Game.Presentation.EditorTools
                 if (terrain != null)
                 {
                     CaptureScene(TerrainScenePath, terrain, width, height);
+                }
+                string demo = Argument("-captureDemoOut");
+                if (demo != null)
+                {
+                    CaptureScene(DemoScene.ScenePath, demo, width, height);
                 }
                 return true;
             }

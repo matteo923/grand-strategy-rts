@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "soldier_style.schema.json",
+  "title": "Rendu des soldats de la démo jouable (T-S3-07 partie a)",
+  "description": "Silhouettes provisoires (boîtes) des soldats : taille, couleur par escouade (cycle si plus d'escouades que de couleurs), couleur de la sélection, marqueurs de destination et cadre de sélection. Présentation seulement, aucun effet sur la simulation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["width_m", "height_m", "squad_colors", "selected_color", "destination_color", "marker_size_m", "box_color", "source"],
+  "properties": {
+    "width_m": {"type": "number", "minimum": 0.1, "maximum": 5, "description": "Largeur de la silhouette, en m."},
+    "height_m": {"type": "number", "minimum": 0.1, "maximum": 5, "description": "Hauteur de la silhouette, en m."},
+    "squad_colors": {"type": "array", "minItems": 1, "description": "Couleur RVB par escouade.", "items": {"type": "array", "minItems": 3, "description": "R, V, B.", "items": {"type": "integer", "minimum": 0, "maximum": 255, "description": "Composante."}}},
+    "selected_color": {"type": "array", "minItems": 3, "description": "Couleur RVB d'un soldat sélectionné.", "items": {"type": "integer", "minimum": 0, "maximum": 255, "description": "Composante."}},
+    "destination_color": {"type": "array", "minItems": 3, "description": "Couleur RVB des marqueurs de destination.", "items": {"type": "integer", "minimum": 0, "maximum": 255, "description": "Composante."}},
+    "marker_size_m": {"type": "number", "minimum": 0.1, "maximum": 5, "description": "Côté d'un marqueur de destination, en m."},
+    "box_color": {"type": "array", "minItems": 3, "description": "Couleur RVB du cadre de sélection.", "items": {"type": "integer", "minimum": 0, "maximum": 255, "description": "Composante."}},
+    "source": {"type": "string", "description": "Origine des réglages."}
+  }
+}

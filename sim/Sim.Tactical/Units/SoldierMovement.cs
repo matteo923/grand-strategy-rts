@@ -330,6 +330,9 @@ namespace Sim.Tactical.Units
             return m;
         }
 
+        /// <summary>Vrai si un soldat peut se tenir en <paramref name="position"/> (sol, obstacles, carte).</summary>
+        public bool IsPassable(FVec2 position) => Passable(position);
+
         private bool Passable(FVec2 position)
         {
             if (!InMap(position))

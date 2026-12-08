@@ -24,6 +24,9 @@ namespace Game.Presentation.Terrain
         [SerializeField] private string _profileId = "region_profile.hilly";
         [SerializeField] private long _seed = 1933;
 
+        /// <summary>Carte générée par <see cref="Build"/>, ou <c>null</c> avant (démo jouable : masque des bois).</summary>
+        public GeneratedMap Generated { get; private set; }
+
         private void Start()
         {
             if (!GetComponent<TerrainView>().IsReady)
@@ -40,6 +43,7 @@ namespace Game.Presentation.Terrain
             TerrainStyle style = TerrainStyle.Load(reader, Read("base/render/terrain_style.json", out string s), s);
             DataRegistry<PropDefinition> props = PropDefinition.Load(reader, Read("base/props/props.json", out string d), d);
             GeneratedMap map = MapGenerator.Generate(profiles[profiles.IndexOf(_profileId)], unchecked((ulong)_seed));
+            Generated = map;
             if (camera != null)
             {
                 Frame(camera, map);

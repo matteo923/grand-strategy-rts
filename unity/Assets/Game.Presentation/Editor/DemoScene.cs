@@ -1,10 +1,11 @@
-// Démo jouable du sprint S2 dans l'éditeur : menu « GSR > Démo S2 (carte, caméra, F1 à F8) ». Crée si absente la scène
-// Assets/Scenes/DemoS2.unity (caméra principale avec RtsCameraRig, objet Carte avec TerrainView et TerrainDemo), puis
-// l'ouvre. Au premier lancement de l'éditeur, elle s'ouvre seule si la scène active est une scène sans titre : un projet
-// cloné n'a aucune scène versionnée (Unity écrit le YAML de scène), et Play sur la scène vide ne montrait rien.
+// Démo jouable dans l'éditeur : menu « GSR > Démo jouable (carte, soldats, caméra) ». Crée si absente la scène
+// Assets/Scenes/Demo.unity (caméra principale avec RtsCameraRig, objet Carte avec TerrainView, TerrainDemo et
+// SoldierDemoView : 40 soldats, sélection, clic droit), puis l'ouvre. Règle 10 de CLAUDE.md : chaque ticket l'enrichit.
+// Au premier lancement de l'éditeur, elle s'ouvre seule si la scène active est sans titre : un projet cloné n'a aucune scène versionnée (Unity écrit le YAML de scène), et Play sur la scène vide ne montrait rien.
 using System;
 using System.IO;
 using Game.Presentation.Cameras;
+using Game.Presentation.Infantry;
 using Game.Presentation.Terrain;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -16,8 +17,8 @@ namespace Game.Presentation.EditorTools
     [InitializeOnLoad]
     public static class DemoScene
     {
-        public const string ScenePath = "Assets/Scenes/DemoS2.unity";
-        private const string OpenedKey = "GSR.DemoS2.OpenedThisSession";
+        public const string ScenePath = "Assets/Scenes/Demo.unity";
+        private const string OpenedKey = "GSR.Demo.OpenedThisSession";
 
         static DemoScene()
         {
@@ -29,7 +30,7 @@ namespace Game.Presentation.EditorTools
             EditorApplication.delayCall += OpenOnFirstLaunch;
         }
 
-        [MenuItem("GSR/Démo S2 (carte, caméra, F1 à F8)")]
+        [MenuItem("GSR/Démo jouable (carte, soldats, caméra)")]
         public static void Open()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
@@ -59,6 +60,15 @@ namespace Game.Presentation.EditorTools
             }
         }
 
+        /// <summary>Crée la scène de démo si elle est absente (aussi utilisé par la capture en mode batch).</summary>
+        public static void EnsureScene()
+        {
+            if (!File.Exists(ScenePath))
+            {
+                Create();
+            }
+        }
+
         private static void Create()
         {
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
@@ -66,11 +76,11 @@ namespace Game.Presentation.EditorTools
             Camera camera = Object.FindFirstObjectByType<Camera>();
             if (camera == null)
             {
-                throw new InvalidOperationException("Démo S2 : la scène neuve n'a pas de caméra");
+                throw new InvalidOperationException("Démo : la scène neuve n'a pas de caméra");
             }
 
             camera.gameObject.AddComponent<RtsCameraRig>();
-            var map = new GameObject("Carte", typeof(TerrainView), typeof(TerrainDemo));
+            var map = new GameObject("Carte", typeof(TerrainView), typeof(TerrainDemo), typeof(SoldierDemoView));
             map.transform.position = Vector3.zero;
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
             {

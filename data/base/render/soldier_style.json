@@ -1,0 +1,10 @@
+{
+  "width_m": 0.6,
+  "height_m": 1.8,
+  "squad_colors": [[200, 60, 50], [50, 110, 210], [230, 190, 40], [60, 170, 80]],
+  "selected_color": [255, 255, 255],
+  "destination_color": [255, 255, 255],
+  "marker_size_m": 0.5,
+  "box_color": [255, 255, 255],
+  "source": "Réglage de conception de la démo jouable de S3 (lisibilité, pas une donnée historique)."
+}
