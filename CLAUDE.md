@@ -108,7 +108,9 @@ Chapitre 2 et annexe B de la roadmap.
 6. Règle ambiguë : option la plus simple, notée dans `HANDOFF.md` sous « Décisions à valider »,
    sans bloquer.
 7. Fin : commit, `HANDOFF.md` à jour (`docs/modeles/handoff.md`), note de session dans `docs/journal/`
-   (`docs/modeles/note-de-session.md`), résumé de 10 lignes au plus.
+   (`docs/modeles/note-de-session.md`), résumé de 10 lignes au plus. Le résumé finit toujours par une demande
+   explicite à l'utilisateur : une fois la PR fusionnée, lancer `git switch main` puis `git pull` dans
+   `C:\Projets\grand-strategy-rts` avant d'ouvrir Unity, sinon son éditeur local ne voit pas le ticket.
 8. Ticket suivant commencé avant la fusion du précédent : partir de sa branche en avance rapide, fusionner dans l'ordre.
 9. Sprint : brief `docs/sprints/Sxx.md` avant le premier ticket ; à la clôture, `tools/test-sprint-sxx.sh` reprend mot
    pour mot les tests d'acceptation (vert, ou chaque écart dans « Dette connue ») ; un sprint n'est clos que fusionné
