@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-09, sprint S4 en cours (T-S4-01 à T-S4-03 fusionnés, T-S4-04 Couverture directionnelle)
+# HANDOFF : état au 2026-12-09, sprint S4 en cours (T-S4-01 à T-S4-04 fusionnés, T-S4-05 Suppression et moral)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -680,8 +680,31 @@
     (lourds) face à l'ouest ; il perd bien moins de soldats (test sur carte plate : 2 morts contre 12 en 60 s). Les arbres
     de la carte couvrent aussi (léger). Compilé hors Unity contre `UnityEngine.Modules` ; à essayer dans l'éditeur.
 
+- T-S4-05 Suppression et moral (branche `claude/t-s4-05-suppression-moral`, depuis `main` à `4cf2b2c`) :
+  - Données `data/base/units/morale.json` (schéma `morale.schema.json`, `incertain`) : valeurs de la roadmap (suppression
+    0-100, rayon 3 m, décroissance 6/s après 2 s, 8/s près du chef à 10 m, seuils 25 / 50 / 80 et précision × 0,8 / × 0,5,
+    M_supp, M_vet 1,0 à 1,3 ; moral − 6 / − 15 / − 3 / − 2, plafond 10/s, + 0,5/s hors du feu, + 0,3 avec le chef, seuils
+    40 / 20 / 5) ; valeurs de conception : écart latéral d'une balle manquée ± 3 m, hors du feu après 2 s, encerclé = ennemis
+    repérés dans 3 quadrants à moins de 50 m.
+  - Code `Sim.Tactical.Combat` : `MoraleRules`, `Morale` (suppression par soldat, moral par escouade, chef, point de
+    ralliement, vétérance ; hash, snapshot, zéro allocation), `SuppressionLevel`, `MoraleLevel`. `CombatRules.HitChance(…,
+    shooterFactor)` ; `FireControl` (paramètres `morale`, `orders` ; `Morale.Step` en début de tir, balle proche à chaque coup
+    sur le flux `tir` (seulement avec le moral : sans lui, tirages inchangés), paniqués et rendus ne tirent pas, rendus non
+    visés, pertes signalées avant d'être appliquées). `InfantrySimulation` : paramètre `morale`, ordres refusés par le moral,
+    `SnapshotVersion` 8.
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/MoraleTests.cs` (17 + 2 `[Explicit]` : données
+    et erreurs, formules M_supp / seuils / balle proche, suppression par distance et par camp, plafond, décroissance 6 et 8,
+    tendu / cloué couché / panique et repli, précision d'un cloué, vétérance, pertes et plafond par seconde, récupération,
+    ébranlée refuse `Move`, rupture = `Retreat` au ralliement, reddition seulement encerclée, hash, snapshot, zéro allocation,
+    aucun soldat gelé plus de 60 s, duels retranchés avec moral ≥ 70 %, démo). Sabotage (distance de la balle ignorée) : 2 rouges.
+  - **Écarts** (tests `[Explicit]`, voir « Dette connue ») : la MG ne cloue pas l'escouade en 5 à 8 s (22,7 s) ; duel égal
+    36,3 s (< 40 s).
+  - Visible en Play (menu « GSR > Démo jouable ») : cube au-dessus de la tête des soldats supprimés (jaune tendu, orange cloué et
+    couché, rouge panique, qui se replie) ; escouade en rupture qui court à son point de départ. Compilé hors Unity contre
+    `UnityEngine.Modules` ; à essayer dans l'éditeur.
+
 ## En cours
-- Sprint S4 : T-S4-01 à T-S4-03 dans `main` (PR 31 à 33) ; T-S4-04 sur `claude/t-s4-04-couverture` (PR 34, à fusionner).
+- Sprint S4 : T-S4-01 à T-S4-04 dans `main` (PR 31 à 34) ; T-S4-05 sur `claude/t-s4-05-suppression-moral` (PR à ouvrir).
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
@@ -1181,6 +1204,23 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S4-05) **Calibrage (à trancher)** : avec les valeurs de la roadmap, la létalité domine. Une MG 34 tue ~1,3 soldat/s à
+  100 m ; la suppression d'un soldat visé plafonne vers 20 avant sa mort ; clouer 8 soldats à 50 demande ≥ 400 points, la
+  MG en produit ~25/s (et recharge 6 s après 50 coups). Duel égal : 36 s, aucune rupture (8 morts = − 48 de moral). Pistes, à
+  choisir par l'humain : posture de la cible dans P_touche (couché × 0,5 par exemple), létalité des armes plus basse,
+  suppression des armes plus haute, moral plus fragile. Les deux tests sont `[Explicit]` (lancés par la clôture du sprint).
+- (T-S4-05) **Balle proche** : point de passage = la cible si elle touche, sinon la cible décalée latéralement d'un écart
+  tiré dans ± 3 m (flux `tir`) ; suppression des soldats adverses (pas de son camp) à moins de 3 m de ce point. **M_supp et
+  seuils cumulés** : précision × (1 − 0,5 s/100) × 0,8 (tendu) ou × 0,5 (cloué). **Chef** : premier soldat en état de
+  combattre de l'escouade, fixé à sa première apparition, sans succession (sans lui : pas de bonus) ; sa propre suppression
+  décroît au rythme de base. **Hors du feu** = aucune balle proche ni perte depuis 2 s. **Blessure** : légère et grave − 3.
+- (T-S4-05) **Effets** : cloué = posture couchée forcée à chaque tick (un ordre la relève, la suppression la remet) ;
+  panique (à l'entrée) et rupture (à l'entrée) = ordre `Retreat` au point de ralliement (par défaut la position du chef à
+  l'apparition ; un membre d'escouade formée renvoie au chef : toute l'escouade se replie), course directe sans ordres ;
+  ébranlée = `Move` / `MoveFast` / `Sneak` refusés, déplacement en cours non arrêté ; reddition définitive (arrêt, ni tir,
+  ni ordre, ni cible). « Sans munitions » non géré (pas de réserve de munitions). **Vétérance** dans `morale.json` et `Morale`.
+  **Taille** : ~1 500 lignes neuves (code ~800, tests ~600, données ~90), au-delà des 800 : découpage possible (a :
+  suppression et vétérance, b : moral) si l'humain le demande.
 - (T-S4-04) **Normales** : décor = son orientation (muret, haie, clôture, sacs de sable) ou, pour `cover_facing: any`
   (arbre, buisson, meule, poteau), la direction du soldat vers le décor (protège de tous côtés si le décor est entre lui et
   le tireur) ; fenêtre = sortie du côté de l'emprise le plus proche, niveau lourd, perd un niveau quand son mur est détruit.
@@ -1345,6 +1385,11 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
+- (T-S4-05) Critères du sprint non atteints avec les valeurs de la roadmap (tests `[Explicit]` de `MoraleTests`, lancés
+  par nom) : MG légère qui cloue 8 fusiliers à 100 m en 22,7 s en moyenne (20 tirages ; la moitié de l'escouade hors de
+  combat en 9,7 s), au lieu de 5 à 8 s ; duel de 8 fusiliers contre 8 en 36,3 s (10 duels), au lieu de 40 à 120 s, fin par
+  anéantissement. Dans la démo (60 s), un soldat atteint 51,7 de suppression mais aucun ne reste cloué. Calibrage :
+  « Décisions à valider » (T-S4-05), puis banc T-S4-09.
 - (T-S4-04) Plis de terrain non détectés dans le relief ; maisons de `GeneratedMap` sans fenêtres (pas en `BuildingLayer`) ;
   points de couverture hors snapshot (reposés à l'identique par l'appelant). `tools/test-headless.sh` et
   `tools/test-determinisme.sh` lisent le JSON avec `python3` : rouges sur un PC sans Python.
@@ -1557,6 +1602,7 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S4-05 Suppression et moral (formules du brief S4, plafonds contre l'avalanche). À l'utilisateur : menu « GSR > Démo
-jouable », Play : le camp de l'est, derrière ses talus bruns, doit gagner l'échange de tirs (T-S4-04, pas encore essayé dans
-l'éditeur, pas plus que les modes de tir J/K/L/O de T-S4-03).
+T-S4-06 Blessures et soins (précision × 0,7 du blessé léger, perte de PV du blessé grave, médecin, évacuation), après la
+décision de calibrage de T-S4-05 (« Décisions à valider »). À l'utilisateur : menu « GSR > Démo jouable », Play : cubes jaunes,
+orange (couchés) et rouges (repli) au-dessus des soldats sous le feu ; talus de T-S4-04 et modes de tir J/K/L/O de T-S4-03
+pas encore essayés dans l'éditeur.

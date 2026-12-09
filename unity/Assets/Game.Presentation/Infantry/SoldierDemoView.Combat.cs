@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Game.Presentation.Infantry
 {
     /// <summary>
-    /// Démo jouable, partie tir (T-S4-03) : modes de tir au clavier et traceurs ; plis de terrain de la couverture directionnelle
+    /// Démo jouable, partie tir (T-S4-03) : modes de tir au clavier et traceurs ; repère de suppression au-dessus des têtes (T-S4-05) ; plis de terrain de la couverture directionnelle
     /// (T-S4-04) en talus bas, perpendiculaires à leur normale (voir <see cref="SoldierDemoView"/>).
     /// </summary>
     public sealed partial class SoldierDemoView
@@ -18,6 +18,11 @@ namespace Game.Presentation.Infantry
         private static readonly Color LightCoverColor = new Color(0.55f, 0.5f, 0.3f, 1f); // présentation : talus léger
         private static readonly Color HeavyCoverColor = new Color(0.4f, 0.3f, 0.15f, 1f); // présentation : talus lourd
         private static readonly Vector3 CoverSize = new Vector3(1.6f, 0.6f, 0.5f); // largeur, hauteur, épaisseur (m)
+        private static readonly Color TenseColor = new Color(1f, 0.9f, 0.2f, 1f); // présentation : suppression (T-S4-05)
+        private static readonly Color PinnedColor = new Color(1f, 0.5f, 0.1f, 1f);
+        private static readonly Color PanicColor = new Color(0.9f, 0.1f, 0.1f, 1f);
+        private static readonly Vector3 SuppressionMarker = new Vector3(0.35f, 0.35f, 0.35f);
+        private const float MarkerHeight = 2.2f;
 
         private CoverPoints _cover;
 
@@ -80,6 +85,23 @@ namespace Game.Presentation.Infantry
                 Quaternion facing = Quaternion.LookRotation(new Vector3(ToFloat(n.X), 0f, ToFloat(n.Y)));
                 DrawBox(Matrix4x4.TRS(ground, facing, new Vector3(CoverSize.x, CoverSize.y, CoverSize.z)),
                     level == CoverLevel.Heavy ? HeavyCoverColor : LightCoverColor);
+            }
+        }
+
+        // T-S4-05 : un cube au-dessus de la tête des soldats supprimés : jaune tendu, orange cloué (couché), rouge panique.
+        private void DrawSuppression(float alpha)
+        {
+            Morale morale = _sim.Fire.Morale;
+            for (int i = 0; morale != null && i < _current.Length; i++)
+            {
+                SuppressionLevel level = morale.SuppressionLevelOf(i);
+                if (level == SuppressionLevel.Calm)
+                {
+                    continue;
+                }
+                _view.Sample(i, alpha, out float x, out float y, out float z, out _);
+                Color color = level == SuppressionLevel.Tense ? TenseColor : level == SuppressionLevel.Pinned ? PinnedColor : PanicColor;
+                DrawBox(Matrix4x4.TRS(new Vector3(x, y + MarkerHeight, z), Quaternion.identity, SuppressionMarker), color);
             }
         }
 
