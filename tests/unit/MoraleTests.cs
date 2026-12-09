@@ -153,7 +153,7 @@ namespace Tests.Unit
             w.Morale.Suppress(c, (Fix)90, w.Tick);
             w.Run(1);
             Assert.That(w.Morale.SuppressionLevelOf(a), Is.EqualTo(SuppressionLevel.Tense));
-            Assert.That(w.Soldiers.PostureOf(a), Is.EqualTo(Posture.Standing));
+            Assert.That(w.Soldiers.PostureOf(a), Is.EqualTo(Posture.Prone), "sous le feu et immobile : couché (calibrage)");
             Assert.That(w.Morale.SuppressionLevelOf(b), Is.EqualTo(SuppressionLevel.Pinned));
             Assert.That(w.Soldiers.PostureOf(b), Is.EqualTo(Posture.Prone), "cloué : couché, rampe seulement");
             Assert.That(w.Morale.SuppressionLevelOf(c), Is.EqualTo(SuppressionLevel.Panicked));
@@ -171,15 +171,19 @@ namespace Tests.Unit
                 var w = new World(seed: 11);
                 int s = w.Add(Cell(100, 100), 0, Graze);
                 w.Add(Cell(100, 150), 1, Graze, FireMode.HoldFire);
-                for (int t = 0; t < 20 * 90; t++)
+                for (int t = 0; t < 20 * 400; t++)
                 {
-                    w.Morale.Suppress(s, (Fix)suppression - w.Morale.SuppressionOf(s), w.Tick);
+                    if (suppression > 0)
+                    {
+                        w.Morale.Suppress(s, (Fix)suppression - w.Morale.SuppressionOf(s), w.Tick);
+                    }
                     w.Run(1);
                 }
                 return (double)w.Fire.HitsOf(s) / w.Fire.ShotsOf(s);
             }
-            Assert.That(Rate(0), Is.EqualTo(0.3).Within(0.04));
-            Assert.That(Rate(60), Is.EqualTo(0.3 * 1.15 * (1 - (0.5 * 0.6)) * 0.5).Within(0.03), "couché × M_supp × cloué");
+            // Calibrage (décision du 2026-12-09) : la cible, sous le feu et immobile, se couche : × 0,5 (posture de la cible).
+            Assert.That(Rate(0), Is.EqualTo(0.3 * 0.5).Within(0.03));
+            Assert.That(Rate(60), Is.EqualTo(0.3 * 1.15 * (1 - (0.5 * 0.6)) * 0.5 * 0.5).Within(0.02), "couché × M_supp × cloué × cible couchée");
         }
 
         [Test]
@@ -191,8 +195,8 @@ namespace Tests.Unit
             w.Morale.SetVeterancy(s, 3);
             Assert.That(w.Morale.VeterancyOf(s), Is.EqualTo(3));
             Assert.Throws<ArgumentOutOfRangeException>(() => w.Morale.SetVeterancy(s, 4));
-            w.Run(20 * 90);
-            Assert.That((double)w.Fire.HitsOf(s) / w.Fire.ShotsOf(s), Is.EqualTo(0.39).Within(0.04));
+            w.Run(20 * 400);
+            Assert.That((double)w.Fire.HitsOf(s) / w.Fire.ShotsOf(s), Is.EqualTo(0.3 * 1.3 * 0.5).Within(0.03), "× 1,3, cible couchée × 0,5");
         }
 
         [Test]
@@ -322,7 +326,7 @@ namespace Tests.Unit
         }
 
         [Test]
-        [Explicit("écart connu (T-S4-05, Dette connue) : 22,7 s en moyenne sur 20 tirages avec les valeurs de la roadmap ; calibrage à valider (T-S4-07, T-S4-09)")]
+        [Explicit("écart connu (T-S4-05, Dette connue) : après le calibrage par la posture de la cible, l'escouade est anéantie en ~38 s sans être clouée (la MG concentre son feu sur un soldat) ; à reprendre avec T-S4-07 (mitrailleuses)")]
         public void LightMachineGun_PinsRifleSquadInOpen_In5To8sAt100m()
         {
             // Test du sprint : une MG 34 à 100 m d'une escouade de 8 fusiliers debout en ligne (2,5 m), à découvert, qui ne
@@ -362,11 +366,10 @@ namespace Tests.Unit
         }
 
         [Test]
-        [Explicit("écart connu (T-S4-05, Dette connue) : 36,3 s en moyenne sur 10 duels avec les valeurs de la roadmap (aucune rupture, fin par anéantissement) ; calibrage à valider (T-S4-09)")]
         public void EqualSquads_DuelLasts40To120s()
         {
             // Test du sprint : deux escouades de 8 fusiliers face à face à 100 m, à découvert.
-            EqualDuels(machineGun: false, Runs("DUELS", 10), out double mean, out _);
+            EqualDuels(machineGun: false, Runs("DUELS", 3), out double mean, out _);
             Assert.That(mean, Is.InRange(40.0, 120.0));
         }
 

@@ -438,7 +438,7 @@ namespace Sim.Tactical.Combat
             bool moving = _soldiers.VelocityOf(i) != FVec2.Zero;
             CoverLevel cover = Cover == null ? CoverLevel.None : Cover.ProtectionAt(to, from);
             Fix p = Rules.HitChance(weapon, distance, _soldiers.PostureOf(i), moving, _movement.GaitOf(i), cover,
-                Morale == null ? Fix.One : Morale.AccuracyFactor(i));
+                Rules.TargetPostureFactor(_soldiers.PostureOf(target)) * (Morale == null ? Fix.One : Morale.AccuracyFactor(i)));
             FVec2 side = distance > Fix.Zero ? new FVec2(from.Y - to.Y, to.X - from.X) / distance : FVec2.Zero; // unitaire, à gauche du tir
             while (_cooldown[i] <= Fix.Zero && _ammo[i] > 0)
             {
