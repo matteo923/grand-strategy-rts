@@ -9,7 +9,7 @@
   "properties": {
     "suppression": {
       "type": "object", "additionalProperties": false,
-      "required": ["max", "near_miss_radius_m", "miss_spread_m", "hit_weight", "decay_delay_s", "decay_per_s", "decay_per_s_leader", "leader_radius_m", "tense", "pinned", "panic_threshold"],
+      "required": ["max", "near_miss_radius_m", "miss_spread_m", "hit_weight", "decay_delay_s", "decay_per_s", "decay_per_s_leader", "leader_radius_m", "tense", "pinned", "panic_threshold", "squad_pinned_fraction"],
       "properties": {
         "max": {"type": "number", "minimum": 1, "maximum": 1000, "description": "Plafond de la suppression d'un soldat."},
         "near_miss_radius_m": {"type": "number", "minimum": 0.1, "maximum": 50, "description": "Une balle suppressive à moins de cette distance d'un soldat, en m."},
@@ -21,7 +21,8 @@
         "leader_radius_m": {"type": "number", "minimum": 0, "maximum": 100, "description": "Distance du chef qui accélère la décroissance, en m."},
         "tense": {"type": "object", "additionalProperties": false, "required": ["threshold", "hit_factor"], "description": "Seuil (suppression à partir de laquelle l'état s'applique) et multiplicateur de la précision du soldat dans cet état.", "properties": {"threshold": {"type": "number", "minimum": 0, "maximum": 1000}, "hit_factor": {"type": "number", "minimum": 0, "maximum": 1}}},
         "pinned": {"type": "object", "additionalProperties": false, "required": ["threshold", "hit_factor"], "description": "Seuil (suppression à partir de laquelle l'état s'applique) et multiplicateur de la précision du soldat dans cet état.", "properties": {"threshold": {"type": "number", "minimum": 0, "maximum": 1000}, "hit_factor": {"type": "number", "minimum": 0, "maximum": 1}}},
-        "panic_threshold": {"type": "number", "minimum": 0, "maximum": 1000, "description": "Seuil de panique."}
+        "panic_threshold": {"type": "number", "minimum": 0, "maximum": 1000, "description": "Seuil de panique."},
+        "squad_pinned_fraction": {"type": "number", "minimum": 0.01, "maximum": 1, "description": "Escouade clouée quand au moins cette fraction de ses soldats est clouée (ou pire) ou hors de combat."}
       }
     },
     "veterancy_hit": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 10}, "description": "M_vet selon le niveau de vétérance (indice 0 = recrue)."},

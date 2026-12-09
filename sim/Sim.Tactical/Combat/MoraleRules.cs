@@ -17,7 +17,7 @@ namespace Sim.Tactical.Combat
         private static readonly string[] SuppressionKeys =
         {
             "max", "near_miss_radius_m", "miss_spread_m", "hit_weight", "decay_delay_s", "decay_per_s", "decay_per_s_leader",
-            "leader_radius_m", "tense", "pinned", "panic_threshold",
+            "leader_radius_m", "tense", "pinned", "panic_threshold", "squad_pinned_fraction",
         };
 
         private static readonly string[] MoraleKeys =
@@ -58,6 +58,7 @@ namespace Sim.Tactical.Combat
             PinnedThreshold = Number(pinned, "threshold", Fix.Zero, Big);
             _pinnedFactor = Number(pinned, "hit_factor", Fix.Zero, Fix.One);
             PanicThreshold = Number(s, "panic_threshold", Fix.Zero, Big);
+            SquadPinnedFraction = Number(s, "squad_pinned_fraction", Fix.Epsilon, Fix.One);
             if (TenseThreshold > PinnedThreshold || PinnedThreshold > PanicThreshold || PanicThreshold > MaxSuppression)
             {
                 throw s.Error("seuils attendus dans l'ordre : tendu ≤ cloué ≤ panique ≤ max");
@@ -125,6 +126,9 @@ namespace Sim.Tactical.Combat
         public Fix PinnedThreshold { get; }
 
         public Fix PanicThreshold { get; }
+
+        /// <summary>Escouade clouée : au moins cette fraction de ses soldats clouée (ou pire) ou hors de combat (calibrage de T-S4-05).</summary>
+        public Fix SquadPinnedFraction { get; }
 
         public int VeterancyLevels => _veterancy.Length;
 

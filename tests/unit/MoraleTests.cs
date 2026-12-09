@@ -54,6 +54,7 @@ namespace Tests.Unit
             Assert.That(r.LevelOf((Fix)25), Is.EqualTo(SuppressionLevel.Tense));
             Assert.That(r.LevelOf((Fix)50), Is.EqualTo(SuppressionLevel.Pinned));
             Assert.That(r.LevelOf((Fix)80), Is.EqualTo(SuppressionLevel.Panicked));
+            Assert.That(D(r.SquadPinnedFraction), Is.EqualTo(0.5).Within(1e-6), "calibrage : critère d'escouade");
             Assert.That(r.VeterancyLevels, Is.EqualTo(4));
             Assert.That(D(r.VeterancyFactor(0)), Is.EqualTo(1.0).Within(1e-6));
             Assert.That(D(r.VeterancyFactor(3)), Is.EqualTo(1.3).Within(1e-6));
@@ -161,6 +162,28 @@ namespace Tests.Unit
             Assert.That(w.Fire.TargetOf(c), Is.EqualTo(-1));
             Assert.That(w.Movement.HasDestination(c), Is.True, "panique : repli");
             Assert.That(w.Movement.DestinationOf(c), Is.EqualTo(Cell(40, 100)));
+        }
+
+        [Test]
+        public void SquadPinned_WhenHalfPinnedOrOutOfCombat()
+        {
+            // Calibrage (décision du 2026-12-09) : escouade clouée = au moins la moitié de ses soldats clouée ou hors de combat.
+            var w = new World();
+            int[] s = new int[4];
+            for (int k = 0; k < 4; k++)
+            {
+                s[k] = w.Add(Cell(100, 100 + (4 * k)), 0, Kar, FireMode.HoldFire);
+            }
+            w.Run(1);
+            Assert.That(w.Morale.IsSquadPinned(0), Is.False);
+            w.Morale.Suppress(s[0], (Fix)60, w.Tick);
+            w.Morale.Suppress(s[1], (Fix)40, w.Tick);
+            w.Run(1);
+            Assert.That(w.Morale.IsSquadPinned(0), Is.False, "1 cloué sur 4, 1 tendu");
+            w.Morale.Suppress(s[2], (Fix)90, w.Tick);
+            w.Run(1);
+            Assert.That(w.Morale.IsSquadPinned(0), Is.True, "1 cloué et 1 en panique sur 4");
+            Assert.That(w.Morale.IsSquadPinned(1), Is.False, "escouade sans soldat");
         }
 
         [Test]
@@ -326,29 +349,29 @@ namespace Tests.Unit
         }
 
         [Test]
-        [Explicit("écart connu (T-S4-05, Dette connue) : avec la posture de la cible et le balayage (8 m), 29,4 s sur 20 tirages ; clouer 8 soldats demande ≥ 400 points, la MG 34 en produit ~25/s (1,5 par balle) : décision à prendre")]
+        [Explicit("écart connu (T-S4-05, Dette connue) : critère d'escouade (moitié clouée ou hors de combat), posture de la cible et balayage : 12,4 s sur 20 tirages, 15,5 s sur 40 ; à 3 soldats sur 8, 4,3 à 9,9 s selon le nombre de tirages (clouée dans la première bande ou après le rechargement)")]
         public void LightMachineGun_PinsRifleSquadInOpen_In5To8sAt100m()
         {
             // Test du sprint : une MG 34 à 100 m d'une escouade de 8 fusiliers debout en ligne (2,5 m), à découvert, qui ne
-            // riposte pas. Escouade clouée = plus aucun de ses soldats en état de combattre n'est en dessous du seuil cloué.
+            // riposte pas. Escouade clouée = critère d'escouade
+            // (calibrage du 2026-12-09) : au moins la moitié de ses soldats clouée ou hors de combat (Morale.IsSquadPinned).
             int runs = Runs("MG_RUNS", 5);
             double total = 0;
             for (int r = 0; r < runs; r++)
             {
                 var w = new World(seed: 500 + (ulong)r);
                 w.Add(Cell(100, 100), 0, Mg);
-                int[] squad = new int[8];
                 for (int k = 0; k < 8; k++)
                 {
-                    squad[k] = w.Add(new FVec2(Cell(200, 100).X, Cell(200, 100).Y + M((k - 3.5) * 2.5)), 1, Kar, FireMode.HoldFire);
+                    w.Add(new FVec2(Cell(200, 100).X, Cell(200, 100).Y + M((k - 3.5) * 2.5)), 1, Kar, FireMode.HoldFire);
                 }
                 int first = -1, t = 0;
-                for (; t < 20 * 60 && !Pinned(w, squad); t++)
+                for (; t < 20 * 60 && !w.Morale.IsSquadPinned(1); t++)
                 {
                     w.Run(1);
                     first = first < 0 && w.Fire.ShotsOf(0) > 0 ? t : first;
                 }
-                Assert.That(Pinned(w, squad), Is.True, $"tirage {r} : escouade jamais clouée");
+                Assert.That(w.Morale.IsSquadPinned(1), Is.True, $"tirage {r} : escouade jamais clouée");
                 total += (t - first) / 20.0;
             }
             double mean = total / runs;
@@ -491,20 +514,6 @@ namespace Tests.Unit
             }
             Assert.That(nearHit, Is.True, "voisin à 6 m balayé");
             Assert.That(farHit, Is.False, "voisin à 30 m hors du rayon");
-        }
-
-        /// <summary>Plus aucun soldat de l'escouade en état de combattre en dessous du seuil cloué.</summary>
-        private static bool Pinned(World w, int[] squad)
-        {
-            foreach (int s in squad)
-            {
-                SoldierState state = w.Soldiers.StateOf(s);
-                if (state != SoldierState.Dead && state != SoldierState.Wounded && w.Morale.SuppressionLevelOf(s) < SuppressionLevel.Pinned)
-                {
-                    return false;
-                }
-            }
-            return true;
         }
 
         /// <summary>Soldats du camp (= escouade) encore en état de combattre.</summary>

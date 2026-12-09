@@ -715,8 +715,13 @@
   (rayon 12) au lieu de ~38 s, toujours loin de 5 à 8 s ; test toujours `[Explicit]`. Test de démo modifié (règle 8) : les
   soldats couchés sous le feu au lieu d'un soldat tendu (suppression maximale 23,9 en 60 s, répartie par le balayage).
 
+- Critère d'escouade (branche `claude/t-s4-05-critere-escouade`, en avance rapide sur `claude/t-s4-05-balayage`, décision de
+  l'utilisateur) : `suppression.squad_pinned_fraction` de `morale.json` (0,5, `incertain`) et `Morale.IsSquadPinned` : escouade
+  clouée quand au moins la moitié de ses soldats est clouée (ou pire) ou hors de combat. Test `SquadPinned_WhenHalfPinnedOrOutOfCombat`.
+  MG contre 8 fusiliers : 12,4 s (20 tirages), 15,5 s (40) au lieu de 29,4 s ; toujours `[Explicit]`. Essai à 3 sur 8 (0,375) :
+  4,3 s (5 tirages), 7,1 s (20), 9,9 s (40), non retenu : résultat bimodal (clouée dans la première bande ou après le rechargement).
 ## En cours
-- Sprint S4 : T-S4-01 à T-S4-04 dans `main` (PR 31 à 34) ; T-S4-05 dans `main` (PR 35) ; calibrage sur `claude/t-s4-05-calibrage` (PR 36, à fusionner) ; balayage des MG sur `claude/t-s4-05-balayage` (PR 37, à fusionner après la PR 36).
+- Sprint S4 : T-S4-01 à T-S4-04 dans `main` (PR 31 à 34) ; T-S4-05 dans `main` (PR 35) ; calibrage sur `claude/t-s4-05-calibrage` (PR 36, à fusionner) ; balayage des MG sur `claude/t-s4-05-balayage` (PR 37, après la PR 36) ; critère d'escouade sur `claude/t-s4-05-critere-escouade` (PR à ouvrir, après la PR 37).
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
@@ -744,6 +749,7 @@
   cible, létalité plus basse, suppression plus forte, moral plus fragile).
 - (2026-12-09) Calibrage de T-S4-05, suite : balayage des mitrailleuses (choix de l'utilisateur parmi balayage, suppression des
   MG plus forte, critère au niveau de l'escouade).
+- (2026-12-09) Calibrage de T-S4-05, suite : critère « clouée » au niveau de l'escouade (moitié clouée ou hors de combat).
 - (2026-12-09) Dépôt rendu public (minutes GitHub Actions épuisées en privé) ; `main` protégée par une seule règle, le ruleset
   `protection-main` (créé le 2026-12-02, actif depuis le passage en public) : PR obligatoire sans approbation, historique
   linéaire (« Rebase and merge » ou « Squash »), branche à jour avant fusion, contrôles requis `tools/check (build, tests,
@@ -1220,9 +1226,11 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
-- (T-S4-05) **Calibrage de la MG (reste à trancher)** : posture de la cible et balayage (décisions du 2026-12-09) en place ; la
-  MG 34 cloue l'escouade en 29,4 s, pas en 5 à 8 s. Limite arithmétique : clouer 8 soldats à 50 demande ≥ 400 points ; avec
-  1,5 par balle, la MG en produit ~25/s, sur des bandes de 50 coups (3,5 s) suivies de 6 s de rechargement où la suppression
+- (T-S4-05) **Calibrage de la MG (reste à trancher)** : posture de la cible, balayage et critère d'escouade (décisions du 2026-12-09)
+  en place ; la MG 34 cloue la moitié de l'escouade en 12,4 à 15,5 s, pas en 5 à 8 s. Le premier tir de bande (3,5 s) ne suffit
+  pas toujours ; la suppression retombe pendant les 6 s de rechargement. Restent : bandes plus longues et rechargement plus court
+  pour les MG, fraction plus basse (3 sur 8 : 4 à 10 s, instable), ou accepter l'écart jusqu'au banc de duel (T-S4-09). Historique :
+  clouer 8 soldats à 50 demande ≥ 400 points ; avec 1,5 par balle, la MG en produit ~25/s, sur des bandes de 50 coups (3,5 s) suivies de 6 s de rechargement où la suppression
   retombe. Même à 7 par balle : 18,5 s. Pistes : critère « clouée » au niveau de l'escouade (par exemple la moitié clouée ou hors
   de combat), bandes plus longues et rechargement plus court pour les MG, ou suppression bien plus forte. **Couché sous le feu** :
   règle de conception ajoutée au calibrage (soldat immobile, balle proche depuis moins de 2 s), à valider.
@@ -1403,7 +1411,7 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
 
 ## Dette connue
 - (T-S4-05) Critère du sprint non atteint (test `[Explicit]` `LightMachineGun_PinsRifleSquadInOpen_In5To8sAt100m`) :
-  avec le calibrage par la posture de la cible, la MG cloue les 8 fusiliers en 29,4 s (balayage de 8 m compris), au lieu de 5 à 8 s.
+  avec le calibrage par la posture de la cible, la MG cloue la moitié des 8 fusiliers en 12,4 s (20 tirages) à 15,5 s (40), au lieu de 5 à 8 s.
   Le critère des duels égaux (40 à 120 s) est atteint depuis le calibrage. Voir « Décisions à valider » (T-S4-05).
 - (T-S4-04) Plis de terrain non détectés dans le relief ; maisons de `GeneratedMap` sans fenêtres (pas en `BuildingLayer`) ;
   points de couverture hors snapshot (reposés à l'identique par l'appelant). `tools/test-headless.sh` et
