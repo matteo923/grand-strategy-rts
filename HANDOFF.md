@@ -687,6 +687,9 @@
   `claude/*` sont dépassées et peuvent être supprimées.
 
 ## Décisions prises (utilisateur, 2026-12-02)
+- (2026-12-09) Dépôt rendu public (minutes GitHub Actions épuisées en privé) ; `main` protégée : PR obligatoire (sans
+  approbation requise), contrôles requis `tools/check`, `Validation des données et du dépôt`, `Build Unity (batch) et lancement`,
+  `Hash identique sous Windows et Linux` ; règles appliquées aussi aux administrateurs ; ni force-push ni suppression.
 - Protection de `main` non appliquée : GitHub l'exige payante (Pro) pour un dépôt privé. Repoussée ; en
   attendant, discipline manuelle : jamais de push direct sur `main`, une branche et une PR par ticket,
   fusion (« Rebase and merge ») seulement avec les trois contrôles de CI verts.
