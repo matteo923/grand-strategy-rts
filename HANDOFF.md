@@ -645,7 +645,7 @@
     `UnityEngine.Modules` ; à essayer dans l'éditeur.
 
 ## En cours
-- Sprint S4 : T-S4-01 dans `main` (PR 31) ; T-S4-02 sur `claude/t-s4-02-visibilite` (PR à fusionner).
+- Sprint S4 : T-S4-01 dans `main` (PR 31) ; T-S4-02 sur `claude/t-s4-02-visibilite` (PR 32, à fusionner).
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
