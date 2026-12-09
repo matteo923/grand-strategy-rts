@@ -1,0 +1,13 @@
+{
+  "target_update_ticks": 10,
+  "aim_time_s": {"training_0": 1.5, "training_100": 0.5},
+  "default_training": 50,
+  "threat": {"firing_at_us": 2, "switch_factor": 1.5, "min_distance_m": 1, "unarmed_firepower": 1},
+  "hit_posture": {"standing": 1.0, "crouched": 1.05, "prone": 1.15},
+  "hit_moving": {"walk": 0.8, "run": 0.6},
+  "hit_clamp": {"min": 0.02, "max": 0.95},
+  "sector_half_angle_deg": 45,
+  "default_mode": "fire_at_will",
+  "certainty": "incertain",
+  "sources": ["docs/design/roadmap.md (S4, T-S4-03 : score de menace = puissance de feu / distance, prime aux cibles qui nous tirent dessus ; temps de visée de 0,5 à 1,5 s selon l'entraînement ; modes tir à volonté, riposte seulement, ne pas tirer, couvrir un secteur ; formule P_touche : postures couché × 1,15, accroupi × 1,05, debout × 1,0, mouvement × 0,6 course, × 0,8 marche, bornes 0,02 et 0,95)", "valeurs de conception sans source (T-S4-03) : target_update_ticks, default_training, threat.firing_at_us, threat.switch_factor, threat.min_distance_m, threat.unarmed_firepower, sector_half_angle_deg, default_mode"]
+}
