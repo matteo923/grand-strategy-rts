@@ -750,6 +750,7 @@
 - (2026-12-09) Calibrage de T-S4-05, suite : balayage des mitrailleuses (choix de l'utilisateur parmi balayage, suppression des
   MG plus forte, critère au niveau de l'escouade).
 - (2026-12-09) Calibrage de T-S4-05, suite : critère « clouée » au niveau de l'escouade (moitié clouée ou hors de combat).
+- (2026-12-09) Écart du critère MG (12,4-15,5 s au lieu de 5 à 8 s) accepté jusqu'au banc de duel (T-S4-09).
 - (2026-12-09) Dépôt rendu public (minutes GitHub Actions épuisées en privé) ; `main` protégée par une seule règle, le ruleset
   `protection-main` (créé le 2026-12-02, actif depuis le passage en public) : PR obligatoire sans approbation, historique
   linéaire (« Rebase and merge » ou « Squash »), branche à jour avant fusion, contrôles requis `tools/check (build, tests,
@@ -1226,13 +1227,8 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
-- (T-S4-05) **Calibrage de la MG (reste à trancher)** : posture de la cible, balayage et critère d'escouade (décisions du 2026-12-09)
-  en place ; la MG 34 cloue la moitié de l'escouade en 12,4 à 15,5 s, pas en 5 à 8 s. Le premier tir de bande (3,5 s) ne suffit
-  pas toujours ; la suppression retombe pendant les 6 s de rechargement. Restent : bandes plus longues et rechargement plus court
-  pour les MG, fraction plus basse (3 sur 8 : 4 à 10 s, instable), ou accepter l'écart jusqu'au banc de duel (T-S4-09). Historique :
-  clouer 8 soldats à 50 demande ≥ 400 points ; avec 1,5 par balle, la MG en produit ~25/s, sur des bandes de 50 coups (3,5 s) suivies de 6 s de rechargement où la suppression
-  retombe. Même à 7 par balle : 18,5 s. Pistes : critère « clouée » au niveau de l'escouade (par exemple la moitié clouée ou hors
-  de combat), bandes plus longues et rechargement plus court pour les MG, ou suppression bien plus forte. **Couché sous le feu** :
+- (T-S4-05) **Calibrage de la MG** : tranché le 2026-12-09, écart accepté (voir « Dette connue ») ; posture de la cible, balayage
+  et critère d'escouade en place, MG 34 à 12,4-15,5 s au lieu de 5 à 8 s (rechargement de 6 s entre bandes de 50 coups). **Couché sous le feu** :
   règle de conception ajoutée au calibrage (soldat immobile, balle proche depuis moins de 2 s), à valider.
 - (T-S4-05) **Balle proche** : point de passage = la cible si elle touche, sinon la cible décalée latéralement d'un écart
   tiré dans ± 3 m (flux `tir`) ; suppression des soldats adverses (pas de son camp) à moins de 3 m de ce point. **M_supp et
@@ -1412,7 +1408,8 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
 ## Dette connue
 - (T-S4-05) Critère du sprint non atteint (test `[Explicit]` `LightMachineGun_PinsRifleSquadInOpen_In5To8sAt100m`) :
   avec le calibrage par la posture de la cible, la MG cloue la moitié des 8 fusiliers en 12,4 s (20 tirages) à 15,5 s (40), au lieu de 5 à 8 s.
-  Le critère des duels égaux (40 à 120 s) est atteint depuis le calibrage. Voir « Décisions à valider » (T-S4-05).
+  Le critère des duels égaux (40 à 120 s) est atteint depuis le calibrage. Écart accepté par l'utilisateur (2026-12-09)
+  jusqu'au banc de duel (T-S4-09), qui recalibrera les MG (pistes : bandes plus longues, rechargement plus court).
 - (T-S4-04) Plis de terrain non détectés dans le relief ; maisons de `GeneratedMap` sans fenêtres (pas en `BuildingLayer`) ;
   points de couverture hors snapshot (reposés à l'identique par l'appelant). `tools/test-headless.sh` et
   `tools/test-determinisme.sh` lisent le JSON avec `python3` : rouges sur un PC sans Python.
