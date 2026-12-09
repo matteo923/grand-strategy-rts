@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-09, sprint S4 commencé (brief, T-S4-01 Données d'armes)
+# HANDOFF : état au 2026-12-09, sprint S4 en cours (T-S4-01 fusionné, T-S4-02 Visibilité et brouillard)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -625,9 +625,27 @@
     champs, courbes aux distances de la roadmap et décroissantes, plafond à 400 m, valeurs de la roadmap pour le fusil,
     suppression 0,8 / 1,5 / 2,2, interpolation, erreurs de type, de létalité et de courbe).
   - Rien de visible en Play (données seules) : la scène de duel viendra avec le tir (T-S4-03).
+- T-S4-02 Visibilité et brouillard (branche `claude/t-s4-02-visibilite`, depuis `main` à `76cef09`) :
+  - Données `data/base/units/visibility.json` (schéma `visibility.schema.json`, tout `incertain`) : œil 1,6 m debout, 1,0 m
+    accroupi, 0,5 m couché ; vitesse de repérage par distance (4 → 2 → 1 → 0,5 → 0,2 → 0 par seconde à 0, 25, 50, 100, 200,
+    400 m) ; couverture de la cible 1 / 0,6 / 0,35 ; cible qui bouge × 1,5, qui tire × 3 ; observateur qui bouge × 0,75 ;
+    cinq météos ; maintien 3 s ; baisse 0,25 / s ; brouillard 2 m, portée 120 m ; pas de 4 ticks (jauges) et 10 (brouillard).
+  - Code `Sim.Tactical.Vision` : `VisibilityRules`, `Visibility` (jauge par paire de camps opposés, ligne de vue œil à œil
+    par `GridTraversal` en entiers, symétrique ; visible à 1, maintenu 3 s après la perte de vue ; camp par `SetSide`, météo
+    par `SetWeather` ; hash, snapshot), `FogOfWar` (grille de 2 m, rayons de Bresenham par soldat vivant, un « ou » par camp,
+    camps recalculés à des ticks décalés). `InfantrySimulation` : règles de visibilité optionnelles, `Visibility.Step` après
+    le mouvement, `SnapshotVersion` 6.
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/VisibilityTests.cs` (20 : données, erreurs,
+    multiplicateurs, jauge qui monte jusqu'à 1 au rythme de la courbe, distance, cible qui bouge, maintien de 3 s, crête de
+    1,2 m selon les postures, obstacle à la vue, brouillard par camp derrière un mur et au-delà de la portée, indépendance à
+    l'ordre des soldats, snapshot, zéro allocation, branchement dans `InfantrySimulation`). Sabotage (relief ignoré par la
+    ligne de vue) : 3 rouges.
+  - Visible en Play (menu « GSR > Démo jouable ») : escouades 0 et 1 = camp du joueur, 2 et 3 = ennemi ; un ennemi que le
+    joueur ne repère pas est assombri. Éloigner les escouades derrière un relief pour le voir. Compilé hors Unity contre
+    `UnityEngine.Modules` ; à essayer dans l'éditeur.
 
 ## En cours
-- Sprint S4 : T-S4-01 sur `claude/t-s4-01-armes` (PR 31, à fusionner).
+- Sprint S4 : T-S4-01 dans `main` (PR 31) ; T-S4-02 sur `claude/t-s4-02-visibilite` (PR à fusionner).
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
@@ -1121,6 +1139,20 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S4-02) **Hauteurs** : œil accroupi 1,0 m (absent de la roadmap) ; le point visé est l'œil de la cible (même table) ;
+  sol pris à la cellule de chaque soldat. Une cellule `BlockerFlags.Vision` (sans hauteur) coupe toute vue : un soldat en
+  garnison dans l'emprise d'une maison ne voit rien tant que les fenêtres ne comptent pas.
+- (T-S4-02) **Repérage à 360°** (orientation ignorée, pas de champ de vision). **Multiplicateurs** de conception, à caler au
+  banc de duel : courbe de vitesse (portée 400 m), couverture non directionnelle lue à la cellule de la cible (directionnelle
+  avec T-S4-04), « mouvement » = cible qui bouge (× 1,5) et observateur qui bouge (× 0,75) ; posture de la cible sans effet
+  sur la vitesse (seulement par la ligne de vue).
+- (T-S4-02) **Jauge sans vue** : une jauge jamais pleine baisse de 0,25 / s ; une cible repérée reste visible 3 s puis sa
+  jauge retombe à 0. Jauges recalculées toutes les 0,2 s (4 ticks) : maintien à 0,2 s près.
+- (T-S4-02) **Brouillard** : sol vu depuis l'œil, cellule grossière = hauteur de son coin, obstacle si une de ses cellules en
+  a un ; portée 120 m (et non 400 : coût) ; aucune mémoire « exploré » ; deux camps, posés par `Visibility.SetSide` (pas dans
+  `Soldiers`) ; météo = état de `Visibility`, sans commande pour la changer.
+- (T-S4-02) **Taille** : ~1 200 lignes neuves (code 700, tests 350, données 80), au-delà de 800 : deux commits de moins de
+  800 lignes dans la même PR (données, règles et système ; puis tests, branchement, démo et documentation).
 - (T-S4-01) **Armes réelles et nationales** (`weapon.ger.kar98k`, `weapon.usa.m1_garand`, `weapon.sov.ppsh41`,
   `weapon.gbr.bren`…) plutôt que génériques. Calibres, chargeurs et cadences cycliques = fiches techniques usuelles, **non
   sourcées** dans `docs/historical/` : tout est `incertain` (une seule certitude par arme). Valeurs de la roadmap : courbe
@@ -1250,6 +1282,11 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
+- (T-S4-02) Coût de la visibilité en O(paires) : 20 contre 20 à 150 m, 1,1 ms par mise à jour des jauges (tous les 4 ticks)
+  et 3,2 ms par camp pour le brouillard (tous les 10 ticks) en Release, 1,35 ms par tick en moyenne. Pour de grandes
+  batailles : grille spatiale, cadence selon la distance, ligne de vue en Bresenham entier au lieu de `GridTraversal`.
+- (T-S4-02) Carte modifiée en cours de bataille (décor détruit) : `FogOfWar.Refresh()` à appeler, rien ne le fait encore.
+  Brouillard pas dessiné dans la démo (seuls les ennemis non repérés sont assombris) ; sauvegardé en entier dans le snapshot.
 - (T-S3-08) Champ de flux à sources multiples : chaque soldat descend vers la destination la plus proche, pas la sienne ;
   sur la démo sans formation, l'escouade 3 arrive au but de l'escouade 0 puis fait ~60 m de détour (traversée en 415 s).
   Piste : un champ par destination proche, ou des sources pondérées. Escouades formées : traversée lente (388 s pour
@@ -1341,6 +1378,8 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
 
 ## Mesures
+- T-S4-02 : 689 NUnit + 23 FsCheck verts (Debug, 111 s) ; formatage et build `-warnaserror` verts ; `tools/check` arrêté à
+  l'étape `depot` (Python absent de ce PC : étapes Python, déterminisme complet et `perf.py` laissés à la CI).
 - T-S3-08 : 645 NUnit + 23 FsCheck verts (Debug, 97 à 105 s de tests) ; `tools/test-sprint-s3.sh` **vert**, 77 s : 300 soldats
   0,42 à 0,44 ms par tick (Release), chevauchement > 0,3 m au plus 8 ticks, démo traversée en 388 s (formée) et 415 s.
 - Clôture S3 (PC de l'utilisateur, Windows, SDK 11.0.100) : `tools/test-sprint-s3.sh` 82 à 86 s. 300 soldats, simulation
@@ -1445,6 +1484,6 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S4-02 Visibilité et brouillard (ou T-S4-03 Ciblage et tir, qui lit `WeaponDefinition` et apporte la scène de duel
-visible en Play), après fusion de T-S4-01. À l'utilisateur : menu « GSR > Démo jouable », Alt+1 sur une escouade puis
-clic droit loin à l'est : elle doit traverser la carte en formation (T-S3-08, pas encore essayé dans l'éditeur).
+T-S4-03 Ciblage et tir (lit `WeaponDefinition` et `Visibility.Spots` : on ne tire que sur un ennemi repéré ; apporte la
+scène de duel). À l'utilisateur : menu « GSR > Démo jouable », escouades 0-1 contre 2-3 ; éloigner une escouade ennemie
+derrière un relief : elle s'assombrit 3 s après avoir disparu de la vue (T-S4-02, pas encore essayé dans l'éditeur).

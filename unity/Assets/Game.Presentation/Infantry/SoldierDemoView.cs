@@ -7,6 +7,7 @@ using Game.Presentation.Terrain;
 using Sim.Tactical.Debug;
 using Sim.Tactical.Navigation;
 using Sim.Tactical.Units;
+using Sim.Tactical.Vision;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -27,6 +28,8 @@ namespace Game.Presentation.Infantry
     /// Les ordres passent par des <see cref="Command"/> horodatées au tick suivant : rien ici n'écrit l'état de simulation.
     /// Vue des soldats (T-S3-07) : capsules orientées, <see cref="TickClock"/> et <see cref="TickInterpolator"/> (60 images/s
     /// pour 20 ticks/s), <see cref="SoldierAnimator"/> (pas, course penchée, postures en fondu, chute puis corps gris).
+    /// Visibilité (T-S4-02) : la première moitié des escouades est le camp 0 (le joueur), l'autre le camp 1 ; un soldat du
+    /// camp 1 que le camp 0 ne repère pas (jauge non pleine, maintien de 3 s écoulé) est dessiné assombri.
     /// </summary>
     [RequireComponent(typeof(TerrainDemo))]
     public sealed class SoldierDemoView : MonoBehaviour
@@ -39,6 +42,7 @@ namespace Game.Presentation.Infantry
         private const float RayMaxM = 3000f;
         private const int MaxTicksPerFrame = 5;
         private const float PathPieceM = 2f;
+        private const float HiddenBrightness = 0.25f; // présentation : ennemi non repéré
 
         private InfantrySimulation _sim;
         private SimRunner _runner;
@@ -135,11 +139,17 @@ namespace Game.Presentation.Infantry
             _style = Style.Load(reader, Path.Combine(data, "base", "render", "soldier_style.json"));
             string ordersPath = Path.Combine(data, "base", "units", "orders.json");
             OrderRules orders = OrderRules.Load(reader, File.ReadAllText(ordersPath), ordersPath);
+            string visibilityPath = Path.Combine(data, "base", "units", "visibility.json");
+            VisibilityRules visibility = VisibilityRules.Load(reader, File.ReadAllText(visibilityPath), visibilityPath);
             _houses = terrain.Generated.Houses.ToArray();
             _retreat = new FVec2((Fix)(_map.Width / 2), (Fix)(_map.Height / 2));
             _sim = new InfantrySimulation(_map, scene.Layers, terrain.Generated.Woods, rules, setup.Total, navigation, formations,
-                orders, _houses);
+                orders, _houses, visibility);
             setup.Spawn(_sim, _map.Width / 2, _map.Height / 2);
+            for (int i = 0; i < _sim.Soldiers.Count; i++)
+            {
+                _sim.Visibility.SetSide(i, _sim.Soldiers.SquadOf(i) < setup.Squads / 2 ? 0 : 1); // mise en place, comme Spawn
+            }
             _runner = new SimRunner(_sim, new CommandQueue(), SoldierMovement.TicksPerSecond);
             int n = _sim.Soldiers.Count;
             _current = new Vector3[n];
@@ -548,6 +558,10 @@ namespace Game.Presentation.Infantry
                     RgbColor d = _anim.DeadColor;
                     DrawSoldier(i, p, facing, Color.Lerp(squad, new Color32(d.R, d.G, d.B, 255), _animator.FallOf(i)), size);
                     continue;
+                }
+                if (_sim.Visibility.SideOf(i) != 0 && !_sim.Visibility.IsVisibleTo(0, i))
+                {
+                    squad = new Color(squad.r * HiddenBrightness, squad.g * HiddenBrightness, squad.b * HiddenBrightness, squad.a);
                 }
                 DrawSoldier(i, p, facing, _selection.IsSelected(i) ? _style.Selected : squad, size);
                 if (_selection.IsSelected(i) && _sim.Navigation.HasGoal(i))

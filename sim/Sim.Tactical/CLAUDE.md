@@ -1,18 +1,15 @@
 # Sim.Tactical
 
-Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles générales :
-[CLAUDE.md racine](../../CLAUDE.md) ; architecture : chapitre 3 de la [roadmap](../../docs/design/roadmap.md).
+Règles générales : [CLAUDE.md racine](../../CLAUDE.md) ; architecture : chapitre 3 de la [roadmap](../../docs/design/roadmap.md).
 
 ## Rôle
 - Monde RTS : soldats, véhicules, balistique, vision, suppression, appuis, objectifs ; 20 ticks par seconde.
 
 ## Dépendances
-- Autorisées : Core.Math, Core.Data, Core.Sim.
-- Aucune référence Unity (`noEngineReferences: true`) ; aucune dépendance vers une couche supérieure.
+- Autorisées : Core.Math, Core.Data, Core.Sim ; aucune référence Unity (`noEngineReferences: true`) ni vers une couche supérieure.
 
 ## Conventions
-- Espace de noms racine : `Sim.Tactical`.
-- Interdits du `CLAUDE.md` racine (float, double, System.Random, horloge, dictionnaire non trié…).
+- Espace de noms racine : `Sim.Tactical` ; interdits du `CLAUDE.md` racine (float, double, System.Random, horloge, dictionnaire non trié…).
 - Carte (`Map/`, sous-espace `Sim.Tactical.Map`) : `TacticalMap` (T-S2-01), un tableau plat par calque, indexé
   `y * Width + x`, cellule de 1 m ; `height` en centimètres (`int`), `GroundType` et `BlockerFlags` sur un octet,
   humidité sur un octet. Côtés de 512 à 1 024. Valeurs de `GroundType` stables (format `.tmap`) : ajouter à la fin.
@@ -43,8 +40,10 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
   `data/base/units/movement.json` ; rôles dans `data/base/units/roles.json` (rôle d'un soldat = rang du registre). Vitesse
   = base × sol × bois × pente × rôle, lue à la cellule de départ, divisée par `TicksPerSecond` (20). Une cellule
   infranchissable (multiplicateur de sol nul, obstacle au passage des calques dérivés, hors carte) n'est jamais entrée.
-- Armes (`Combat/`, T-S4-01) : `WeaponDefinition` (`data/base/weapons/weapons.json`), `BaseHitChance(d)` interpolée.
-- Boucles chaudes : passer par les `Span` (`Heights`, `Grounds`…), pas par `GetX`/`SetX` qui vérifient les bornes.
+- Armes (`Combat/`, T-S4-01) : `WeaponDefinition` (`data/base/weapons/weapons.json`), `BaseHitChance(d)` interpolée. Boucles
+  chaudes : passer par les `Span` (`Heights`, `Grounds`…), pas par `GetX`/`SetX` qui vérifient les bornes.
+- Vision (`Vision/`, T-S4-02) : `Visibility` (jauge par paire de camps opposés, ligne de vue œil à œil en entiers par
+  `GridTraversal`, maintien), `FogOfWar` (grille grossière, un camp par mise à jour), `data/base/units/visibility.json`.
 - Format de carte (`MapGen/TacticalMapFile`, T-S2-08) : `.tmap` = `TMAP`, longueur, en-tête JSON, bloc binaire
   little-endian (disposition sur la classe). Toute modification de la disposition ou de `GeneratedMap` impose une
   nouvelle `FormatVersion` ; tout changement du générateur change le golden `tests/golden/map_hashes.json` (à expliquer).
@@ -72,7 +71,8 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
   chemins par indice croissant ;
   2) `SquadFormations.Step` (si la simulation a des règles de formation) : chefs, sens de marche et forme effective, puis
   emplacements par indice croissant, puis plafond de vitesse des chefs ; 3) `SoldierMovement.Step` : avance de chaque soldat
-  vivant par indice croissant, puis séparation (poussées sommées en Jacobi, appliquées si la cellule est franchissable).
+  vivant par indice croissant, puis séparation (poussées sommées en Jacobi, appliquées si la cellule est franchissable) ;
+  4) `Visibility.Step` (si règles de visibilité) : jauges, puis brouillard du camp dont c'est le tour.
 
 ## Pièges connus
 - Ordre des systèmes par tick fixe et documenté ; zéro allocation par tick ; budget 8 ms par tick.
