@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "combat.schema.json",
+  "title": "Ciblage et tir (T-S4-03)",
+  "description": "Choix de la cible par score de menace (cadence de l'arme de la cible divisée par la distance, multipliée par firing_at_us si la cible vise notre escouade ; on ne change de cible que pour un score switch_factor fois plus grand), temps de visée interpolé selon l'entraînement (0 à 100), probabilité de toucher = P_base(d) de l'arme × posture du tireur × mouvement du tireur, bornée par hit_clamp. Modes de tir : fire_at_will, return_fire, hold_fire, cover_sector (± sector_half_angle_deg autour de la direction donnée). Valeurs de conception : certainty incertain (ADR-004).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["target_update_ticks", "aim_time_s", "default_training", "threat", "hit_posture", "hit_moving", "hit_clamp", "sector_half_angle_deg", "default_mode", "certainty", "sources"],
+  "properties": {
+    "target_update_ticks": {"type": "integer", "minimum": 1, "maximum": 100, "description": "Choix de la cible réévalué tous les target_update_ticks ticks (20 ticks/s)."},
+    "aim_time_s": {
+      "type": "object", "additionalProperties": false, "required": ["training_0", "training_100"],
+      "description": "Temps de visée après un changement de cible, en s, pour un entraînement de 0 et de 100 (interpolé entre les deux).",
+      "properties": {"training_0": {"type": "number", "minimum": 0, "maximum": 30}, "training_100": {"type": "number", "minimum": 0, "maximum": 30}}
+    },
+    "default_training": {"type": "integer", "minimum": 0, "maximum": 100, "description": "Entraînement d'un soldat tant qu'aucun n'est fixé."},
+    "threat": {
+      "type": "object", "additionalProperties": false, "required": ["firing_at_us", "switch_factor", "min_distance_m", "unarmed_firepower"],
+      "description": "Score de menace d'une cible.",
+      "properties": {
+        "firing_at_us": {"type": "number", "minimum": 1, "maximum": 100, "description": "Multiplicateur si la cible vise un soldat de notre escouade."},
+        "switch_factor": {"type": "number", "minimum": 1, "maximum": 100, "description": "Une nouvelle cible doit avoir un score au moins switch_factor fois celui de la cible actuelle."},
+        "min_distance_m": {"type": "number", "minimum": 0.01, "maximum": 100, "description": "Distance plancher du score, en m."},
+        "unarmed_firepower": {"type": "number", "minimum": 0, "maximum": 10000, "description": "Puissance de feu d'une cible sans arme, en coups par minute."}
+      }
+    },
+    "hit_posture": {
+      "type": "object", "additionalProperties": false, "required": ["standing", "crouched", "prone"],
+      "description": "Multiplicateur de la probabilité de toucher selon la posture du tireur.",
+      "properties": {"standing": {"type": "number", "minimum": 0, "maximum": 10}, "crouched": {"type": "number", "minimum": 0, "maximum": 10}, "prone": {"type": "number", "minimum": 0, "maximum": 10}}
+    },
+    "hit_moving": {
+      "type": "object", "additionalProperties": false, "required": ["walk", "run"],
+      "description": "Multiplicateur de la probabilité de toucher si le tireur bouge, selon son allure.",
+      "properties": {"walk": {"type": "number", "minimum": 0, "maximum": 10}, "run": {"type": "number", "minimum": 0, "maximum": 10}}
+    },
+    "hit_clamp": {
+      "type": "object", "additionalProperties": false, "required": ["min", "max"],
+      "description": "Bornes de la probabilité de toucher.",
+      "properties": {"min": {"type": "number", "minimum": 0, "maximum": 1}, "max": {"type": "number", "minimum": 0, "maximum": 1}}
+    },
+    "sector_half_angle_deg": {"type": "number", "minimum": 1, "maximum": 180, "description": "Demi-angle du secteur couvert (mode cover_sector), en degrés."},
+    "default_mode": {"enum": ["fire_at_will", "return_fire", "hold_fire"], "description": "Mode de tir d'un soldat au départ (cover_sector exige une direction, donnée par commande)."},
+    "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+    "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
+  }
+}

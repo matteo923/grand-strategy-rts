@@ -1,0 +1,445 @@
+using System;
+using System.IO;
+using Core.Data;
+using Core.Math;
+using Core.Sim;
+using Sim.Tactical.Units;
+using Sim.Tactical.Vision;
+
+namespace Sim.Tactical.Combat
+{
+    /// <summary>
+    /// Ciblage et tir (T-S4-03). Par soldat : arme (rang dans le registre, −1 sans arme), entraînement (0 à 100), mode de
+    /// tir (<see cref="FireMode"/>, secteur), cible, visée restante, délai avant le coup suivant, munitions du chargeur,
+    /// rechargement, compteurs de coups et de touches, dernier coup (tick, cible : traceurs de la vue).
+    /// <para>
+    /// Cible possible : soldat vivant non blessé d'un autre camp, repéré par notre camp (<see cref="Visibility.IsVisibleTo"/>),
+    /// à une distance où l'arme a une chance de toucher, en ligne de vue (vérifiée au choix de la cible), filtrée par le
+    /// mode. Score = <see cref="CombatRules.Threat"/> (cadence de son arme / distance, prime si elle vise notre escouade).
+    /// Tous les <see cref="CombatRules.TargetUpdateTicks"/> ticks, le meilleur score est choisi ; la cible actuelle n'est
+    /// quittée que pour un score <see cref="CombatRules.SwitchFactor"/> fois plus grand. Une nouvelle cible coûte
+    /// <see cref="CombatRules.AimTicks"/> ticks de visée (état <see cref="SoldierState.Aiming"/>), puis le soldat tire à la
+    /// cadence de son arme (état <see cref="SoldierState.Firing"/>) ; chargeur vide : rechargement (état
+    /// <see cref="SoldierState.Reloading"/>).
+    /// </para>
+    /// <para>
+    /// Un tick (<see cref="Step"/>) : tirs de chaque soldat par indice croissant (tirages sur le flux PCG32 <c>tir</c> : touche
+    /// selon <see cref="CombatRules.HitChance"/>, puis effet selon la létalité de l'arme), effets retenus par cible (le pire),
+    /// puis appliqués : tué (mort), blessure grave (état <see cref="SoldierState.Wounded"/>, hors de combat), blessure légère
+    /// (sans effet avant T-S4-06). Tous tirent donc sur l'état du début du tick. Aucune allocation par tick.
+    /// </para>
+    /// </summary>
+    public sealed class FireControl
+    {
+        /// <summary>Type de la commande « mode de tir » : A = uid, B et C = point du secteur (brut), D = <see cref="FireMode"/>.</summary>
+        public const int OrderType = 8;
+
+        private const byte NoHit = 0, Light = 1, Severe = 2, Kill = 3;
+
+        private readonly Soldiers _soldiers;
+        private readonly SoldierMovement _movement;
+        private readonly Visibility _visibility;
+        private readonly DataRegistry<WeaponDefinition> _weapons;
+        private readonly Pcg32 _rng;
+        private readonly int[] _weapon;
+        private readonly int[] _training;
+        private readonly FireMode[] _mode;
+        private readonly FVec2[] _sector;
+        private readonly int[] _target;
+        private readonly int[] _aim;
+        private readonly Fix[] _cooldown;
+        private readonly int[] _ammo;
+        private readonly int[] _reload;
+        private readonly int[] _shots;
+        private readonly int[] _hits;
+        private readonly long[] _lastShotTick;
+        private readonly int[] _lastShotTarget;
+        private readonly byte[] _incoming; // effet le plus grave reçu pendant le tick (dérivé, remis à zéro)
+
+        public FireControl(Soldiers soldiers, SoldierMovement movement, Visibility visibility, CombatRules rules,
+            DataRegistry<WeaponDefinition> weapons, ulong seed)
+        {
+            _soldiers = soldiers ?? throw new ArgumentNullException(nameof(soldiers));
+            _movement = movement ?? throw new ArgumentNullException(nameof(movement));
+            _visibility = visibility ?? throw new ArgumentNullException(nameof(visibility));
+            Rules = rules ?? throw new ArgumentNullException(nameof(rules));
+            _weapons = weapons ?? throw new ArgumentNullException(nameof(weapons));
+            _rng = Pcg32.ForStream(seed, "tir");
+            int capacity = soldiers.Capacity;
+            _weapon = new int[capacity];
+            _training = new int[capacity];
+            _mode = new FireMode[capacity];
+            _sector = new FVec2[capacity];
+            _target = new int[capacity];
+            _aim = new int[capacity];
+            _cooldown = new Fix[capacity];
+            _ammo = new int[capacity];
+            _reload = new int[capacity];
+            _shots = new int[capacity];
+            _hits = new int[capacity];
+            _lastShotTick = new long[capacity];
+            _lastShotTarget = new int[capacity];
+            _incoming = new byte[capacity];
+            for (int i = 0; i < capacity; i++)
+            {
+                _weapon[i] = _target[i] = _lastShotTarget[i] = -1;
+                _lastShotTick[i] = -1;
+                _training[i] = rules.DefaultTraining;
+                _mode[i] = rules.DefaultMode;
+            }
+        }
+
+        public CombatRules Rules { get; }
+
+        public int WeaponOf(int soldier) => _weapon[Check(soldier)];
+
+        public int TrainingOf(int soldier) => _training[Check(soldier)];
+
+        public FireMode ModeOf(int soldier) => _mode[Check(soldier)];
+
+        /// <summary>Cible du soldat, ou −1.</summary>
+        public int TargetOf(int soldier) => _target[Check(soldier)];
+
+        public int AmmoOf(int soldier) => _ammo[Check(soldier)];
+
+        /// <summary>Coups tirés depuis le début de la bataille.</summary>
+        public int ShotsOf(int soldier) => _shots[Check(soldier)];
+
+        /// <summary>Coups au but depuis le début de la bataille.</summary>
+        public int HitsOf(int soldier) => _hits[Check(soldier)];
+
+        /// <summary>Tick du dernier coup tiré, ou −1.</summary>
+        public long LastShotTickOf(int soldier) => _lastShotTick[Check(soldier)];
+
+        /// <summary>Cible du dernier coup tiré, ou −1.</summary>
+        public int LastShotTargetOf(int soldier) => _lastShotTarget[Check(soldier)];
+
+        /// <summary>Arme (rang dans le registre, −1 : aucune) ; chargeur plein, rechargement et cible annulés.</summary>
+        public void SetWeapon(int soldier, int weapon)
+        {
+            if (weapon < -1 || weapon >= _weapons.Count)
+            {
+                throw new ArgumentOutOfRangeException(nameof(weapon), weapon, $"{_weapons.Count} armes");
+            }
+            _weapon[Check(soldier)] = weapon;
+            _ammo[soldier] = weapon < 0 ? 0 : _weapons[weapon].Magazine;
+            _reload[soldier] = 0;
+            _cooldown[soldier] = Fix.Zero;
+            _target[soldier] = -1;
+        }
+
+        public void SetTraining(int soldier, int training)
+        {
+            if ((uint)training > 100)
+            {
+                throw new ArgumentOutOfRangeException(nameof(training), training, "entraînement de 0 à 100");
+            }
+            _training[Check(soldier)] = training;
+        }
+
+        /// <summary>Mode de tir ; <paramref name="sectorPoint"/> (point de la carte) ne sert qu'à <see cref="FireMode.CoverSector"/>.</summary>
+        public void SetMode(int soldier, FireMode mode, FVec2 sectorPoint)
+        {
+            if ((byte)mode > (byte)FireMode.CoverSector)
+            {
+                throw new ArgumentOutOfRangeException(nameof(mode), mode, "mode inconnu");
+            }
+            _mode[Check(soldier)] = mode;
+            _sector[soldier] = mode == FireMode.CoverSector ? sectorPoint : FVec2.Zero;
+        }
+
+        /// <summary>Commande « mode de tir » horodatée.</summary>
+        public static Command Order(long tick, int player, int sequence, int soldierUid, FireMode mode, FVec2 sectorPoint) =>
+            new Command(tick, player, sequence, OrderType, soldierUid, sectorPoint.X.Raw, sectorPoint.Y.Raw, (long)mode);
+
+        /// <summary>Applique une commande « mode de tir » ; une commande d'un autre type, invalide ou pour un mort est ignorée.</summary>
+        public void Apply(in Command command)
+        {
+            if (command.Type != OrderType || command.A <= 0 || command.A > int.MaxValue || command.D < 0
+                || command.D > (long)FireMode.CoverSector)
+            {
+                return;
+            }
+            int soldier = _soldiers.IndexOf((int)command.A);
+            if (soldier >= 0 && !_soldiers.IsDead(soldier))
+            {
+                SetMode(soldier, (FireMode)command.D, new FVec2(Fix.FromRaw(command.B), Fix.FromRaw(command.C)));
+            }
+        }
+
+        /// <summary>Un tick : cibles (si <paramref name="tick"/> est multiple du pas), visée, tirs, puis effets des coups.</summary>
+        public void Step(long tick)
+        {
+            int n = _soldiers.Count;
+            bool choose = tick % Rules.TargetUpdateTicks == 0;
+            for (int i = 0; i < n; i++)
+            {
+                SoldierState state = _soldiers.StateOf(i);
+                if (state == SoldierState.Dead || state == SoldierState.Wounded || _weapon[i] < 0)
+                {
+                    _target[i] = -1;
+                    continue;
+                }
+                WeaponDefinition weapon = _weapons[_weapon[i]];
+                if (_reload[i] > 0 && --_reload[i] == 0)
+                {
+                    _ammo[i] = weapon.Magazine;
+                }
+                bool acquired = UpdateTarget(i, weapon, choose);
+                int target = _target[i];
+                if (target >= 0 && !acquired && _aim[i] > 0)
+                {
+                    _aim[i]--;
+                }
+                bool ready = target >= 0 && _aim[i] == 0 && _reload[i] == 0;
+                if (ready)
+                {
+                    Fire(i, target, weapon, tick);
+                }
+                // Délai fractionnaire reporté d'un coup à l'autre tant que le soldat tire ; remis à zéro sinon.
+                _cooldown[i] -= Fix.One;
+                if (!ready && _cooldown[i] < Fix.Zero)
+                {
+                    _cooldown[i] = Fix.Zero;
+                }
+                SetState(i, state, target);
+            }
+            for (int i = 0; i < n; i++)
+            {
+                byte effect = _incoming[i];
+                _incoming[i] = NoHit;
+                if (effect == Kill)
+                {
+                    _soldiers.ApplyDamage(i, _soldiers.HitPointsOf(i));
+                    _target[i] = -1;
+                }
+                else if (effect == Severe && !_soldiers.IsDead(i))
+                {
+                    _soldiers.SetState(i, SoldierState.Wounded);
+                    _target[i] = -1;
+                }
+            }
+        }
+
+        public void WriteHash(StateHasher hasher)
+        {
+            Pcg32State rng = _rng.Save();
+            hasher.Write(rng.State);
+            hasher.Write(rng.Increment);
+            int n = _soldiers.Count;
+            hasher.Write(n);
+            for (int i = 0; i < n; i++)
+            {
+                hasher.Write(_weapon[i]);
+                hasher.Write(_training[i]);
+                hasher.Write((byte)_mode[i]);
+                hasher.Write(_sector[i].X);
+                hasher.Write(_sector[i].Y);
+                hasher.Write(_target[i]);
+                hasher.Write(_aim[i]);
+                hasher.Write(_cooldown[i]);
+                hasher.Write(_ammo[i]);
+                hasher.Write(_reload[i]);
+                hasher.Write(_shots[i]);
+                hasher.Write(_hits[i]);
+                hasher.Write(_lastShotTick[i]);
+                hasher.Write(_lastShotTarget[i]);
+            }
+        }
+
+        public void Save(SnapshotWriter writer)
+        {
+            writer.WritePcg32(_rng.Save());
+            int n = _soldiers.Count;
+            writer.WriteCount(n);
+            for (int i = 0; i < n; i++)
+            {
+                writer.WriteInt32(_weapon[i]);
+                writer.WriteInt32(_training[i]);
+                writer.WriteByte((byte)_mode[i]);
+                writer.WriteFix(_sector[i].X);
+                writer.WriteFix(_sector[i].Y);
+                writer.WriteInt32(_target[i]);
+                writer.WriteInt32(_aim[i]);
+                writer.WriteFix(_cooldown[i]);
+                writer.WriteInt32(_ammo[i]);
+                writer.WriteInt32(_reload[i]);
+                writer.WriteInt32(_shots[i]);
+                writer.WriteInt32(_hits[i]);
+                writer.WriteInt64(_lastShotTick[i]);
+                writer.WriteInt32(_lastShotTarget[i]);
+            }
+        }
+
+        /// <summary>Relit ce qu'a écrit <see cref="Save"/>, pour les mêmes soldats ; invariant violé : <see cref="InvalidDataException"/>.</summary>
+        public void Load(SnapshotReader reader)
+        {
+            _rng.Restore(reader.ReadPcg32());
+            int n = reader.ReadCount(4);
+            if (n != _soldiers.Count)
+            {
+                throw new InvalidDataException($"tir : {n} soldats, {_soldiers.Count} attendus");
+            }
+            for (int i = 0; i < n; i++)
+            {
+                _weapon[i] = reader.ReadInt32();
+                _training[i] = reader.ReadInt32();
+                _mode[i] = (FireMode)reader.ReadByte();
+                _sector[i] = new FVec2(reader.ReadFix(), reader.ReadFix());
+                _target[i] = reader.ReadInt32();
+                _aim[i] = reader.ReadInt32();
+                _cooldown[i] = reader.ReadFix();
+                _ammo[i] = reader.ReadInt32();
+                _reload[i] = reader.ReadInt32();
+                _shots[i] = reader.ReadInt32();
+                _hits[i] = reader.ReadInt32();
+                _lastShotTick[i] = reader.ReadInt64();
+                _lastShotTarget[i] = reader.ReadInt32();
+                if (_weapon[i] < -1 || _weapon[i] >= _weapons.Count || (uint)_training[i] > 100
+                    || (byte)_mode[i] > (byte)FireMode.CoverSector || _target[i] < -1 || _target[i] >= n || _aim[i] < 0
+                    || _cooldown[i] <= -Fix.One || _ammo[i] < 0 || _reload[i] < 0 || _shots[i] < 0 || _hits[i] < 0
+                    || _hits[i] > _shots[i] || _lastShotTarget[i] < -1 || _lastShotTarget[i] >= n)
+                {
+                    throw new InvalidDataException($"tir : enregistrement {i} invalide");
+                }
+            }
+        }
+
+        /// <summary>Garde, change ou perd la cible ; vrai si une nouvelle cible vient d'être prise (visée qui commence).</summary>
+        private bool UpdateTarget(int i, WeaponDefinition weapon, bool choose)
+        {
+            int current = _target[i];
+            if (_mode[i] == FireMode.HoldFire)
+            {
+                _target[i] = -1;
+                return false;
+            }
+            Fix currentScore = Fix.Zero;
+            bool valid = current >= 0 && Candidate(i, current, weapon, out currentScore) && (!choose || _visibility.HasLineOfSight(i, current));
+            if (!choose)
+            {
+                if (!valid)
+                {
+                    _target[i] = -1;
+                }
+                return false;
+            }
+            int best = -1;
+            Fix bestScore = Fix.Zero;
+            int n = _soldiers.Count;
+            for (int j = 0; j < n; j++)
+            {
+                if (j != current && Candidate(i, j, weapon, out Fix score) && (best < 0 || score > bestScore)
+                    && _visibility.HasLineOfSight(i, j))
+                {
+                    best = j;
+                    bestScore = score;
+                }
+            }
+            if (valid && (best < 0 || bestScore < currentScore * Rules.SwitchFactor))
+            {
+                return false;
+            }
+            _target[i] = best;
+            if (best < 0)
+            {
+                return false;
+            }
+            _aim[i] = Rules.AimTicks(_training[i]);
+            return true;
+        }
+
+        /// <summary>Vrai si <paramref name="j"/> est une cible possible de <paramref name="i"/> (hors ligne de vue) ; rend son score.</summary>
+        private bool Candidate(int i, int j, WeaponDefinition weapon, out Fix score)
+        {
+            score = Fix.Zero;
+            SoldierState state = _soldiers.StateOf(j);
+            if (state == SoldierState.Dead || state == SoldierState.Wounded || _visibility.SideOf(j) == _visibility.SideOf(i)
+                || !_visibility.IsVisibleTo(_visibility.SideOf(i), j))
+            {
+                return false;
+            }
+            FVec2 to = _soldiers.PositionOf(j) - _soldiers.PositionOf(i);
+            Fix distance = to.Length;
+            if (weapon.BaseHitChance(distance) <= Fix.Zero)
+            {
+                return false;
+            }
+            int aimedAt = _target[j];
+            bool firingAtUs = aimedAt >= 0 && _soldiers.SquadOf(aimedAt) == _soldiers.SquadOf(i)
+                && _visibility.SideOf(aimedAt) == _visibility.SideOf(i);
+            if (_mode[i] == FireMode.ReturnFire && !firingAtUs)
+            {
+                return false;
+            }
+            if (_mode[i] == FireMode.CoverSector)
+            {
+                FVec2 direction = _sector[i] - _soldiers.PositionOf(i);
+                if (FVec2.Dot(direction, to) < Rules.SectorCos * direction.Length * distance)
+                {
+                    return false;
+                }
+            }
+            Fix firepower = _weapon[j] < 0 ? Rules.UnarmedFirepower : (Fix)_weapons[_weapon[j]].RateRpm;
+            score = Rules.Threat(firepower, distance, firingAtUs);
+            return true;
+        }
+
+        /// <summary>Tire les coups dus ce tick (cadence, munitions) ; chaque coup tire « touche » puis l'effet.</summary>
+        private void Fire(int i, int target, WeaponDefinition weapon, long tick)
+        {
+            Fix interval = (Fix)(SoldierMovement.TicksPerSecond * 60) / (Fix)weapon.RateRpm;
+            FVec2 from = _soldiers.PositionOf(i);
+            FVec2 to = _soldiers.PositionOf(target);
+            Fix distance = (to - from).Length;
+            bool moving = _soldiers.VelocityOf(i) != FVec2.Zero;
+            Fix p = Rules.HitChance(weapon, distance, _soldiers.PostureOf(i), moving, _movement.GaitOf(i));
+            while (_cooldown[i] <= Fix.Zero && _ammo[i] > 0)
+            {
+                _cooldown[i] += interval;
+                _ammo[i]--;
+                _shots[i]++;
+                _lastShotTick[i] = tick;
+                _lastShotTarget[i] = target;
+                if (_rng.NextFix() < p)
+                {
+                    _hits[i]++;
+                    Fix roll = _rng.NextFix();
+                    byte effect = roll < weapon.Kill ? Kill : roll < weapon.Kill + weapon.Severe ? Severe : Light;
+                    _incoming[target] = Math.Max(_incoming[target], effect);
+                }
+            }
+            if (_ammo[i] == 0)
+            {
+                _reload[i] = Math.Max(1, (int)(weapon.ReloadSeconds * (Fix)SoldierMovement.TicksPerSecond));
+            }
+            if (!moving && to != from)
+            {
+                Fix angle = FixMath.Atan2(to.Y - from.Y, to.X - from.X);
+                _soldiers.SetFacing(i, angle < Fix.Zero ? angle + Fix.TwoPi : angle >= Fix.TwoPi ? Fix.Zero : angle);
+            }
+        }
+
+        /// <summary>État affiché : rechargement, visée ou tir selon la cible ; sinon retour à inactif ou en marche.</summary>
+        private void SetState(int i, SoldierState state, int target)
+        {
+            SoldierState next = _reload[i] > 0 ? SoldierState.Reloading
+                : target >= 0 ? (_aim[i] > 0 ? SoldierState.Aiming : SoldierState.Firing)
+                : state == SoldierState.Aiming || state == SoldierState.Firing || state == SoldierState.Reloading
+                    ? (_soldiers.VelocityOf(i) != FVec2.Zero ? SoldierState.Moving : SoldierState.Idle) : state;
+            if (next != state)
+            {
+                _soldiers.SetState(i, next);
+            }
+        }
+
+        private int Check(int soldier)
+        {
+            if ((uint)soldier >= (uint)_soldiers.Count)
+            {
+                throw new ArgumentOutOfRangeException(nameof(soldier), soldier, $"soldat inconnu ({_soldiers.Count} présents)");
+            }
+            return soldier;
+        }
+    }
+}
