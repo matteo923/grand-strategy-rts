@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "morale.schema.json",
+  "title": "Suppression, moral et vétérance (T-S4-05)",
+  "description": "Suppression de 0 à max par soldat : chaque balle passe près de sa cible (sur la cible si elle touche, sinon à un écart latéral tiré dans ± miss_spread_m) et ajoute à chaque soldat adverse à moins de near_miss_radius_m la suppression de l'arme × (1 − d / near_miss_radius_m) ; décroissance après decay_delay_s sans balle proche, plus rapide si le chef de l'escouade est à moins de leader_radius_m. Seuils : tendu, cloué (couché, rampe seulement), panique (ne tire plus, se replie). Précision du tireur × (1 − hit_weight × suppression / max) × facteur du seuil × veterancy_hit[niveau]. Moral de 0 à max par escouade : pertes plafonnées à max_loss_per_s par seconde, récupération hors du feu, seuils ébranlé (refuse d'avancer), rupture (repli au point de ralliement), reddition si encerclé. Valeurs : certainty incertain (ADR-004).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["suppression", "veterancy_hit", "morale", "certainty", "sources"],
+  "properties": {
+    "suppression": {
+      "type": "object", "additionalProperties": false,
+      "required": ["max", "near_miss_radius_m", "miss_spread_m", "hit_weight", "decay_delay_s", "decay_per_s", "decay_per_s_leader", "leader_radius_m", "tense", "pinned", "panic_threshold"],
+      "properties": {
+        "max": {"type": "number", "minimum": 1, "maximum": 1000, "description": "Plafond de la suppression d'un soldat."},
+        "near_miss_radius_m": {"type": "number", "minimum": 0.1, "maximum": 50, "description": "Une balle suppressive à moins de cette distance d'un soldat, en m."},
+        "miss_spread_m": {"type": "number", "minimum": 0, "maximum": 50, "description": "Écart latéral maximal d'une balle manquée par rapport à sa cible, en m."},
+        "hit_weight": {"type": "number", "minimum": 0, "maximum": 1, "description": "M_supp = 1 − hit_weight × suppression / max."},
+        "decay_delay_s": {"type": "number", "minimum": 0, "maximum": 60, "description": "Délai sans balle proche avant la décroissance, en s."},
+        "decay_per_s": {"type": "number", "minimum": 0.1, "maximum": 1000, "description": "Décroissance par seconde."},
+        "decay_per_s_leader": {"type": "number", "minimum": 0.1, "maximum": 1000, "description": "Décroissance par seconde si le chef est proche."},
+        "leader_radius_m": {"type": "number", "minimum": 0, "maximum": 100, "description": "Distance du chef qui accélère la décroissance, en m."},
+        "tense": {"type": "object", "additionalProperties": false, "required": ["threshold", "hit_factor"], "description": "Seuil (suppression à partir de laquelle l'état s'applique) et multiplicateur de la précision du soldat dans cet état.", "properties": {"threshold": {"type": "number", "minimum": 0, "maximum": 1000}, "hit_factor": {"type": "number", "minimum": 0, "maximum": 1}}},
+        "pinned": {"type": "object", "additionalProperties": false, "required": ["threshold", "hit_factor"], "description": "Seuil (suppression à partir de laquelle l'état s'applique) et multiplicateur de la précision du soldat dans cet état.", "properties": {"threshold": {"type": "number", "minimum": 0, "maximum": 1000}, "hit_factor": {"type": "number", "minimum": 0, "maximum": 1}}},
+        "panic_threshold": {"type": "number", "minimum": 0, "maximum": 1000, "description": "Seuil de panique."}
+      }
+    },
+    "veterancy_hit": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 10}, "description": "M_vet selon le niveau de vétérance (indice 0 = recrue)."},
+    "morale": {
+      "type": "object", "additionalProperties": false,
+      "required": ["max", "soldier_killed", "leader_killed", "wounded", "explosion", "max_loss_per_s", "out_of_fire_s", "recovery_per_s", "recovery_leader_per_s", "shaken", "broken", "surrender", "surround_radius_m", "surround_quadrants"],
+      "properties": {
+        "max": {"type": "number", "minimum": 1, "maximum": 1000, "description": "Moral maximal, et de départ."},
+        "soldier_killed": {"type": "number", "minimum": 0, "maximum": 1000, "description": "Perte à la mort d'un soldat de l'escouade."},
+        "leader_killed": {"type": "number", "minimum": 0, "maximum": 1000, "description": "Perte à la mort du chef (au lieu de soldier_killed)."},
+        "wounded": {"type": "number", "minimum": 0, "maximum": 1000, "description": "Perte par blessure, légère ou grave."},
+        "explosion": {"type": "number", "minimum": 0, "maximum": 1000, "description": "Perte par explosion proche."},
+        "max_loss_per_s": {"type": "number", "minimum": 0, "maximum": 1000, "description": "Perte maximale par seconde (contre l'avalanche)."},
+        "out_of_fire_s": {"type": "number", "minimum": 0, "maximum": 60, "description": "L'escouade est hors du feu après ce délai sans balle proche ni perte, en s."},
+        "recovery_per_s": {"type": "number", "minimum": 0, "maximum": 1000, "description": "Récupération par seconde hors du feu."},
+        "recovery_leader_per_s": {"type": "number", "minimum": 0, "maximum": 1000, "description": "Récupération supplémentaire si le chef est en état de commander."},
+        "shaken": {"type": "number", "minimum": 0, "maximum": 1000, "description": "Au plus ce moral : ébranlée, refuse d'avancer."},
+        "broken": {"type": "number", "minimum": 0, "maximum": 1000, "description": "Au plus ce moral : rupture, repli au point de ralliement."},
+        "surrender": {"type": "number", "minimum": 0, "maximum": 1000, "description": "Au plus ce moral et encerclée : reddition."},
+        "surround_radius_m": {"type": "number", "minimum": 1, "maximum": 1000, "description": "Rayon autour du chef où l'on compte les ennemis repérés, en m."},
+        "surround_quadrants": {"type": "integer", "minimum": 1, "maximum": 4, "description": "Quadrants occupés par l'ennemi pour être encerclé."}
+      }
+    },
+    "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+    "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
+  }
+}

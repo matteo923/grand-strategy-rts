@@ -151,9 +151,13 @@ namespace Sim.Tactical.Combat
 
         /// <summary>
         /// <c>P_touche</c> = clamp(P_base(d) × posture du tireur × mouvement du tireur × M_couv, min, max), <paramref name="cover"/> =
-        /// couverture de la cible face au tireur (<see cref="CoverPoints.ProtectionAt"/>). Suppression et vétérance : T-S4-05.
+        /// couverture de la cible face au tireur (<see cref="CoverPoints.ProtectionAt"/>).
         /// </summary>
-        public Fix HitChance(WeaponDefinition weapon, Fix distanceM, Posture posture, bool moving, Gait gait, CoverLevel cover = CoverLevel.None)
+        public Fix HitChance(WeaponDefinition weapon, Fix distanceM, Posture posture, bool moving, Gait gait, CoverLevel cover = CoverLevel.None) =>
+            HitChance(weapon, distanceM, posture, moving, gait, cover, Fix.One);
+
+        /// <summary>Comme ci-dessus, × <paramref name="shooterFactor"/> avant les bornes (T-S4-05 : <c>M_supp</c>, seuil, <c>M_vet</c> ; <see cref="Morale.AccuracyFactor"/>).</summary>
+        public Fix HitChance(WeaponDefinition weapon, Fix distanceM, Posture posture, bool moving, Gait gait, CoverLevel cover, Fix shooterFactor)
         {
             if (weapon == null)
             {
@@ -164,7 +168,7 @@ namespace Sim.Tactical.Combat
             {
                 p *= _moving[(int)gait];
             }
-            p *= _cover[(int)cover];
+            p *= _cover[(int)cover] * shooterFactor;
             return Fix.Min(MaxHit, Fix.Max(MinHit, p));
         }
 

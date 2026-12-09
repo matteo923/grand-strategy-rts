@@ -32,11 +32,13 @@ namespace Sim.Tactical.Units
     /// passent en premier ; <see cref="FireControl.Step"/> (cibles, visée, tirs, effets) après la visibilité. Points de couverture
     /// optionnels (T-S4-04, <see cref="FireControl.Cover"/>) : fixés à la construction, hors snapshot (l'appelant les repose à
     /// l'identique), leur état (niveaux après destruction) dans le hash.
+    /// Avec des règles de moral (T-S4-05, combat requis) : <see cref="FireControl.Morale"/> (suppression, moral, replis par
+    /// <see cref="SoldierOrders"/> s'il y en a) ; un ordre refusé par le moral (<see cref="Combat.Morale.Refuses"/>) est ignoré.
     /// </summary>
     public sealed class InfantrySimulation : ISimulation
     {
         /// <summary>Version du snapshot de cette simulation (distincte de <see cref="SnapshotWriter.FormatVersion"/>).</summary>
-        public const int SnapshotVersion = 7;
+        public const int SnapshotVersion = 8;
 
         /// <summary>Camps de la visibilité : deux adversaires (structure, pas une valeur de jeu).</summary>
         public const int SideCount = 2;
@@ -59,6 +61,7 @@ namespace Sim.Tactical.Units
         private readonly CombatRules _combatRules;
         private readonly DataRegistry<WeaponDefinition> _weapons;
         private readonly CoverPoints _cover;
+        private readonly MoraleRules _moraleRules;
         private readonly ulong _seed;
         private PathFinder _preview; // aperçu du trajet (T-S3-06) : hors état, ni hash ni snapshot
 
@@ -67,7 +70,7 @@ namespace Sim.Tactical.Units
         public InfantrySimulation(TacticalMap map, DerivedLayers layers, ReadOnlySpan<byte> denseWoods, MovementRules rules,
             int capacity, NavigationRules navigation = null, FormationRules formations = null, OrderRules orders = null,
             ReadOnlySpan<int> houses = default, VisibilityRules visibility = null, CombatRules combat = null,
-            DataRegistry<WeaponDefinition> weapons = null, ulong seed = 0, CoverPoints cover = null)
+            DataRegistry<WeaponDefinition> weapons = null, ulong seed = 0, CoverPoints cover = null, MoraleRules morale = null)
         {
             _map = map ?? throw new ArgumentNullException(nameof(map));
             _layers = layers ?? throw new ArgumentNullException(nameof(layers));
@@ -104,6 +107,11 @@ namespace Sim.Tactical.Units
             _combatRules = combat;
             _weapons = weapons;
             _cover = cover;
+            _moraleRules = morale;
+            if (morale != null && combat == null)
+            {
+                throw new ArgumentException("le moral exige des règles de combat", nameof(morale));
+            }
             _seed = seed;
             if (combat != null)
             {
@@ -111,7 +119,7 @@ namespace Sim.Tactical.Units
                 {
                     throw new ArgumentException("le combat exige des règles de visibilité et des armes", nameof(combat));
                 }
-                Fire = new FireControl(Soldiers, Movement, Visibility, combat, weapons, seed, cover);
+                Fire = new FireControl(Soldiers, Movement, Visibility, combat, weapons, seed, cover, morale, Orders);
             }
         }
 
@@ -182,7 +190,7 @@ namespace Sim.Tactical.Units
             Span<bool> done = commands.Length <= _grouped.Length ? _grouped.AsSpan(0, commands.Length) : new bool[commands.Length];
             for (int c = 0; c < commands.Length; c++)
             {
-                done[c] = Orders != null && !Orders.Accept(commands[c]);
+                done[c] = (Fire?.Morale != null && Fire.Morale.Refuses(commands[c])) || (Orders != null && !Orders.Accept(commands[c]));
             }
             if (Navigation == null)
             {
@@ -304,7 +312,7 @@ namespace Sim.Tactical.Units
             FireControl fire = null;
             if (Fire != null)
             {
-                fire = new FireControl(soldiers, movement, visibility, _combatRules, _weapons, _seed, _cover);
+                fire = new FireControl(soldiers, movement, visibility, _combatRules, _weapons, _seed, _cover, _moraleRules, orders);
                 fire.Load(reader);
             }
             reader.ReadEnd();
