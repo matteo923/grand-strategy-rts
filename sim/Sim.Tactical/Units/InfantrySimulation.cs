@@ -4,6 +4,7 @@ using Core.Math;
 using Core.Sim;
 using Sim.Tactical.Map;
 using Sim.Tactical.Navigation;
+using Sim.Tactical.Vision;
 
 namespace Sim.Tactical.Units
 {
@@ -23,11 +24,16 @@ namespace Sim.Tactical.Units
     /// Avec des règles d'ordres (T-S3-05) : chaque commande passe d'abord par <see cref="SoldierOrders.Accept"/> (file,
     /// Maj, Hold, Face, Garrison, Retreat, Follow) ; seuls les déplacements immédiats qu'elle rend sont regroupés ; puis
     /// <see cref="SoldierOrders.Step"/> avant la navigation.
+    /// Avec des règles de visibilité (T-S4-02) : <see cref="Vision.Visibility.Step"/> après le mouvement (jauges de repérage,
+    /// brouillard), pour <see cref="SideCount"/> camps.
     /// </summary>
     public sealed class InfantrySimulation : ISimulation
     {
         /// <summary>Version du snapshot de cette simulation (distincte de <see cref="SnapshotWriter.FormatVersion"/>).</summary>
-        public const int SnapshotVersion = 5;
+        public const int SnapshotVersion = 6;
+
+        /// <summary>Camps de la visibilité : deux adversaires (structure, pas une valeur de jeu).</summary>
+        public const int SideCount = 2;
 
         private readonly TacticalMap _map;
         private readonly DerivedLayers _layers;
@@ -43,13 +49,14 @@ namespace Sim.Tactical.Units
         private readonly FormationRules _formationRules;
         private readonly OrderRules _orderRules;
         private readonly int[] _houses;
+        private readonly VisibilityRules _visibilityRules;
         private PathFinder _preview; // aperçu du trajet (T-S3-06) : hors état, ni hash ni snapshot
 
         /// <param name="houses">Maisons pour <c>Garrison</c> (rectangles x, y, largeur, hauteur, comme
         /// <c>GeneratedMap.Houses</c>), lues seulement avec des règles d'ordres.</param>
         public InfantrySimulation(TacticalMap map, DerivedLayers layers, ReadOnlySpan<byte> denseWoods, MovementRules rules,
             int capacity, NavigationRules navigation = null, FormationRules formations = null, OrderRules orders = null,
-            ReadOnlySpan<int> houses = default)
+            ReadOnlySpan<int> houses = default, VisibilityRules visibility = null)
         {
             _map = map ?? throw new ArgumentNullException(nameof(map));
             _layers = layers ?? throw new ArgumentNullException(nameof(layers));
@@ -78,6 +85,11 @@ namespace Sim.Tactical.Units
             {
                 Orders = new SoldierOrders(Soldiers, Movement, Navigation, Formations, orders, map, _houses);
             }
+            _visibilityRules = visibility;
+            if (visibility != null)
+            {
+                Visibility = new Visibility(Soldiers, map, layers, visibility, SideCount);
+            }
         }
 
         public Soldiers Soldiers { get; private set; }
@@ -92,6 +104,9 @@ namespace Sim.Tactical.Units
 
         /// <summary>Ordres et file d'ordres (T-S3-05), ou null sans règles d'ordres.</summary>
         public SoldierOrders Orders { get; private set; }
+
+        /// <summary>Visibilité et brouillard (T-S4-02), ou null sans règles de visibilité.</summary>
+        public Visibility Visibility { get; private set; }
 
         public long CurrentTick { get; private set; }
 
@@ -158,6 +173,7 @@ namespace Sim.Tactical.Units
             }
             Formations?.Step();
             Movement.Step();
+            Visibility?.Step(CurrentTick);
             CurrentTick++;
         }
 
@@ -170,6 +186,7 @@ namespace Sim.Tactical.Units
             Navigation?.WriteHash(_hasher);
             Formations?.WriteHash(_hasher);
             Orders?.WriteHash(_hasher);
+            Visibility?.WriteHash(_hasher);
             return _hasher.Digest();
         }
 
@@ -185,6 +202,8 @@ namespace Sim.Tactical.Units
             Formations?.Save(writer);
             writer.WriteBool(Orders != null);
             Orders?.Save(writer);
+            writer.WriteBool(Visibility != null);
+            Visibility?.Save(writer);
             writer.Complete();
         }
 
@@ -233,12 +252,23 @@ namespace Sim.Tactical.Units
                 orders = new SoldierOrders(soldiers, movement, navigator, formations, _orderRules, _map, _houses);
                 orders.Load(reader);
             }
+            if (reader.ReadBool() != (Visibility != null))
+            {
+                throw new InvalidDataException("infanterie : visibilité présente d'un seul côté du snapshot");
+            }
+            Visibility visibility = null;
+            if (Visibility != null)
+            {
+                visibility = new Visibility(soldiers, _map, _layers, _visibilityRules, SideCount);
+                visibility.Load(reader);
+            }
             reader.ReadEnd();
             Soldiers = soldiers;
             Movement = movement;
             Navigation = navigator;
             Formations = formations;
             Orders = orders;
+            Visibility = visibility;
             CurrentTick = tick;
         }
 
