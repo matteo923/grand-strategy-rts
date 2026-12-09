@@ -687,9 +687,12 @@
   `claude/*` sont dépassées et peuvent être supprimées.
 
 ## Décisions prises (utilisateur, 2026-12-02)
-- (2026-12-09) Dépôt rendu public (minutes GitHub Actions épuisées en privé) ; `main` protégée : PR obligatoire (sans
-  approbation requise), contrôles requis `tools/check`, `Validation des données et du dépôt`, `Build Unity (batch) et lancement`,
-  `Hash identique sous Windows et Linux` ; règles appliquées aussi aux administrateurs ; ni force-push ni suppression.
+- (2026-12-09) Dépôt rendu public (minutes GitHub Actions épuisées en privé) ; `main` protégée par une seule règle, le ruleset
+  `protection-main` (créé le 2026-12-02, actif depuis le passage en public) : PR obligatoire sans approbation, historique
+  linéaire (« Rebase and merge » ou « Squash »), branche à jour avant fusion, contrôles requis `tools/check (build, tests,
+  déterminisme)`, `Validation des données et du dépôt`, `Build Unity (batch) et lancement`, `Hash identique sous Windows et
+  Linux` ; aucun contournement, administrateurs compris ; ni force-push ni suppression. Un job renommé dans `ci.yml` doit
+  être renommé dans le ruleset, sinon toute PR attend un contrôle qui ne vient jamais.
 - Protection de `main` non appliquée : GitHub l'exige payante (Pro) pour un dépôt privé. Repoussée ; en
   attendant, discipline manuelle : jamais de push direct sur `main`, une branche et une PR par ticket,
   fusion (« Rebase and merge ») seulement avec les trois contrôles de CI verts.
