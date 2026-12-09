@@ -721,7 +721,7 @@
   MG contre 8 fusiliers : 12,4 s (20 tirages), 15,5 s (40) au lieu de 29,4 s ; toujours `[Explicit]`. Essai à 3 sur 8 (0,375) :
   4,3 s (5 tirages), 7,1 s (20), 9,9 s (40), non retenu : résultat bimodal (clouée dans la première bande ou après le rechargement).
 ## En cours
-- Sprint S4 : T-S4-01 à T-S4-04 dans `main` (PR 31 à 34) ; T-S4-05 dans `main` (PR 35) ; calibrage sur `claude/t-s4-05-calibrage` (PR 36, à fusionner) ; balayage des MG sur `claude/t-s4-05-balayage` (PR 37, après la PR 36) ; critère d'escouade sur `claude/t-s4-05-critere-escouade` (PR à ouvrir, après la PR 37).
+- Sprint S4 : T-S4-01 à T-S4-04 dans `main` (PR 31 à 34) ; T-S4-05 dans `main` (PR 35) ; calibrage sur `claude/t-s4-05-calibrage` (PR 36, à fusionner) ; balayage des MG sur `claude/t-s4-05-balayage` (PR 37, après la PR 36) ; critère d'escouade sur `claude/t-s4-05-critere-escouade` (PR 38, après la PR 37).
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
