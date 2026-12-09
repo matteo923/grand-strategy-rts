@@ -49,6 +49,7 @@ namespace Sim.Tactical.Combat
             ReloadSeconds = Number(entry, "reload_s", Fix.Epsilon, (Fix)600);
             DispersionMrad = Number(entry, "dispersion_mrad", Fix.Epsilon, (Fix)1000);
             Suppression = Number(entry, "suppression", Fix.Zero, (Fix)100);
+            SweepRadius = entry.TryGet("sweep_radius_m", out _) ? Number(entry, "sweep_radius_m", Fix.Zero, (Fix)100) : Fix.Zero;
 
             JsonValue lethality = entry.Get("lethality");
             Kill = Number(lethality, "kill", Fix.Zero, Fix.One);
@@ -102,6 +103,12 @@ namespace Sim.Tactical.Combat
 
         /// <summary>Suppression d'une balle passée au plus près (<c>supp_arme</c> de la roadmap, S4).</summary>
         public Fix Suppression { get; }
+
+        /// <summary>
+        /// Balayage (calibrage de T-S4-05, décision du 2026-12-09) : chaque coup vise un ennemi tiré au hasard parmi ceux à moins
+        /// de ce rayon de la cible, en m ; 0 (champ absent) : chaque coup vise la cible.
+        /// </summary>
+        public Fix SweepRadius { get; }
 
         /// <summary>Probabilité qu'une balle qui touche tue.</summary>
         public Fix Kill { get; }

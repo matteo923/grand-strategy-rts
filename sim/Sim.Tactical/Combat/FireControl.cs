@@ -428,18 +428,20 @@ namespace Sim.Tactical.Combat
             return true;
         }
 
-        /// <summary>Tire les coups dus ce tick (cadence, munitions) ; chaque coup tire « touche » puis l'effet.</summary>
+        /// <summary>
+        /// Tire les coups dus ce tick (cadence, munitions) ; chaque coup tire « touche » puis l'effet. Arme qui balaie
+        /// (<see cref="WeaponDefinition.SweepRadius"/>) : chaque coup vise un ennemi tiré au hasard (flux <c>tir</c>) parmi les
+        /// cibles possibles à moins du rayon de la cible, la cible comprise ; un seul candidat : aucun tirage.
+        /// </summary>
         private void Fire(int i, int target, WeaponDefinition weapon, long tick)
         {
             Fix interval = (Fix)(SoldierMovement.TicksPerSecond * 60) / (Fix)weapon.RateRpm;
             FVec2 from = _soldiers.PositionOf(i);
             FVec2 to = _soldiers.PositionOf(target);
-            Fix distance = (to - from).Length;
             bool moving = _soldiers.VelocityOf(i) != FVec2.Zero;
-            CoverLevel cover = Cover == null ? CoverLevel.None : Cover.ProtectionAt(to, from);
-            Fix p = Rules.HitChance(weapon, distance, _soldiers.PostureOf(i), moving, _movement.GaitOf(i), cover,
-                Rules.TargetPostureFactor(_soldiers.PostureOf(target)) * (Morale == null ? Fix.One : Morale.AccuracyFactor(i)));
-            FVec2 side = distance > Fix.Zero ? new FVec2(from.Y - to.Y, to.X - from.X) / distance : FVec2.Zero; // unitaire, à gauche du tir
+            int victim = -1;
+            Fix p = Fix.Zero;
+            FVec2 at = FVec2.Zero, side = FVec2.Zero;
             while (_cooldown[i] <= Fix.Zero && _ammo[i] > 0)
             {
                 _cooldown[i] += interval;
@@ -447,18 +449,29 @@ namespace Sim.Tactical.Combat
                 _shots[i]++;
                 _lastShotTick[i] = tick;
                 _lastShotTarget[i] = target;
+                int aimed = weapon.SweepRadius > Fix.Zero ? SweepVictim(i, target, weapon) : target;
+                if (aimed != victim)
+                {
+                    victim = aimed;
+                    at = _soldiers.PositionOf(victim);
+                    Fix distance = (at - from).Length;
+                    CoverLevel cover = Cover == null ? CoverLevel.None : Cover.ProtectionAt(at, from);
+                    p = Rules.HitChance(weapon, distance, _soldiers.PostureOf(i), moving, _movement.GaitOf(i), cover,
+                        Rules.TargetPostureFactor(_soldiers.PostureOf(victim)) * (Morale == null ? Fix.One : Morale.AccuracyFactor(i)));
+                    side = distance > Fix.Zero ? new FVec2(from.Y - at.Y, at.X - from.X) / distance : FVec2.Zero; // unitaire, à gauche
+                }
                 bool hit = _rng.NextFix() < p;
                 if (hit)
                 {
                     _hits[i]++;
                     Fix roll = _rng.NextFix();
                     byte effect = roll < weapon.Kill ? Kill : roll < weapon.Kill + weapon.Severe ? Severe : Light;
-                    _incoming[target] = Math.Max(_incoming[target], effect);
+                    _incoming[victim] = Math.Max(_incoming[victim], effect);
                 }
                 if (Morale != null)
                 {
                     Fix lateral = hit ? Fix.Zero : ((_rng.NextFix() * (Fix)2) - Fix.One) * Morale.Rules.MissSpread;
-                    Morale.NearMiss(i, to + (side * lateral), weapon.Suppression, tick);
+                    Morale.NearMiss(i, at + (side * lateral), weapon.Suppression, tick);
                 }
             }
             if (_ammo[i] == 0)
@@ -470,6 +483,35 @@ namespace Sim.Tactical.Combat
                 Fix angle = FixMath.Atan2(to.Y - from.Y, to.X - from.X);
                 _soldiers.SetFacing(i, angle < Fix.Zero ? angle + Fix.TwoPi : angle >= Fix.TwoPi ? Fix.Zero : angle);
             }
+        }
+
+        /// <summary>Ennemi visé par un coup de balayage : tiré au hasard parmi les cibles possibles proches de la cible.</summary>
+        private int SweepVictim(int i, int target, WeaponDefinition weapon)
+        {
+            FVec2 center = _soldiers.PositionOf(target);
+            Fix radiusSquared = weapon.SweepRadius * weapon.SweepRadius;
+            int n = _soldiers.Count, count = 0;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                int pick = pass == 0 ? -1 : (int)_rng.NextUInt((uint)count);
+                for (int j = 0; j < n; j++)
+                {
+                    if (j != target && (!Candidate(i, j, weapon, out _) || FVec2.DistanceSquared(_soldiers.PositionOf(j), center) > radiusSquared))
+                    {
+                        continue;
+                    }
+                    if (pass == 1 && pick-- == 0)
+                    {
+                        return j;
+                    }
+                    count += pass == 0 ? 1 : 0;
+                }
+                if (count <= 1)
+                {
+                    return target;
+                }
+            }
+            return target;
         }
 
         /// <summary>État affiché : rechargement, visée ou tir selon la cible ; sinon retour à inactif ou en marche.</summary>
