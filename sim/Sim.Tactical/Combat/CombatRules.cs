@@ -1,6 +1,7 @@
 using System;
 using Core.Data;
 using Core.Math;
+using Sim.Tactical.Props;
 using Sim.Tactical.Units;
 
 namespace Sim.Tactical.Combat
@@ -8,15 +9,15 @@ namespace Sim.Tactical.Combat
     /// <summary>
     /// Règles du ciblage et du tir (T-S4-03), lues dans <c>data/base/units/combat.json</c> (schéma
     /// <c>data/schemas/combat.schema.json</c>) : cadence du choix de cible, temps de visée selon l'entraînement, score de
-    /// menace, multiplicateurs de la probabilité de toucher (posture et mouvement du tireur) et ses bornes, secteur couvert,
-    /// mode par défaut. Immuable.
+    /// menace, multiplicateurs de la probabilité de toucher (posture et mouvement du tireur, couverture de la cible : T-S4-04) et
+    /// ses bornes, secteur couvert, mode par défaut, arc et rayon des points de couverture (<see cref="CoverPoints"/>). Immuable.
     /// </summary>
     public sealed class CombatRules
     {
         private static readonly string[] Keys =
         {
             "target_update_ticks", "aim_time_s", "default_training", "threat", "hit_posture", "hit_moving", "hit_clamp",
-            "sector_half_angle_deg", "default_mode", "certainty", "sources",
+            "sector_half_angle_deg", "default_mode", "cover", "certainty", "sources",
         };
 
         private static readonly string[] ModeNames = { "fire_at_will", "return_fire", "hold_fire" };
@@ -27,6 +28,7 @@ namespace Sim.Tactical.Combat
         private readonly int _aimTrained;
         private readonly Fix[] _posture;
         private readonly Fix[] _moving;
+        private readonly Fix[] _cover;
 
         private CombatRules(JsonValue root)
         {
@@ -75,6 +77,21 @@ namespace Sim.Tactical.Combat
                 throw mode.Error($"mode « {mode.AsString()} » inconnu (cover_sector exige une direction)");
             }
             DefaultMode = (FireMode)m;
+            JsonValue cover = root.Get("cover");
+            JsonValue factor = cover.Get("hit_factor");
+            _cover = new[] { Number(factor, "none", Fix.Zero, Fix.One), Number(factor, "light", Fix.Zero, Fix.One), Number(factor, "heavy", Fix.Zero, Fix.One) };
+            CoverArcCos = FixMath.Cos(Number(cover, "arc_half_angle_deg", Fix.One, (Fix)180) * Fix.Pi / (Fix)180);
+            CoverRadius = Number(cover, "radius_m", Fix.FromRatio(1, 10), (Fix)10);
+            WindowCover = (CoverLevel)Integer(cover, "window_level", 0, 2);
+            DestroyedCoverLoss = Integer(cover, "destroyed_level_loss", 0, 2);
+            for (int i = 0; i < cover.Count; i++)
+            {
+                string key = cover.NameAt(i);
+                if (key != "hit_factor" && key != "arc_half_angle_deg" && key != "radius_m" && key != "window_level" && key != "destroyed_level_loss")
+                {
+                    throw cover.ValueAt(i).Error($"clé « {key} » inconnue");
+                }
+            }
         }
 
         /// <summary>Choix de la cible réévalué tous les <see cref="TargetUpdateTicks"/> ticks.</summary>
@@ -103,6 +120,18 @@ namespace Sim.Tactical.Combat
 
         public FireMode DefaultMode { get; }
 
+        /// <summary>Cosinus du demi-angle de l'arc de protection autour de la normale d'un point de couverture.</summary>
+        public Fix CoverArcCos { get; }
+
+        /// <summary>Distance maximale entre un soldat et le point de couverture qui le protège, en m.</summary>
+        public Fix CoverRadius { get; }
+
+        /// <summary>Niveau de couverture d'une fenêtre de bâtiment.</summary>
+        public CoverLevel WindowCover { get; }
+
+        /// <summary>Niveaux perdus par un décor détruit (ou la fenêtre d'un mur détruit).</summary>
+        public int DestroyedCoverLoss { get; }
+
         /// <summary>Temps de visée en ticks pour un entraînement de 0 à 100, interpolé (arrondi au plus proche).</summary>
         public int AimTicks(int training)
         {
@@ -117,11 +146,14 @@ namespace Sim.Tactical.Combat
 
         public Fix MovingFactor(Gait gait) => _moving[(int)gait];
 
+        /// <summary>Multiplicateur <c>M_couv</c> selon le niveau de couverture de la cible face au tireur.</summary>
+        public Fix CoverFactor(CoverLevel cover) => _cover[(int)cover];
+
         /// <summary>
-        /// <c>P_touche</c> = clamp(P_base(d) × posture du tireur × mouvement du tireur, min, max). Suppression, vétérance et
-        /// couverture viendront avec T-S4-04 et T-S4-05.
+        /// <c>P_touche</c> = clamp(P_base(d) × posture du tireur × mouvement du tireur × M_couv, min, max), <paramref name="cover"/> =
+        /// couverture de la cible face au tireur (<see cref="CoverPoints.ProtectionAt"/>). Suppression et vétérance : T-S4-05.
         /// </summary>
-        public Fix HitChance(WeaponDefinition weapon, Fix distanceM, Posture posture, bool moving, Gait gait)
+        public Fix HitChance(WeaponDefinition weapon, Fix distanceM, Posture posture, bool moving, Gait gait, CoverLevel cover = CoverLevel.None)
         {
             if (weapon == null)
             {
@@ -132,6 +164,7 @@ namespace Sim.Tactical.Combat
             {
                 p *= _moving[(int)gait];
             }
+            p *= _cover[(int)cover];
             return Fix.Min(MaxHit, Fix.Max(MinHit, p));
         }
 

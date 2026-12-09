@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "combat.schema.json",
-  "title": "Ciblage et tir (T-S4-03)",
-  "description": "Choix de la cible par score de menace (cadence de l'arme de la cible divisée par la distance, multipliée par firing_at_us si la cible vise notre escouade ; on ne change de cible que pour un score switch_factor fois plus grand), temps de visée interpolé selon l'entraînement (0 à 100), probabilité de toucher = P_base(d) de l'arme × posture du tireur × mouvement du tireur, bornée par hit_clamp. Modes de tir : fire_at_will, return_fire, hold_fire, cover_sector (± sector_half_angle_deg autour de la direction donnée). Valeurs de conception : certainty incertain (ADR-004).",
+  "title": "Ciblage, tir et couverture (T-S4-03, T-S4-04)",
+  "description": "Choix de la cible par score de menace (cadence de l'arme de la cible divisée par la distance, multipliée par firing_at_us si la cible vise notre escouade ; on ne change de cible que pour un score switch_factor fois plus grand), temps de visée interpolé selon l'entraînement (0 à 100), probabilité de toucher = P_base(d) de l'arme × posture du tireur × mouvement du tireur, × couverture de la cible (bloc cover), bornée par hit_clamp. Modes de tir : fire_at_will, return_fire, hold_fire, cover_sector (± sector_half_angle_deg autour de la direction donnée). Valeurs de conception : certainty incertain (ADR-004).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["target_update_ticks", "aim_time_s", "default_training", "threat", "hit_posture", "hit_moving", "hit_clamp", "sector_half_angle_deg", "default_mode", "certainty", "sources"],
+  "required": ["target_update_ticks", "aim_time_s", "default_training", "threat", "hit_posture", "hit_moving", "hit_clamp", "sector_half_angle_deg", "default_mode", "cover", "certainty", "sources"],
   "properties": {
     "target_update_ticks": {"type": "integer", "minimum": 1, "maximum": 100, "description": "Choix de la cible réévalué tous les target_update_ticks ticks (20 ticks/s)."},
     "aim_time_s": {
@@ -41,6 +41,21 @@
     },
     "sector_half_angle_deg": {"type": "number", "minimum": 1, "maximum": 180, "description": "Demi-angle du secteur couvert (mode cover_sector), en degrés."},
     "default_mode": {"enum": ["fire_at_will", "return_fire", "hold_fire"], "description": "Mode de tir d'un soldat au départ (cover_sector exige une direction, donnée par commande)."},
+    "cover": {
+      "type": "object", "additionalProperties": false, "required": ["hit_factor", "arc_half_angle_deg", "radius_m", "window_level", "destroyed_level_loss"],
+      "description": "Couverture directionnelle (T-S4-04) : un soldat profite d'un point de couverture (décor, fenêtre, pli de terrain) à moins de radius_m si le tireur est à moins de arc_half_angle_deg de la normale du point ; le meilleur niveau compte.",
+      "properties": {
+        "hit_factor": {
+          "type": "object", "additionalProperties": false, "required": ["none", "light", "heavy"],
+          "description": "Multiplicateur M_couv de la probabilité de toucher selon le niveau de couverture de la cible.",
+          "properties": {"none": {"type": "number", "minimum": 0, "maximum": 1}, "light": {"type": "number", "minimum": 0, "maximum": 1}, "heavy": {"type": "number", "minimum": 0, "maximum": 1}}
+        },
+        "arc_half_angle_deg": {"type": "number", "minimum": 1, "maximum": 180, "description": "Demi-angle de l'arc de protection autour de la normale, en degrés."},
+        "radius_m": {"type": "number", "minimum": 0.1, "maximum": 10, "description": "Distance maximale entre le soldat et le point de couverture, en m."},
+        "window_level": {"type": "integer", "minimum": 0, "maximum": 2, "description": "Niveau de couverture d'une fenêtre de bâtiment (0 aucune, 1 légère, 2 lourde)."},
+        "destroyed_level_loss": {"type": "integer", "minimum": 0, "maximum": 2, "description": "Niveaux perdus par un décor détruit ou par la fenêtre d'un mur détruit."}
+      }
+    },
     "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
     "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
   }

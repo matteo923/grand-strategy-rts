@@ -3,6 +3,7 @@ using System.IO;
 using Core.Data;
 using Core.Math;
 using Core.Sim;
+using Sim.Tactical.Props;
 using Sim.Tactical.Units;
 using Sim.Tactical.Vision;
 
@@ -24,7 +25,7 @@ namespace Sim.Tactical.Combat
     /// </para>
     /// <para>
     /// Un tick (<see cref="Step"/>) : tirs de chaque soldat par indice croissant (tirages sur le flux PCG32 <c>tir</c> : touche
-    /// selon <see cref="CombatRules.HitChance"/>, puis effet selon la létalité de l'arme), effets retenus par cible (le pire),
+    /// selon <see cref="CombatRules.HitChance"/>, couverture de la cible comprise (<see cref="Cover"/>), puis effet selon la létalité de l'arme), effets retenus par cible (le pire),
     /// puis appliqués : tué (mort), blessure grave (état <see cref="SoldierState.Wounded"/>, hors de combat), blessure légère
     /// (sans effet avant T-S4-06). Tous tirent donc sur l'état du début du tick. Aucune allocation par tick.
     /// </para>
@@ -57,13 +58,14 @@ namespace Sim.Tactical.Combat
         private readonly byte[] _incoming; // effet le plus grave reçu pendant le tick (dérivé, remis à zéro)
 
         public FireControl(Soldiers soldiers, SoldierMovement movement, Visibility visibility, CombatRules rules,
-            DataRegistry<WeaponDefinition> weapons, ulong seed)
+            DataRegistry<WeaponDefinition> weapons, ulong seed, CoverPoints cover = null)
         {
             _soldiers = soldiers ?? throw new ArgumentNullException(nameof(soldiers));
             _movement = movement ?? throw new ArgumentNullException(nameof(movement));
             _visibility = visibility ?? throw new ArgumentNullException(nameof(visibility));
             Rules = rules ?? throw new ArgumentNullException(nameof(rules));
             _weapons = weapons ?? throw new ArgumentNullException(nameof(weapons));
+            Cover = cover;
             _rng = Pcg32.ForStream(seed, "tir");
             int capacity = soldiers.Capacity;
             _weapon = new int[capacity];
@@ -90,6 +92,9 @@ namespace Sim.Tactical.Combat
         }
 
         public CombatRules Rules { get; }
+
+        /// <summary>Points de couverture (T-S4-04) : couverture de la cible face au tireur à chaque coup ; null : aucune.</summary>
+        public CoverPoints Cover { get; }
 
         public int WeaponOf(int soldier) => _weapon[Check(soldier)];
 
@@ -393,7 +398,8 @@ namespace Sim.Tactical.Combat
             FVec2 to = _soldiers.PositionOf(target);
             Fix distance = (to - from).Length;
             bool moving = _soldiers.VelocityOf(i) != FVec2.Zero;
-            Fix p = Rules.HitChance(weapon, distance, _soldiers.PostureOf(i), moving, _movement.GaitOf(i));
+            CoverLevel cover = Cover == null ? CoverLevel.None : Cover.ProtectionAt(to, from);
+            Fix p = Rules.HitChance(weapon, distance, _soldiers.PostureOf(i), moving, _movement.GaitOf(i), cover);
             while (_cooldown[i] <= Fix.Zero && _ammo[i] > 0)
             {
                 _cooldown[i] += interval;

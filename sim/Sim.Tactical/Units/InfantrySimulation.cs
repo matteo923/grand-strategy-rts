@@ -29,7 +29,9 @@ namespace Sim.Tactical.Units
     /// Avec des règles de visibilité (T-S4-02) : <see cref="Vision.Visibility.Step"/> après le mouvement (jauges de repérage,
     /// brouillard), pour <see cref="SideCount"/> camps.
     /// Avec des règles de combat (T-S4-03, visibilité requise) : les commandes « mode de tir » (<see cref="FireControl.Apply"/>)
-    /// passent en premier ; <see cref="FireControl.Step"/> (cibles, visée, tirs, effets) après la visibilité.
+    /// passent en premier ; <see cref="FireControl.Step"/> (cibles, visée, tirs, effets) après la visibilité. Points de couverture
+    /// optionnels (T-S4-04, <see cref="FireControl.Cover"/>) : fixés à la construction, hors snapshot (l'appelant les repose à
+    /// l'identique), leur état (niveaux après destruction) dans le hash.
     /// </summary>
     public sealed class InfantrySimulation : ISimulation
     {
@@ -56,6 +58,7 @@ namespace Sim.Tactical.Units
         private readonly VisibilityRules _visibilityRules;
         private readonly CombatRules _combatRules;
         private readonly DataRegistry<WeaponDefinition> _weapons;
+        private readonly CoverPoints _cover;
         private readonly ulong _seed;
         private PathFinder _preview; // aperçu du trajet (T-S3-06) : hors état, ni hash ni snapshot
 
@@ -64,7 +67,7 @@ namespace Sim.Tactical.Units
         public InfantrySimulation(TacticalMap map, DerivedLayers layers, ReadOnlySpan<byte> denseWoods, MovementRules rules,
             int capacity, NavigationRules navigation = null, FormationRules formations = null, OrderRules orders = null,
             ReadOnlySpan<int> houses = default, VisibilityRules visibility = null, CombatRules combat = null,
-            DataRegistry<WeaponDefinition> weapons = null, ulong seed = 0)
+            DataRegistry<WeaponDefinition> weapons = null, ulong seed = 0, CoverPoints cover = null)
         {
             _map = map ?? throw new ArgumentNullException(nameof(map));
             _layers = layers ?? throw new ArgumentNullException(nameof(layers));
@@ -100,6 +103,7 @@ namespace Sim.Tactical.Units
             }
             _combatRules = combat;
             _weapons = weapons;
+            _cover = cover;
             _seed = seed;
             if (combat != null)
             {
@@ -107,7 +111,7 @@ namespace Sim.Tactical.Units
                 {
                     throw new ArgumentException("le combat exige des règles de visibilité et des armes", nameof(combat));
                 }
-                Fire = new FireControl(Soldiers, Movement, Visibility, combat, weapons, seed);
+                Fire = new FireControl(Soldiers, Movement, Visibility, combat, weapons, seed, cover);
             }
         }
 
@@ -215,6 +219,7 @@ namespace Sim.Tactical.Units
             Orders?.WriteHash(_hasher);
             Visibility?.WriteHash(_hasher);
             Fire?.WriteHash(_hasher);
+            _cover?.WriteHash(_hasher);
             return _hasher.Digest();
         }
 
@@ -299,7 +304,7 @@ namespace Sim.Tactical.Units
             FireControl fire = null;
             if (Fire != null)
             {
-                fire = new FireControl(soldiers, movement, visibility, _combatRules, _weapons, _seed);
+                fire = new FireControl(soldiers, movement, visibility, _combatRules, _weapons, _seed, _cover);
                 fire.Load(reader);
             }
             reader.ReadEnd();

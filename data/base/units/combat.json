@@ -8,6 +8,13 @@
   "hit_clamp": {"min": 0.02, "max": 0.95},
   "sector_half_angle_deg": 45,
   "default_mode": "fire_at_will",
+  "cover": {
+    "hit_factor": {"none": 1.0, "light": 0.65, "heavy": 0.35},
+    "arc_half_angle_deg": 60,
+    "radius_m": 1.5,
+    "window_level": 2,
+    "destroyed_level_loss": 1
+  },
   "certainty": "incertain",
-  "sources": ["docs/design/roadmap.md (S4, T-S4-03 : score de menace = puissance de feu / distance, prime aux cibles qui nous tirent dessus ; temps de visée de 0,5 à 1,5 s selon l'entraînement ; modes tir à volonté, riposte seulement, ne pas tirer, couvrir un secteur ; formule P_touche : postures couché × 1,15, accroupi × 1,05, debout × 1,0, mouvement × 0,6 course, × 0,8 marche, bornes 0,02 et 0,95)", "valeurs de conception sans source (T-S4-03) : target_update_ticks, default_training, threat.firing_at_us, threat.switch_factor, threat.min_distance_m, threat.unarmed_firepower, sector_half_angle_deg, default_mode"]
+  "sources": ["docs/design/roadmap.md (S4, T-S4-03 : score de menace = puissance de feu / distance, prime aux cibles qui nous tirent dessus ; temps de visée de 0,5 à 1,5 s selon l'entraînement ; modes tir à volonté, riposte seulement, ne pas tirer, couvrir un secteur ; formule P_touche : postures couché × 1,15, accroupi × 1,05, debout × 1,0, mouvement × 0,6 course, × 0,8 marche, bornes 0,02 et 0,95)", "docs/design/roadmap.md (S4, T-S4-04 : M_couv 1,0 sans couverture, 0,65 légère, 0,35 lourde, seulement si le tireur est dans l'arc de ±60° autour de la normale de l'abri ; un décor détruit perd un niveau de couverture)", "valeurs de conception sans source (T-S4-03) : target_update_ticks, default_training, threat.firing_at_us, threat.switch_factor, threat.min_distance_m, threat.unarmed_firepower, sector_half_angle_deg, default_mode", "valeurs de conception sans source (T-S4-04) : cover.radius_m, cover.window_level"]
 }
