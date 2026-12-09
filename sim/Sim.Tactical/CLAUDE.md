@@ -43,6 +43,7 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
   `data/base/units/movement.json` ; rôles dans `data/base/units/roles.json` (rôle d'un soldat = rang du registre). Vitesse
   = base × sol × bois × pente × rôle, lue à la cellule de départ, divisée par `TicksPerSecond` (20). Une cellule
   infranchissable (multiplicateur de sol nul, obstacle au passage des calques dérivés, hors carte) n'est jamais entrée.
+- Armes (`Combat/`, T-S4-01) : `WeaponDefinition` (`data/base/weapons/weapons.json`), `BaseHitChance(d)` interpolée.
 - Boucles chaudes : passer par les `Span` (`Heights`, `Grounds`…), pas par `GetX`/`SetX` qui vérifient les bornes.
 - Format de carte (`MapGen/TacticalMapFile`, T-S2-08) : `.tmap` = `TMAP`, longueur, en-tête JSON, bloc binaire
   little-endian (disposition sur la classe). Toute modification de la disposition ou de `GeneratedMap` impose une
@@ -75,6 +76,5 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
 
 ## Pièges connus
 - Ordre des systèmes par tick fixe et documenté ; zéro allocation par tick ; budget 8 ms par tick.
-
 ## Tests
 - Unitaires et propriétés ; test d'allocation par tick (seuil zéro) ; bancs dans `tests/perf/`.

@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-09, sprint S3 clos et vert (correctif T-S3-08 « débloquer »), S4 à venir
+# HANDOFF : état au 2026-12-09, sprint S4 commencé (brief, T-S4-01 Données d'armes)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -613,13 +613,26 @@
     chevaucher des soldats formés 31 ticks d'affilée (critère : 20) sur 2 min.
   - Visible en Play : menu « GSR > Démo jouable », Alt+1 à 5 sur les escouades, clic droit loin à l'est : elles
     traversent la carte en formation (avant : arrêt après ~20 m). Non essayé dans l'éditeur (constaté par les tests).
+- Brief du sprint S4 : `docs/sprints/S4.md` (copie conforme vérifiée à la main par `diff` : pas de Python sur ce PC).
+- T-S4-01 Données d'armes (branche `claude/t-s4-01-armes`, depuis `main` à `bcdbaa1`) :
+  - `data/base/weapons/weapons.json` (12 armes de l'ère 1, les 9 types), schéma `data/schemas/weapons.schema.json`, noms
+    FR et EN dans `data/loc/*/weapons.json`. Champs : type, calibre (texte), cadence (coups/min), chargeur, rechargement (s),
+    courbe `accuracy` (points `range_m`, `p_hit` aux distances 0, 25, 50, 100, 200, 400 m), dispersion (mrad), suppression,
+    létalité (`kill`, `severe`, `light`, somme 1). Toutes `incertain`.
+  - Code : `Sim.Tactical.Combat.WeaponType` et `WeaponDefinition` (chargeur par `DataRegistry`, bornes et somme des
+    létalités vérifiées, `BaseHitChance(d)` interpolée linéairement, sans allocation).
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/WeaponDataTests.cs` (24 : nombre et types,
+    champs, courbes aux distances de la roadmap et décroissantes, plafond à 400 m, valeurs de la roadmap pour le fusil,
+    suppression 0,8 / 1,5 / 2,2, interpolation, erreurs de type, de létalité et de courbe).
+  - Rien de visible en Play (données seules) : la scène de duel viendra avec le tir (T-S4-03).
 
 ## En cours
+- Sprint S4 : T-S4-01 sur `claude/t-s4-01-armes` (PR à fusionner).
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
   valider ») ; T-S2-08, la clôture et le brief S3 dans `main` par la PR 16 (« Rebase and merge », `0329aa4`).
-- Sprint S3 clos (PR 29, fusionnée) ; correctif T-S3-08 « débloquer » sur `claude/t-s3-08-debloquer` (PR à fusionner) :
+- Sprint S3 clos (PR 29, fusionnée) ; correctif T-S3-08 « débloquer » fusionné dans `main` (`bcdbaa1`) :
   `tools/test-sprint-s3.sh` entièrement vert, objectif de démo compris. Ouverte hors sprint : PR 19 (`tools/check` sous 180 s sur les runners lents).
 - Historique S3 : T-S3-01 dans `main` (PR 17), décisions dans `main` (PR 18), revue et menu « GSR > Démo S2 » (PR 20).
   T-S3-02 dans `main` (PR 21, avec la règle 10 et le budget de durée non bloquant en CI). T-S3-07 partie a (démo
@@ -1108,6 +1121,18 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S4-01) **Armes réelles et nationales** (`weapon.ger.kar98k`, `weapon.usa.m1_garand`, `weapon.sov.ppsh41`,
+  `weapon.gbr.bren`…) plutôt que génériques. Calibres, chargeurs et cadences cycliques = fiches techniques usuelles, **non
+  sourcées** dans `docs/historical/` : tout est `incertain` (une seule certitude par arme). Valeurs de la roadmap : courbe
+  et létalité du fusil (Kar98k), suppression 0,8 / 1,5 / 2,2. Le reste (autres courbes, dispersion, cadences pratiques des
+  armes manuelles, rechargements, létalités des armes de poing 0,20 / 0,30 / 0,50, suppression du pistolet-mitrailleur 0,6,
+  du pistolet 0,4, de la grenade 5) = valeurs de conception, à caler au banc de duel (T-S4-09).
+- (T-S4-01) **MG 34 classée mitrailleuse légère** (sur bipied, tambour de 50) et Maxim 1910 en lourde. **Grenade** décrite
+  par le même schéma : `p_hit` = chance de tomber assez près, nulle dès 50 m ; rayon d'effet et jet en arc avec T-S4-07.
+- (T-S4-01) **Courbe** : dernier point gardé au-delà de 400 m ; distances libres dans le schéma (croissantes depuis 0), les
+  six de la roadmap imposées par le test des données livrées. **Plafond de 0,04 à 400 m** hors fusil de précision (piège
+  « précision irréaliste à 400 m ») : règle de test sans source. **Dispersion** en mrad (écart des coups manqués, pour
+  la suppression des balles proches de T-S4-05).
 - (T-S3-08) **Numéro T-S3-08 hors roadmap** : ticket correctif du sprint S3, absent du tableau de statut de
   `docs/sprints/S3.md` (`check-sprints.sh` exige les seuls tickets de la roadmap). **Seuil** 20 ticks (1 s) de pas refusé,
   sans source. **Pas de glissement** le long des murs (voir « Fait »). **Taille** : ~350 lignes neuves, mais 10 fichiers
@@ -1420,6 +1445,6 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-Brief du sprint S4 (Combat d'infanterie : couverture directionnelle, suppression, moral, blessures, brouillard de guerre),
-après fusion de T-S3-08. À l'utilisateur : menu « GSR > Démo jouable », Alt+1 sur une escouade puis clic droit loin à
-l'est : elle doit traverser la carte en formation.
+T-S4-02 Visibilité et brouillard (ou T-S4-03 Ciblage et tir, qui lit `WeaponDefinition` et apporte la scène de duel
+visible en Play), après fusion de T-S4-01. À l'utilisateur : menu « GSR > Démo jouable », Alt+1 sur une escouade puis
+clic droit loin à l'est : elle doit traverser la carte en formation (T-S3-08, pas encore essayé dans l'éditeur).
