@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "weapons.schema.json",
+  "title": "Armes d'infanterie (T-S4-01)",
+  "description": "Armes de l'ère 1 : type, calibre, cadence, chargeur, rechargement, courbe de précision P_base(d) interpolée linéairement (dernier point gardé au-delà), dispersion, suppression et létalité d'une balle qui touche. Valeurs de départ de la roadmap (S4) ou de conception, caractéristiques techniques à sourcer : certainty incertain (ADR-004).",
+  "type": "object",
+  "required": ["entries"],
+  "additionalProperties": false,
+  "properties": {
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "type", "caliber", "rate_rpm", "magazine", "reload_s", "accuracy", "dispersion_mrad", "suppression", "lethality", "certainty", "sources"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "description": "Identifiant stable, forme weapon.<pays>.<nom>."},
+          "name": {"type": "string", "x-loc": true, "description": "Clé de localisation du nom affiché."},
+          "type": {"enum": ["bolt_action_rifle", "semi_auto_rifle", "submachine_gun", "light_machine_gun", "heavy_machine_gun", "pistol", "grenade", "carbine", "sniper_rifle"], "description": "Type d'arme (WeaponType)."},
+          "caliber": {"type": "string", "minLength": 1, "description": "Désignation de la munition, sans effet de jeu ; none pour une grenade."},
+          "rate_rpm": {"type": "integer", "minimum": 1, "description": "Cadence en coups par minute : cyclique pour une arme automatique, pratique sinon."},
+          "magazine": {"type": "integer", "minimum": 1, "description": "Coups par chargeur, lame, tambour ou bande ; 1 pour une grenade."},
+          "reload_s": {"type": "number", "minimum": 0.01, "maximum": 600, "description": "Durée d'un rechargement complet, en s."},
+          "accuracy": {"type": "array", "minItems": 1, "description": "Courbe de précision : distances strictement croissantes, la première à 0 m.", "items": {"type": "object", "additionalProperties": false, "required": ["range_m", "p_hit"], "description": "Point de la courbe.", "properties": {"range_m": {"type": "number", "minimum": 0, "description": "Distance, en m."}, "p_hit": {"type": "number", "minimum": 0, "maximum": 1, "description": "Probabilité de toucher à cette distance."}}}},
+          "dispersion_mrad": {"type": "number", "minimum": 0.01, "maximum": 1000, "description": "Écart angulaire des coups manqués, en mrad."},
+          "suppression": {"type": "number", "minimum": 0, "maximum": 100, "description": "Suppression d'une balle passée au plus près (supp_arme, roadmap S4)."},
+          "lethality": {"type": "object", "additionalProperties": false, "required": ["kill", "severe", "light"], "description": "Issue d'une balle qui touche ; somme 1.", "properties": {"kill": {"type": "number", "minimum": 0, "maximum": 1, "description": "Tué."}, "severe": {"type": "number", "minimum": 0, "maximum": 1, "description": "Blessure grave."}, "light": {"type": "number", "minimum": 0, "maximum": 1, "description": "Blessure légère."}}},
+          "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+          "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source ; vide si aucune."}
+        }
+      }
+    }
+  }
+}
