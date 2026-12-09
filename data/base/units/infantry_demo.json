@@ -7,6 +7,10 @@
   "leader_role": "role.squad_leader",
   "heavy_role": "role.machine_gunner",
   "rifleman_role": "role.rifleman",
+  "leader_weapon": "weapon.ger.mp40",
+  "heavy_weapon": "weapon.ger.mg34",
+  "rifleman_weapon": "weapon.ger.kar98k",
+  "side_gap_m": 100,
   "certainty": "incertain",
-  "sources": ["docs/design/roadmap.md (ch. 6, S3 : 40 soldats en 4 escouades)", "valeurs de conception sans source (démo S3) : columns, spacing_m, hit_points"]
+  "sources": ["docs/design/roadmap.md (ch. 6, S3 : 40 soldats en 4 escouades)", "valeurs de conception sans source (démo S3) : columns, spacing_m, hit_points", "valeurs de conception sans source (démo T-S4-03) : armes par rôle, side_gap_m (camps écartés de 100 m, distance des tests d'acceptation du sprint S4)"]
 }

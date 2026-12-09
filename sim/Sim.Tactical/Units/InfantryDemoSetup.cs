@@ -9,6 +9,7 @@ namespace Sim.Tactical.Units
     /// côte à côte autour d'un point, en rangs de <see cref="Columns"/> soldats. Chaque soldat prend la cellule
     /// franchissable libre la plus proche de sa place (recherche en anneaux, ordre fixe) : déterministe.
     /// Le premier soldat d'une escouade est le chef, le deuxième le rôle lourd, les autres des fusiliers.
+    /// Armes par rôle et écart entre les deux camps (T-S4-03) : identifiants d'armes et <see cref="SideGap"/>.
     /// </summary>
     public sealed class InfantryDemoSetup
     {
@@ -24,6 +25,15 @@ namespace Sim.Tactical.Units
             LeaderRole = Role(root, "leader_role", rules);
             HeavyRole = Role(root, "heavy_role", rules);
             RiflemanRole = Role(root, "rifleman_role", rules);
+            LeaderWeapon = root.Get("leader_weapon").AsString();
+            HeavyWeapon = root.Get("heavy_weapon").AsString();
+            RiflemanWeapon = root.Get("rifleman_weapon").AsString();
+            JsonValue gap = root.Get("side_gap_m");
+            SideGap = gap.AsInt();
+            if (SideGap < 0)
+            {
+                throw gap.Error("side_gap_m : entier ≥ 0 attendu");
+            }
         }
 
         public int Squads { get; }
@@ -43,6 +53,19 @@ namespace Sim.Tactical.Units
 
         public int RiflemanRole { get; }
 
+        /// <summary>Identifiants d'armes du chef, du rôle lourd et des fusiliers (T-S4-03).</summary>
+        public string LeaderWeapon { get; }
+
+        public string HeavyWeapon { get; }
+
+        public string RiflemanWeapon { get; }
+
+        /// <summary>Écart vers l'est entre la première moitié des escouades et la seconde, en m (passé à <see cref="Spawn"/>).</summary>
+        public int SideGap { get; }
+
+        /// <summary>Identifiant de l'arme d'un soldat de rôle <paramref name="role"/> (rôle inconnu : celle des fusiliers).</summary>
+        public string WeaponForRole(int role) => role == LeaderRole ? LeaderWeapon : role == HeavyRole ? HeavyWeapon : RiflemanWeapon;
+
         /// <summary>Nombre total de soldats posés par <see cref="Spawn"/>.</summary>
         public int Total => Squads * SoldiersPerSquad;
 
@@ -57,9 +80,10 @@ namespace Sim.Tactical.Units
 
         /// <summary>
         /// Pose <see cref="Total"/> soldats autour de la cellule (<paramref name="centerX"/>, <paramref name="centerY"/>),
-        /// escouade 0 à l'ouest ; rend le nombre posé (moins si la place manque).
+        /// escouade 0 à l'ouest ; la seconde moitié des escouades est décalée de <paramref name="sideGapM"/> m vers l'est (0 : côte à
+        /// côte, comme en S3). Rend le nombre posé (moins si la place manque).
         /// </summary>
-        public int Spawn(InfantrySimulation simulation, int centerX, int centerY)
+        public int Spawn(InfantrySimulation simulation, int centerX, int centerY, int sideGapM = 0)
         {
             if (simulation == null)
             {
@@ -67,14 +91,14 @@ namespace Sim.Tactical.Units
             }
             int rows = (SoldiersPerSquad + Columns - 1) / Columns;
             int squadWidth = (Columns + 1) * Spacing;
-            int left = centerX - (Squads * squadWidth / 2);
+            int left = centerX - (Squads * squadWidth / 2) - (sideGapM / 2);
             int top = centerY - (rows * Spacing / 2);
             int placed = 0;
             for (int s = 0; s < Squads; s++)
             {
                 for (int m = 0; m < SoldiersPerSquad; m++)
                 {
-                    int x = left + (s * squadWidth) + (m % Columns * Spacing);
+                    int x = left + (s * squadWidth) + (m % Columns * Spacing) + (s >= Squads / 2 ? sideGapM : 0);
                     int y = top + (m / Columns * Spacing);
                     if (!FindFreeCell(simulation, x, y, out int cx, out int cy))
                     {

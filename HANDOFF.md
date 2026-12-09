@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-09, sprint S4 en cours (T-S4-01 fusionné, T-S4-02 Visibilité et brouillard)
+# HANDOFF : état au 2026-12-09, sprint S4 en cours (T-S4-01 et T-S4-02 fusionnés, T-S4-03 Ciblage et tir)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -643,9 +643,27 @@
   - Visible en Play (menu « GSR > Démo jouable ») : escouades 0 et 1 = camp du joueur, 2 et 3 = ennemi ; un ennemi que le
     joueur ne repère pas est assombri. Éloigner les escouades derrière un relief pour le voir. Compilé hors Unity contre
     `UnityEngine.Modules` ; à essayer dans l'éditeur.
+- T-S4-03 Ciblage et tir (branche `claude/t-s4-03-tir`, depuis `main` à `ede9e81`) :
+  - Données `data/base/units/combat.json` (schéma `combat.schema.json`, tout `incertain`) : choix de cible toutes les 0,5 s,
+    visée 1,5 s (entraînement 0) à 0,5 s (100), entraînement par défaut 50, menace (prime × 2 si la cible vise notre escouade,
+    changement de cible au-delà de × 1,5, distance plancher 1 m, sans arme = 1 coup/min), P_touche : posture du tireur 1 /
+    1,05 / 1,15, mouvement 0,8 (marche) / 0,6 (course), bornes 0,02 et 0,95 ; secteur ± 45° ; mode par défaut « à volonté ».
+  - Code `Sim.Tactical.Combat` : `FireMode`, `CombatRules`, `FireControl` (arme, entraînement, mode, secteur, cible, visée,
+    délai fractionnaire entre deux coups, chargeur, rechargement, compteurs, dernier coup ; flux PCG32 `tir` ; hash, snapshot ;
+    effets des coups retenus par cible puis appliqués après tous les tirs ; commande type 8 « mode de tir »).
+    `InfantrySimulation` : règles de combat optionnelles (visibilité et armes requises), `FireControl.Step` après la
+    visibilité, `SnapshotVersion` 7. `InfantryDemoSetup` : armes par rôle et `side_gap_m` (`Spawn(…, sideGapM)`, 0 par défaut).
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/FireControlTests.cs` (22 : données et erreurs,
+    formule et bornes de P_touche, menace, cible la plus menaçante, jamais d'ennemi non repéré, derrière un mur ou hors de
+    portée, visée de 1,5 / 1 / 0,5 s selon l'entraînement, cadence et rechargement, fréquence des touches, létalité, les
+    quatre modes, snapshot, zéro allocation, commande dans `InfantrySimulation`, démo de bout en bout). Sabotage (visée nulle,
+    secteur ignoré) : 4 rouges.
+  - Visible en Play (menu « GSR > Démo jouable ») : les deux camps naissent à 100 m l'un de l'autre, se repèrent et tirent
+    seuls ; un trait jaune par coup, les morts tombent (gris). J à volonté, K riposte, L ne pas tirer, O secteur vers le
+    curseur, sur la sélection. Compilé hors Unity contre `UnityEngine.Modules` ; à essayer dans l'éditeur.
 
 ## En cours
-- Sprint S4 : T-S4-01 dans `main` (PR 31) ; T-S4-02 sur `claude/t-s4-02-visibilite` (PR 32, à fusionner).
+- Sprint S4 : T-S4-01 et T-S4-02 dans `main` (PR 31, 32) ; T-S4-03 sur `claude/t-s4-03-tir` (PR à fusionner).
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
@@ -1139,6 +1157,19 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S4-03) **Menace** : puissance de feu = cadence de l'arme de la cible (coups/min) ; « nous tire dessus » = sa cible
+  actuelle est dans l'escouade du tireur (lue au moment du choix : une cible d'indice plus petit a déjà choisi ce tick,
+  déterministe mais lié à l'ordre des indices) ; prime × 2, hystérésis × 1,5, choix toutes les 0,5 s ; ligne de vue vérifiée
+  au choix seulement. Cibles = ennemis repérés par le camp (pas seulement par le tireur) ; blessés graves exclus.
+- (T-S4-03) **Visée** linéaire en l'entraînement (0 → 1,5 s, 100 → 0,5 s), à chaque nouvelle cible seulement (ensuite la
+  cadence) ; entraînement 50 par défaut. **Riposte** sans mémoire (cesse quand l'ennemi change de cible) ; **secteur** ± 45°
+  autour du point donné. P_touche sans suppression, vétérance ni couverture (T-S4-04, T-S4-05).
+- (T-S4-03) **Effets** : tué = points de vie à 0 ; blessure grave = état `Wounded` (ne tire plus) ; légère sans effet avant
+  T-S4-06 ; le pire effet par cible et par tick. **Cadence cyclique continue** des armes automatiques (rafales et mise en
+  batterie avec T-S4-07). **Démo** : armes allemandes dans les deux camps (MP40 chef, MG 34 lourd, Kar98k), camps à 100 m,
+  graine 1 ; traceurs = constantes de présentation (couleur, 2 ticks). Une minute de démo : ~460 coups, ~19 morts sur 40.
+- (T-S4-03) **Taille** : ~1 330 lignes neuves (code 640, tests 450, vue 100, données 70) et 9 fichiers modifiés (dont 4 de
+  documentation) : deux commits de moins de 800 lignes dans la même PR, comme T-S4-02.
 - (T-S4-02) **Hauteurs** : œil accroupi 1,0 m (absent de la roadmap) ; le point visé est l'œil de la cible (même table) ;
   sol pris à la cellule de chaque soldat. Une cellule `BlockerFlags.Vision` (sans hauteur) coupe toute vue : un soldat en
   garnison dans l'emprise d'une maison ne voit rien tant que les fenêtres ne comptent pas.
@@ -1282,6 +1313,9 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
+- (T-S4-03) Ligne de vue revérifiée seulement au choix de la cible (toutes les 0,5 s) : une cible passée derrière un mur
+  reste prise sous le feu au plus 0,5 s. Pas de tir ami ni de balle arrêtée par un allié. Un blessé grave garde sa
+  destination (`SoldierMovement` ne regarde pas l'état) : à régler avec T-S4-06.
 - (T-S4-02) Coût de la visibilité en O(paires) : 20 contre 20 à 150 m, 1,1 ms par mise à jour des jauges (tous les 4 ticks)
   et 3,2 ms par camp pour le brouillard (tous les 10 ticks) en Release, 1,35 ms par tick en moyenne. Pour de grandes
   batailles : grille spatiale, cadence selon la distance, ligne de vue en Bresenham entier au lieu de `GridTraversal`.
@@ -1378,6 +1412,8 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
 
 ## Mesures
+- T-S4-03 : 711 NUnit + 23 FsCheck verts (Debug, 118 s) ; formatage et build `-warnaserror` verts ; `tools/check` arrêté à
+  l'étape `depot` (Python absent) après `donnees` vert ; code Unity compilé contre `UnityEngine.Modules`.
 - T-S4-02 : 689 NUnit + 23 FsCheck verts (Debug, 111 s) ; formatage et build `-warnaserror` verts ; `tools/check` arrêté à
   l'étape `depot` (Python absent de ce PC : étapes Python, déterminisme complet et `perf.py` laissés à la CI).
 - T-S3-08 : 645 NUnit + 23 FsCheck verts (Debug, 97 à 105 s de tests) ; `tools/test-sprint-s3.sh` **vert**, 77 s : 300 soldats
@@ -1484,6 +1520,7 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S4-03 Ciblage et tir (lit `WeaponDefinition` et `Visibility.Spots` : on ne tire que sur un ennemi repéré ; apporte la
-scène de duel). À l'utilisateur : menu « GSR > Démo jouable », escouades 0-1 contre 2-3 ; éloigner une escouade ennemie
-derrière un relief : elle s'assombrit 3 s après avoir disparu de la vue (T-S4-02, pas encore essayé dans l'éditeur).
+T-S4-04 Couverture directionnelle (normale par point de couverture, `M_couv` dans `CombatRules.HitChance` selon l'angle du
+tir). À l'utilisateur : menu « GSR > Démo jouable », Play : les camps se repèrent et s'échangent des tirs (traits jaunes) ;
+sélectionner une escouade et presser L (ne pas tirer) puis K (riposte) pour voir les modes (T-S4-03, pas encore essayé dans
+l'éditeur).

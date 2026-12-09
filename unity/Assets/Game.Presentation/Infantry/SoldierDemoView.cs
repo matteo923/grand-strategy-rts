@@ -4,6 +4,7 @@ using Core.Data;
 using Core.Math;
 using Core.Sim;
 using Game.Presentation.Terrain;
+using Sim.Tactical.Combat;
 using Sim.Tactical.Debug;
 using Sim.Tactical.Navigation;
 using Sim.Tactical.Units;
@@ -30,9 +31,13 @@ namespace Game.Presentation.Infantry
     /// pour 20 ticks/s), <see cref="SoldierAnimator"/> (pas, course penchée, postures en fondu, chute puis corps gris).
     /// Visibilité (T-S4-02) : la première moitié des escouades est le camp 0 (le joueur), l'autre le camp 1 ; un soldat du
     /// camp 1 que le camp 0 ne repère pas (jauge non pleine, maintien de 3 s écoulé) est dessiné assombri.
+    /// Tir (T-S4-03) : les deux camps sont écartés de <c>side_gap_m</c> (100 m) et armés selon le rôle ; ils se repèrent, visent
+    /// et tirent seuls (à volonté). Chaque coup tiré trace un trait jaune du tireur à sa cible pendant quelques images ; un
+    /// soldat tué tombe (gris), un blessé grave s'arrête. Modes de tir des sélectionnés : J à volonté, K riposte seulement,
+    /// L ne pas tirer, O couvrir le secteur vers le curseur.
     /// </summary>
     [RequireComponent(typeof(TerrainDemo))]
-    public sealed class SoldierDemoView : MonoBehaviour
+    public sealed partial class SoldierDemoView : MonoBehaviour
     {
         // Ergonomie de la souris : présentation, pas des valeurs de jeu.
         private const float DragThresholdPx = 4f;
@@ -43,6 +48,7 @@ namespace Game.Presentation.Infantry
         private const int MaxTicksPerFrame = 5;
         private const float PathPieceM = 2f;
         private const float HiddenBrightness = 0.25f; // présentation : ennemi non repéré
+        private const ulong CombatSeed = 1; // graine du flux « tir » de la démo
 
         private InfantrySimulation _sim;
         private SimRunner _runner;
@@ -99,6 +105,7 @@ namespace Game.Presentation.Infantry
             HandleGroupsAndFormations();
             HandleOrders();
             HandleOrderKeys();
+            HandleFireModeKeys();
             UpdatePreview(Camera.main);
             Draw((float)_clock.Alpha);
         }
@@ -141,14 +148,19 @@ namespace Game.Presentation.Infantry
             OrderRules orders = OrderRules.Load(reader, File.ReadAllText(ordersPath), ordersPath);
             string visibilityPath = Path.Combine(data, "base", "units", "visibility.json");
             VisibilityRules visibility = VisibilityRules.Load(reader, File.ReadAllText(visibilityPath), visibilityPath);
+            string combatPath = Path.Combine(data, "base", "units", "combat.json");
+            CombatRules combat = CombatRules.Load(reader, File.ReadAllText(combatPath), combatPath);
+            string weaponsPath = Path.Combine(data, "base", "weapons", "weapons.json");
+            Core.Data.DataRegistry<WeaponDefinition> weapons = WeaponDefinition.Load(reader, File.ReadAllText(weaponsPath), weaponsPath);
             _houses = terrain.Generated.Houses.ToArray();
             _retreat = new FVec2((Fix)(_map.Width / 2), (Fix)(_map.Height / 2));
             _sim = new InfantrySimulation(_map, scene.Layers, terrain.Generated.Woods, rules, setup.Total, navigation, formations,
-                orders, _houses, visibility);
-            setup.Spawn(_sim, _map.Width / 2, _map.Height / 2);
+                orders, _houses, visibility, combat, weapons, CombatSeed);
+            setup.Spawn(_sim, _map.Width / 2, _map.Height / 2, setup.SideGap);
             for (int i = 0; i < _sim.Soldiers.Count; i++)
             {
                 _sim.Visibility.SetSide(i, _sim.Soldiers.SquadOf(i) < setup.Squads / 2 ? 0 : 1); // mise en place, comme Spawn
+                _sim.Fire.SetWeapon(i, weapons.IndexOf(setup.WeaponForRole(_sim.Soldiers.RoleOf(i))));
             }
             _runner = new SimRunner(_sim, new CommandQueue(), SoldierMovement.TicksPerSecond);
             int n = _sim.Soldiers.Count;
@@ -580,6 +592,7 @@ namespace Game.Presentation.Infantry
                     DrawBox(Matrix4x4.TRS(goal, Quaternion.identity, marker), _style.Destination);
                 }
             }
+            DrawTracers(alpha);
             if (_previewCount > 0)
             {
                 // T-S3-06 : aperçu du trajet jusqu'au curseur (avant l'ordre).
