@@ -6,12 +6,13 @@ namespace Sim.Tactical.Navigation
     /// <summary>
     /// Règles de la navigation (T-S3-03), lues dans <c>data/base/units/navigation.json</c> (schéma
     /// <c>data/schemas/navigation.schema.json</c>) : taille des clusters, seuil du champ de flux, budget de la file de
-    /// requêtes par tick (en unités de travail déterministes, calibré pour 0,5 ms), marge du champ de flux.
+    /// requêtes par tick (en unités de travail déterministes, calibré pour 0,5 ms), marge du champ de flux, seuil de
+    /// l'état « débloquer » (T-S3-08).
     /// </summary>
     public sealed class NavigationRules
     {
         private static readonly string[] Keys =
-            { "cluster_size_cells", "flow_field_group_threshold", "work_units_per_tick", "flow_field_margin_cells", "certainty", "sources" };
+            { "cluster_size_cells", "flow_field_group_threshold", "work_units_per_tick", "flow_field_margin_cells", "stuck_ticks", "certainty", "sources" };
 
         private NavigationRules(JsonValue root)
         {
@@ -26,6 +27,7 @@ namespace Sim.Tactical.Navigation
             FlowFieldGroupThreshold = Integer(root, "flow_field_group_threshold", 1, 10000);
             WorkUnitsPerTick = Integer(root, "work_units_per_tick", 1, 10000000);
             FlowFieldMargin = Integer(root, "flow_field_margin_cells", 0, 1024);
+            StuckTicks = Integer(root, "stuck_ticks", 1, 1200);
         }
 
         /// <summary>Côté d'un cluster du graphe abstrait, en cellules.</summary>
@@ -39,6 +41,12 @@ namespace Sim.Tactical.Navigation
 
         /// <summary>Marge du champ de flux autour du rectangle englobant soldats et destinations, en cellules.</summary>
         public int FlowFieldMargin { get; }
+
+        /// <summary>
+        /// Débloquer (T-S3-08) : ticks consécutifs de pas droit refusé par le terrain après lesquels un soldat qui suit un
+        /// chemin ou un champ de flux redemande un chemin depuis sa position.
+        /// </summary>
+        public int StuckTicks { get; }
 
         public static NavigationRules Load(IJsonReader reader, string text, string source)
         {

@@ -3,6 +3,7 @@
   "flow_field_group_threshold": 8,
   "work_units_per_tick": 400,
   "flow_field_margin_cells": 32,
+  "stuck_ticks": 20,
   "certainty": "incertain",
-  "sources": ["docs/design/roadmap.md (ch. 6, T-S3-03 : clusters 32×32, champ de flux au-delà de 8 destinations, budget de 0,5 ms par tick)", "valeurs de conception sans source (T-S3-03) : work_units_per_tick (calibré sur le banc pour tenir 0,5 ms), flow_field_margin_cells"]
+  "sources": ["docs/design/roadmap.md (ch. 6, T-S3-03 : clusters 32×32, champ de flux au-delà de 8 destinations, budget de 0,5 ms par tick)", "valeurs de conception sans source (T-S3-03) : work_units_per_tick (calibré sur le banc pour tenir 0,5 ms), flow_field_margin_cells", "valeur de conception sans source (T-S3-08, état « débloquer », piège du sprint S3) : stuck_ticks"]
 }

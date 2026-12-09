@@ -27,7 +27,7 @@ namespace Sim.Tactical.Units
     public sealed class InfantrySimulation : ISimulation
     {
         /// <summary>Version du snapshot de cette simulation (distincte de <see cref="SnapshotWriter.FormatVersion"/>).</summary>
-        public const int SnapshotVersion = 4;
+        public const int SnapshotVersion = 5;
 
         private readonly TacticalMap _map;
         private readonly DerivedLayers _layers;

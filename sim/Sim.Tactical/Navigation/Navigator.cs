@@ -15,7 +15,8 @@ namespace Sim.Tactical.Navigation
     /// 1) sert la file dans l'ordre d'arrivée avec au plus <see cref="NavigationRules.WorkUnitsPerTick"/> unités de travail
     /// (une recherche commencée reprend au tick suivant ; un ordre remplacé est sauté) ; 2) pour chaque soldat, par indice
     /// croissant : arrivé au point de passage courant, il reçoit le suivant (chemin) ou la cellule qui descend le champ
-    /// (flux) ; au pied du champ, il demande un court chemin vers sa propre destination.
+    /// (flux) ; au pied du champ, il demande un court chemin vers sa propre destination ; débloquer (T-S3-08) : un soldat
+    /// dont le pas droit est refusé par le terrain depuis <see cref="NavigationRules.StuckTicks"/> ticks redemande un chemin.
     /// Snapshot : chemins, file et progression ; une recherche ou un champ en cours est rejoué au chargement jusqu'au même
     /// nombre d'unités (le découpage ne change pas le résultat), donc la suite est identique.
     /// </summary>
@@ -37,6 +38,7 @@ namespace Sim.Tactical.Navigation
         private readonly FVec2[][] _paths;
         private readonly int[] _pathCount;
         private readonly int[] _pathIndex;
+        private readonly bool[] _strict;
         private readonly List<Field> _fields = new List<Field>();
         private Request[] _queue = new Request[64];
         private int _head, _tail, _nextFieldId;
@@ -60,6 +62,7 @@ namespace Sim.Tactical.Navigation
             _paths = new FVec2[capacity][];
             _pathCount = new int[capacity];
             _pathIndex = new int[capacity];
+            _strict = new bool[capacity];
         }
 
         /// <summary>Requêtes en file (chemins et champs), ordres remplacés compris.</summary>
@@ -70,6 +73,15 @@ namespace Sim.Tactical.Navigation
 
         /// <summary>Unités de travail consommées par la file au dernier <see cref="Step"/>.</summary>
         public int LastTickWork { get; private set; }
+
+        /// <summary>Seuil de l'état « débloquer » (T-S3-08), en ticks de pas droit refusé : <see cref="NavigationRules.StuckTicks"/>.</summary>
+        public int StuckTicks => _rules.StuckTicks;
+
+        /// <summary>
+        /// Vrai si le soldat suit un chemin demandé par un déblocage (T-S3-08) : chaque point de passage doit être atteint
+        /// exactement (sans la validation à moins d'une cellule), car la ligne droite vers le suivant n'est sûre que depuis lui.
+        /// </summary>
+        public bool IsStrict(int soldier) => _strict[Check(soldier)];
 
         public bool HasGoal(int soldier) => _mode[Check(soldier)] != None;
 
@@ -164,6 +176,14 @@ namespace Sim.Tactical.Navigation
                     _mode[i] = None;
                     continue;
                 }
+                if (_movement.BlockedTicksOf(i) >= _rules.StuckTicks)
+                {
+                    // Débloquer (T-S3-08) : pas droit refusé par le terrain depuis trop longtemps (soldat poussé hors de son
+                    // chemin contre un obstacle) : nouveau chemin depuis sa position, vers le même but.
+                    RequestMove(i, _goal[i], _gait[i]);
+                    _strict[i] = true;
+                    continue;
+                }
                 if (_mode[i] == Path)
                 {
                     if (_movement.HasDestination(i) && !NearIntermediate(i))
@@ -203,10 +223,10 @@ namespace Sim.Tactical.Navigation
 
         /// <summary>
         /// Point de passage intermédiaire (pas le but) à moins d'une cellule : validé sans y être exactement, pour qu'un
-        /// soldat poussé par ses voisins ne revienne pas en arrière.
+        /// soldat poussé par ses voisins ne revienne pas en arrière. Jamais après un déblocage (<see cref="IsStrict"/>).
         /// </summary>
         private bool NearIntermediate(int i) =>
-            _pathIndex[i] < _pathCount[i] - 1 && FVec2.DistanceSquared(_soldiers.PositionOf(i), _paths[i][_pathIndex[i]]) < Fix.One;
+            !_strict[i] && _pathIndex[i] < _pathCount[i] - 1 && FVec2.DistanceSquared(_soldiers.PositionOf(i), _paths[i][_pathIndex[i]]) < Fix.One;
 
         public void WriteHash(StateHasher hasher)
         {
@@ -221,6 +241,7 @@ namespace Sim.Tactical.Navigation
                 hasher.Write((byte)_gait[i]);
                 hasher.Write(_field[i]);
                 hasher.Write(_pathIndex[i]);
+                hasher.Write(_strict[i]);
                 hasher.Write(_pathCount[i]);
                 for (int k = 0; k < _pathCount[i]; k++)
                 {
@@ -257,6 +278,7 @@ namespace Sim.Tactical.Navigation
                 writer.WriteByte((byte)_gait[i]);
                 writer.WriteInt32(_field[i]);
                 writer.WriteInt32(_pathIndex[i]);
+                writer.WriteBool(_strict[i]);
                 writer.WriteCount(_pathCount[i]);
                 for (int k = 0; k < _pathCount[i]; k++)
                 {
@@ -308,6 +330,7 @@ namespace Sim.Tactical.Navigation
                 _gait[i] = (Gait)reader.ReadByte();
                 _field[i] = reader.ReadInt32();
                 _pathIndex[i] = reader.ReadInt32();
+                _strict[i] = reader.ReadBool();
                 _pathCount[i] = reader.ReadCount(16);
                 _paths[i] = new FVec2[Math.Max(_pathCount[i], 1)];
                 for (int k = 0; k < _pathCount[i]; k++)
@@ -461,6 +484,7 @@ namespace Sim.Tactical.Navigation
             Release(soldier);
             _serial[soldier]++;
             _mode[soldier] = Waiting;
+            _strict[soldier] = false;
             _goal[soldier] = goal;
             _gait[soldier] = gait;
             _pathCount[soldier] = 0;
