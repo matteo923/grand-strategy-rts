@@ -326,7 +326,7 @@ namespace Tests.Unit
         }
 
         [Test]
-        [Explicit("écart connu (T-S4-05, Dette connue) : après le calibrage par la posture de la cible, l'escouade est anéantie en ~38 s sans être clouée (la MG concentre son feu sur un soldat) ; à reprendre avec T-S4-07 (mitrailleuses)")]
+        [Explicit("écart connu (T-S4-05, Dette connue) : avec la posture de la cible et le balayage (8 m), 29,4 s sur 20 tirages ; clouer 8 soldats demande ≥ 400 points, la MG 34 en produit ~25/s (1,5 par balle) : décision à prendre")]
         public void LightMachineGun_PinsRifleSquadInOpen_In5To8sAt100m()
         {
             // Test du sprint : une MG 34 à 100 m d'une escouade de 8 fusiliers debout en ligne (2,5 m), à découvert, qui ne
@@ -435,8 +435,8 @@ namespace Tests.Unit
         [Test]
         public void Demo_WithMorale_SuppressesSoldiers()
         {
-            // Bout en bout sur la mise en place de la démo (règle 10) : les MG 34 des deux camps rendent des soldats au moins tendus
-            // (repère jaune au-dessus de la tête dans la démo).
+            // Bout en bout sur la mise en place de la démo (règle 10) : des soldats sous le feu se couchent (calibrage : avec le
+            // balayage des MG, la suppression se répartit et reste sous le seuil « tendu » dans les 60 premières secondes).
             TacticalMap map = NavigationTests.Grass();
             MovementRules movement = NavigationTests.Movement();
             DataRegistry<WeaponDefinition> weapons = FireControlTests.Weapons();
@@ -454,6 +454,7 @@ namespace Tests.Unit
             int pinned = 0;
             double maxS = 0;
             SuppressionLevel worst = SuppressionLevel.Calm;
+            int proneUnderFire = 0;
             for (int t = 0; t < 60 * 20; t++)
             {
                 sim.Tick(ReadOnlySpan<Command>.Empty);
@@ -463,10 +464,33 @@ namespace Tests.Unit
                     pinned += down && sim.Soldiers.PostureOf(i) == Posture.Prone ? 1 : 0;
                     maxS = Math.Max(maxS, D(sim.Fire.Morale.SuppressionOf(i)));
                     worst = (SuppressionLevel)Math.Max((int)worst, (int)sim.Fire.Morale.SuppressionLevelOf(i));
+                    proneUnderFire += sim.Fire.Morale.SuppressionOf(i) > Fix.Zero && sim.Soldiers.PostureOf(i) == Posture.Prone ? 1 : 0;
                 }
             }
             TestContext.Progress.WriteLine($"démo 60 s avec moral : {pinned / 20.0:F1} soldats·s cloués couchés, suppression max {maxS:F1}, moral {D(sim.Fire!.Morale!.MoraleOf(0)):F0} {D(sim.Fire.Morale.MoraleOf(1)):F0} {D(sim.Fire.Morale.MoraleOf(2)):F0} {D(sim.Fire.Morale.MoraleOf(3)):F0}");
-            Assert.That(worst, Is.GreaterThanOrEqualTo(SuppressionLevel.Tense));
+            Assert.That(proneUnderFire, Is.GreaterThan(0), "des soldats couchés sous le feu");
+        }
+
+        [Test]
+        public void MachineGunSweep_SpreadsFireAroundTarget()
+        {
+            // Calibrage (décision du 2026-12-09) : une MG balaie les ennemis à moins de sweep_radius_m (8 m) de sa cible.
+            Assert.That(FireControlTests.Weapons()[FireControlTests.Weapons().IndexOf(Mg)].SweepRadius, Is.EqualTo((Fix)8));
+            Assert.That(FireControlTests.Weapons()[FireControlTests.Weapons().IndexOf(Kar)].SweepRadius, Is.EqualTo(Fix.Zero));
+            var w = new World(seed: 21);
+            int mg = w.Add(Cell(100, 100), 0, Mg);
+            int target = w.Add(Cell(190, 100), 1, Kar, FireMode.HoldFire);
+            int near = w.Add(Cell(190, 106), 1, Kar, FireMode.HoldFire); // 6 m : hors de portée d'une balle visant la cible
+            int far = w.Add(Cell(190, 130), 1, Kar, FireMode.HoldFire);
+            bool nearHit = false, farHit = false;
+            for (int t = 0; t < 20 * 30 && w.Fire.ShotsOf(mg) < 45 && w.Fire.LastShotTargetOf(mg) != far; t++)
+            {
+                w.Run(1);
+                nearHit |= w.Morale.SuppressionOf(near) > Fix.Zero || w.Soldiers.StateOf(near) >= SoldierState.Wounded;
+                farHit |= w.Fire.LastShotTargetOf(mg) == target && (w.Morale.SuppressionOf(far) > Fix.Zero || w.Soldiers.StateOf(far) >= SoldierState.Wounded);
+            }
+            Assert.That(nearHit, Is.True, "voisin à 6 m balayé");
+            Assert.That(farHit, Is.False, "voisin à 30 m hors du rayon");
         }
 
         /// <summary>Plus aucun soldat de l'escouade en état de combattre en dessous du seuil cloué.</summary>
