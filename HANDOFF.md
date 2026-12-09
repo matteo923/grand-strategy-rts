@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-09, sprint S4 en cours (T-S4-01 et T-S4-02 fusionnés, T-S4-03 Ciblage et tir)
+# HANDOFF : état au 2026-12-09, sprint S4 en cours (T-S4-01 à T-S4-03 fusionnés, T-S4-04 Couverture directionnelle)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -661,9 +661,27 @@
   - Visible en Play (menu « GSR > Démo jouable ») : les deux camps naissent à 100 m l'un de l'autre, se repèrent et tirent
     seuls ; un trait jaune par coup, les morts tombent (gris). J à volonté, K riposte, L ne pas tirer, O secteur vers le
     curseur, sur la sélection. Compilé hors Unity contre `UnityEngine.Modules` ; à essayer dans l'éditeur.
+- T-S4-04 Couverture directionnelle (branche `claude/t-s4-04-couverture`, depuis `main` à `a34d128`) :
+  - Données : bloc `cover` de `combat.json` (schéma ; M_couv 1 / 0,65 / 0,35, arc ± 60° et perte d'un niveau de la roadmap,
+    rayon 1,5 m et niveau des fenêtres (lourd) de conception, `incertain`) ; champ optionnel `cover_facing` des décors
+    (`orientation` par défaut, `any` pour arbres, buisson, meule, poteau) ; `infantry_demo.json` : `entrenched_level` 2,
+    `entrenchment_offset_m` 1.
+  - Code `Sim.Tactical.Combat` : `CoverKind`, `CoverPoints` (points de décor, de fenêtre et de pli de terrain, normale
+    unitaire ou « tout autour », index par cellule, niveau lu à chaque appel sur l'état des décors et des murs, meilleur
+    niveau des points à moins de 1,5 m dont l'arc contient le tireur, hash, sans allocation) ; `CombatRules.HitChance(…,
+    cover)` × M_couv ; `FireControl.Cover` (couverture de la cible face au tireur à chaque salve) ; `InfantrySimulation`
+    (paramètre `cover`, dans le hash, hors snapshot : `SnapshotVersion` inchangée) ; `InfantryDemoSetup.Entrench`.
+  - Tests d'acceptation (écrits d'abord, rouges : type absent) : `tests/unit/CoverTests.cs` (25 : données et erreurs,
+    `cover_facing`, protection selon l'angle (0, 30, −55 : lourde ; 65, −70, 180 : aucune), distance, meilleur point,
+    décor tout autour ou orienté, décor détruit, fenêtres et mur détruit, formule, fréquence des touches 0,105 face à l'abri
+    et 0,3 de flanc, zéro allocation, hash et snapshot dans `InfantrySimulation`, duels 8 contre 8 à 100 m (défenseurs
+    retranchés ≥ 70 % ; `DUELS=N`, 5 par défaut), démo). Sabotage (arc ignoré) : 7 rouges.
+  - Visible en Play (menu « GSR > Démo jouable ») : le camp de l'est est retranché derrière une ligne de talus bruns
+    (lourds) face à l'ouest ; il perd bien moins de soldats (test sur carte plate : 2 morts contre 12 en 60 s). Les arbres
+    de la carte couvrent aussi (léger). Compilé hors Unity contre `UnityEngine.Modules` ; à essayer dans l'éditeur.
 
 ## En cours
-- Sprint S4 : T-S4-01 et T-S4-02 dans `main` (PR 31, 32) ; T-S4-03 sur `claude/t-s4-03-tir` (PR 33, à fusionner).
+- Sprint S4 : T-S4-01 à T-S4-03 dans `main` (PR 31 à 33) ; T-S4-04 sur `claude/t-s4-04-couverture` (PR à ouvrir).
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
@@ -1163,6 +1181,14 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S4-04) **Normales** : décor = son orientation (muret, haie, clôture, sacs de sable) ou, pour `cover_facing: any`
+  (arbre, buisson, meule, poteau), la direction du soldat vers le décor (protège de tous côtés si le décor est entre lui et
+  le tireur) ; fenêtre = sortie du côté de l'emprise le plus proche, niveau lourd, perd un niveau quand son mur est détruit.
+  **Rayon** : un soldat profite des points à 1,5 m au plus ; le meilleur niveau dont l'arc (± 60°) contient le tireur.
+  **Plis de terrain** : posés par l'appelant (`AddTerrain`) ; pas encore tirés du relief (à faire avec `bake-map`).
+  Couverture lue à chaque salve, posture de la cible sans effet ; calque `DerivedLayers.Cover` (repérage, T-S4-02)
+  inchangé : un décor détruit y compte toujours pour aucune couverture. **Démo** : camp de l'est retranché derrière un
+  talus lourd à 1 m (données de démo). **Taille** : ~890 lignes neuves, 14 fichiers : deux commits de moins de 800 lignes.
 - (T-S4-03) **Menace** : puissance de feu = cadence de l'arme de la cible (coups/min) ; « nous tire dessus » = sa cible
   actuelle est dans l'escouade du tireur (lue au moment du choix : une cible d'indice plus petit a déjà choisi ce tick,
   déterministe mais lié à l'ordre des indices) ; prime × 2, hystérésis × 1,5, choix toutes les 0,5 s ; ligne de vue vérifiée
@@ -1319,6 +1345,9 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
+- (T-S4-04) Plis de terrain non détectés dans le relief ; maisons de `GeneratedMap` sans fenêtres (pas en `BuildingLayer`) ;
+  points de couverture hors snapshot (reposés à l'identique par l'appelant). `tools/test-headless.sh` et
+  `tools/test-determinisme.sh` lisent le JSON avec `python3` : rouges sur un PC sans Python.
 - (T-S4-03) Ligne de vue revérifiée seulement au choix de la cible (toutes les 0,5 s) : une cible passée derrière un mur
   reste prise sous le feu au plus 0,5 s. Pas de tir ami ni de balle arrêtée par un allié. Un blessé grave garde sa
   destination (`SoldierMovement` ne regarde pas l'état) : à régler avec T-S4-06.
@@ -1418,6 +1447,8 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
 
 ## Mesures
+- T-S4-04 : 736 NUnit + 23 FsCheck verts (Debug, 133 s) ; formatage et build `-warnaserror` verts ; `tools/check` arrêté à
+  l'étape `depot` (Python absent) après `donnees` vert ; code Unity compilé contre `UnityEngine.Modules`.
 - T-S4-03 : 711 NUnit + 23 FsCheck verts (Debug, 118 s) ; formatage et build `-warnaserror` verts ; `tools/check` arrêté à
   l'étape `depot` (Python absent) après `donnees` vert ; code Unity compilé contre `UnityEngine.Modules`.
 - T-S4-02 : 689 NUnit + 23 FsCheck verts (Debug, 111 s) ; formatage et build `-warnaserror` verts ; `tools/check` arrêté à
@@ -1526,7 +1557,6 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S4-04 Couverture directionnelle (normale par point de couverture, `M_couv` dans `CombatRules.HitChance` selon l'angle du
-tir). À l'utilisateur : menu « GSR > Démo jouable », Play : les camps se repèrent et s'échangent des tirs (traits jaunes) ;
-sélectionner une escouade et presser L (ne pas tirer) puis K (riposte) pour voir les modes (T-S4-03, pas encore essayé dans
-l'éditeur).
+T-S4-05 Suppression et moral (formules du brief S4, plafonds contre l'avalanche). À l'utilisateur : menu « GSR > Démo
+jouable », Play : le camp de l'est, derrière ses talus bruns, doit gagner l'échange de tirs (T-S4-04, pas encore essayé dans
+l'éditeur, pas plus que les modes de tir J/K/L/O de T-S4-03).

@@ -5,7 +5,7 @@
   "description": "Escouades posées au centre de la carte de démo : nombre, effectif, disposition en colonnes et rôles. Le premier soldat de chaque escouade est le chef, le deuxième le rôle lourd, les autres des fusiliers. Démo seulement : la vraie composition viendra des unités stratégiques (pont, S14).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["squads", "soldiers_per_squad", "columns", "spacing_m", "hit_points", "leader_role", "heavy_role", "rifleman_role", "leader_weapon", "heavy_weapon", "rifleman_weapon", "side_gap_m", "certainty", "sources"],
+  "required": ["squads", "soldiers_per_squad", "columns", "spacing_m", "hit_points", "leader_role", "heavy_role", "rifleman_role", "leader_weapon", "heavy_weapon", "rifleman_weapon", "side_gap_m", "entrenched_level", "entrenchment_offset_m", "certainty", "sources"],
   "properties": {
     "squads": {"type": "integer", "minimum": 1, "maximum": 64, "description": "Nombre d'escouades."},
     "soldiers_per_squad": {"type": "integer", "minimum": 1, "maximum": 32, "description": "Soldats par escouade."},
@@ -19,6 +19,8 @@
     "heavy_weapon": {"type": "string", "x-ref": "weapon", "description": "Arme du rôle lourd (T-S4-03)."},
     "rifleman_weapon": {"type": "string", "x-ref": "weapon", "description": "Arme des fusiliers (T-S4-03)."},
     "side_gap_m": {"type": "integer", "minimum": 0, "maximum": 1000, "description": "Écart supplémentaire vers l'est entre la première moitié des escouades (camp 0) et la seconde (camp 1), en m (T-S4-03)."},
+    "entrenched_level": {"type": "integer", "minimum": 0, "maximum": 2, "description": "Niveau du pli de terrain posé devant chaque soldat du camp 1, normale vers l'ouest (0 : aucun) (T-S4-04)."},
+    "entrenchment_offset_m": {"type": "integer", "minimum": 0, "maximum": 10, "description": "Distance entre un soldat du camp 1 et son pli de terrain, vers l'ouest, en m (T-S4-04)."},
     "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
     "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
   }
