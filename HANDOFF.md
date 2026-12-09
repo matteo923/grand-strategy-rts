@@ -663,7 +663,7 @@
     curseur, sur la sélection. Compilé hors Unity contre `UnityEngine.Modules` ; à essayer dans l'éditeur.
 
 ## En cours
-- Sprint S4 : T-S4-01 et T-S4-02 dans `main` (PR 31, 32) ; T-S4-03 sur `claude/t-s4-03-tir` (PR à fusionner).
+- Sprint S4 : T-S4-01 et T-S4-02 dans `main` (PR 31, 32) ; T-S4-03 sur `claude/t-s4-03-tir` (PR 33, à fusionner).
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
