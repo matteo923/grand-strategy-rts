@@ -1,7 +1,9 @@
 using System;
 using System.IO;
 using Core.Math;
+using Core.Data;
 using Core.Sim;
+using Sim.Tactical.Combat;
 using Sim.Tactical.Map;
 using Sim.Tactical.Navigation;
 using Sim.Tactical.Vision;
@@ -26,11 +28,13 @@ namespace Sim.Tactical.Units
     /// <see cref="SoldierOrders.Step"/> avant la navigation.
     /// Avec des règles de visibilité (T-S4-02) : <see cref="Vision.Visibility.Step"/> après le mouvement (jauges de repérage,
     /// brouillard), pour <see cref="SideCount"/> camps.
+    /// Avec des règles de combat (T-S4-03, visibilité requise) : les commandes « mode de tir » (<see cref="FireControl.Apply"/>)
+    /// passent en premier ; <see cref="FireControl.Step"/> (cibles, visée, tirs, effets) après la visibilité.
     /// </summary>
     public sealed class InfantrySimulation : ISimulation
     {
         /// <summary>Version du snapshot de cette simulation (distincte de <see cref="SnapshotWriter.FormatVersion"/>).</summary>
-        public const int SnapshotVersion = 6;
+        public const int SnapshotVersion = 7;
 
         /// <summary>Camps de la visibilité : deux adversaires (structure, pas une valeur de jeu).</summary>
         public const int SideCount = 2;
@@ -50,13 +54,17 @@ namespace Sim.Tactical.Units
         private readonly OrderRules _orderRules;
         private readonly int[] _houses;
         private readonly VisibilityRules _visibilityRules;
+        private readonly CombatRules _combatRules;
+        private readonly DataRegistry<WeaponDefinition> _weapons;
+        private readonly ulong _seed;
         private PathFinder _preview; // aperçu du trajet (T-S3-06) : hors état, ni hash ni snapshot
 
         /// <param name="houses">Maisons pour <c>Garrison</c> (rectangles x, y, largeur, hauteur, comme
         /// <c>GeneratedMap.Houses</c>), lues seulement avec des règles d'ordres.</param>
         public InfantrySimulation(TacticalMap map, DerivedLayers layers, ReadOnlySpan<byte> denseWoods, MovementRules rules,
             int capacity, NavigationRules navigation = null, FormationRules formations = null, OrderRules orders = null,
-            ReadOnlySpan<int> houses = default, VisibilityRules visibility = null)
+            ReadOnlySpan<int> houses = default, VisibilityRules visibility = null, CombatRules combat = null,
+            DataRegistry<WeaponDefinition> weapons = null, ulong seed = 0)
         {
             _map = map ?? throw new ArgumentNullException(nameof(map));
             _layers = layers ?? throw new ArgumentNullException(nameof(layers));
@@ -90,6 +98,17 @@ namespace Sim.Tactical.Units
             {
                 Visibility = new Visibility(Soldiers, map, layers, visibility, SideCount);
             }
+            _combatRules = combat;
+            _weapons = weapons;
+            _seed = seed;
+            if (combat != null)
+            {
+                if (visibility == null || weapons == null)
+                {
+                    throw new ArgumentException("le combat exige des règles de visibilité et des armes", nameof(combat));
+                }
+                Fire = new FireControl(Soldiers, Movement, Visibility, combat, weapons, seed);
+            }
         }
 
         public Soldiers Soldiers { get; private set; }
@@ -107,6 +126,9 @@ namespace Sim.Tactical.Units
 
         /// <summary>Visibilité et brouillard (T-S4-02), ou null sans règles de visibilité.</summary>
         public Visibility Visibility { get; private set; }
+
+        /// <summary>Ciblage et tir (T-S4-03), ou null sans règles de combat.</summary>
+        public FireControl Fire { get; private set; }
 
         public long CurrentTick { get; private set; }
 
@@ -144,6 +166,10 @@ namespace Sim.Tactical.Units
 
         public void Tick(ReadOnlySpan<Command> commands)
         {
+            for (int c = 0; Fire != null && c < commands.Length; c++)
+            {
+                Fire.Apply(commands[c]);
+            }
             for (int c = 0; c < commands.Length; c++)
             {
                 ApplyFormation(commands[c]);
@@ -174,6 +200,7 @@ namespace Sim.Tactical.Units
             Formations?.Step();
             Movement.Step();
             Visibility?.Step(CurrentTick);
+            Fire?.Step(CurrentTick);
             CurrentTick++;
         }
 
@@ -187,6 +214,7 @@ namespace Sim.Tactical.Units
             Formations?.WriteHash(_hasher);
             Orders?.WriteHash(_hasher);
             Visibility?.WriteHash(_hasher);
+            Fire?.WriteHash(_hasher);
             return _hasher.Digest();
         }
 
@@ -204,6 +232,8 @@ namespace Sim.Tactical.Units
             Orders?.Save(writer);
             writer.WriteBool(Visibility != null);
             Visibility?.Save(writer);
+            writer.WriteBool(Fire != null);
+            Fire?.Save(writer);
             writer.Complete();
         }
 
@@ -262,6 +292,16 @@ namespace Sim.Tactical.Units
                 visibility = new Visibility(soldiers, _map, _layers, _visibilityRules, SideCount);
                 visibility.Load(reader);
             }
+            if (reader.ReadBool() != (Fire != null))
+            {
+                throw new InvalidDataException("infanterie : combat présent d'un seul côté du snapshot");
+            }
+            FireControl fire = null;
+            if (Fire != null)
+            {
+                fire = new FireControl(soldiers, movement, visibility, _combatRules, _weapons, _seed);
+                fire.Load(reader);
+            }
             reader.ReadEnd();
             Soldiers = soldiers;
             Movement = movement;
@@ -269,6 +309,7 @@ namespace Sim.Tactical.Units
             Formations = formations;
             Orders = orders;
             Visibility = visibility;
+            Fire = fire;
             CurrentTick = tick;
         }
 

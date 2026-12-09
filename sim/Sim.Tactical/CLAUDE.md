@@ -40,8 +40,8 @@ Règles générales : [CLAUDE.md racine](../../CLAUDE.md) ; architecture : chapi
   `data/base/units/movement.json` ; rôles dans `data/base/units/roles.json` (rôle d'un soldat = rang du registre). Vitesse
   = base × sol × bois × pente × rôle, lue à la cellule de départ, divisée par `TicksPerSecond` (20). Une cellule
   infranchissable (multiplicateur de sol nul, obstacle au passage des calques dérivés, hors carte) n'est jamais entrée.
-- Armes (`Combat/`, T-S4-01) : `WeaponDefinition` (`data/base/weapons/weapons.json`), `BaseHitChance(d)` interpolée. Boucles
-  chaudes : passer par les `Span` (`Heights`, `Grounds`…), pas par `GetX`/`SetX` qui vérifient les bornes.
+- Armes et tir (`Combat/`) : `WeaponDefinition` (T-S4-01, `weapons.json`, `BaseHitChance(d)`) ; `CombatRules` (`units/combat.json`) et
+  `FireControl` (T-S4-03 : cible par menace, visée, cadence, chargeur, flux `tir`, effets appliqués après tous les tirs, commande 8).
 - Vision (`Vision/`, T-S4-02) : `Visibility` (jauge par paire de camps opposés, ligne de vue œil à œil en entiers par
   `GridTraversal`, maintien), `FogOfWar` (grille grossière, un camp par mise à jour), `data/base/units/visibility.json`.
 - Format de carte (`MapGen/TacticalMapFile`, T-S2-08) : `.tmap` = `TMAP`, longueur, en-tête JSON, bloc binaire
@@ -53,15 +53,14 @@ Règles générales : [CLAUDE.md racine](../../CLAUDE.md) ; architecture : chapi
   `data/base/units/navigation.json`. Tout travail se compte en unités déterministes (jamais en temps) ; `Advance(budget)`
   ne dépasse jamais le budget et le résultat ne dépend pas du découpage : un snapshot garde le nombre d'unités faites et
   rejoue la recherche au chargement. Carte modifiée : `NavGrid.Rebuild()` puis nouveau `ClusterGraph`. Test coûteux :
-  `NAV_PAIRS` (paires par profil, 1 000 par défaut).
-- Débloquer (T-S3-08) : `BlockedTicksOf` (pas refusé) au seuil `stuck_ticks` : nouveau chemin suivi en mode strict.
+  `NAV_PAIRS` (1 000 paires par profil). Débloquer (T-S3-08) : au seuil `stuck_ticks`, nouveau chemin suivi en mode strict.
 - Formations (`Units/SquadFormations`, `FormationRules`, `FormationShape`, T-S3-04) : règles dans
   `data/base/units/formations.json`. Chef = soldat vivant de plus petit indice de l'escouade ; les autres vont à leur
   emplacement (`SlotOffset`, repère local X à droite, Y devant) ; plafond de vitesse du chef posé à chaque tick par
   `SoldierMovement.SetSpeedLimit` (état dérivé, ni hash ni snapshot). Valeurs de `FormationShape` stables.
 - Ordres (`Units/SoldierOrders`, `OrderRules`, `OrderKind`, `InfantryCommands`, T-S3-05) : règles dans
   `data/base/units/orders.json`. Commande = type (1 déplacement, D = 0 marche, 1 course, 2 Sneak ; 3 Hold ; 4 Face ;
-  5 Garrison ; 6 Retreat ; 7 Follow ; 2 = formation) + drapeau `QueuedFlag` (Maj). Ordre courant et file de capacité fixe
+  5 Garrison ; 6 Retreat ; 7 Follow ; 2 = formation ; 8 = mode de tir) + drapeau `QueuedFlag` (Maj). Ordre courant et file de capacité fixe
   par soldat ; garnison = emplacements le long des murs des maisons du générateur (rectangles `GeneratedMap.Houses`).
   Valeurs de `OrderKind` stables.
 - Ordre des systèmes par tick (à compléter à chaque système) :
@@ -72,9 +71,10 @@ Règles générales : [CLAUDE.md racine](../../CLAUDE.md) ; architecture : chapi
   2) `SquadFormations.Step` (si la simulation a des règles de formation) : chefs, sens de marche et forme effective, puis
   emplacements par indice croissant, puis plafond de vitesse des chefs ; 3) `SoldierMovement.Step` : avance de chaque soldat
   vivant par indice croissant, puis séparation (poussées sommées en Jacobi, appliquées si la cellule est franchissable) ;
-  4) `Visibility.Step` (si règles de visibilité) : jauges, puis brouillard du camp dont c'est le tour.
+  4) `Visibility.Step` (si règles de visibilité) : jauges, puis brouillard du camp dont c'est le tour ; 5) `FireControl.Step` (si règles
+  de combat ; commandes « mode de tir » appliquées avant l'étape 0) : cibles, visée, tirs par indice croissant, puis effets.
 
 ## Pièges connus
-- Ordre des systèmes par tick fixe et documenté ; zéro allocation par tick ; budget 8 ms par tick.
+- Ordre des systèmes par tick fixe et documenté ; zéro allocation par tick ; budget 8 ms par tick. Boucles chaudes : `Span`, pas `GetX`.
 ## Tests
 - Unitaires et propriétés ; test d'allocation par tick (seuil zéro) ; bancs dans `tests/perf/`.
