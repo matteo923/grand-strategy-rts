@@ -110,6 +110,25 @@ namespace Sim.Tactical.Combat
         }
 
         /// <summary>Faux si le soldat panique ou si son escouade s'est rendue.</summary>
+        /// <summary>
+        /// Escouade clouée (calibrage de T-S4-05, décision du 2026-12-09) : au moins <see cref="MoraleRules.SquadPinnedFraction"/> de
+        /// ses soldats clouée (ou pire) ou hors de combat (mort, blessé) ; escouade sans soldat : non.
+        /// </summary>
+        public bool IsSquadPinned(int squad)
+        {
+            CheckSquad(squad);
+            int n = _soldiers.Count, total = 0, down = 0;
+            for (int i = 0; i < n; i++)
+            {
+                if (_soldiers.SquadOf(i) == squad)
+                {
+                    total++;
+                    down += !Active(i) || _level[i] >= SuppressionLevel.Pinned ? 1 : 0;
+                }
+            }
+            return total > 0 && (Fix)down >= Rules.SquadPinnedFraction * (Fix)total;
+        }
+
         public bool CanFire(int soldier) => _level[Check(soldier)] != SuppressionLevel.Panicked && !HasSurrendered(soldier);
 
         /// <summary>Multiplicateur de précision du tireur : <c>M_supp</c> × facteur du seuil × <c>M_vet</c>.</summary>

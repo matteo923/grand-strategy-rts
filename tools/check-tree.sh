@@ -44,9 +44,12 @@ git rev-parse -q --verify refs/heads/main >/dev/null || git rev-parse -q --verif
   || ko "branche main absente"
 if git rev-parse -q --verify HEAD >/dev/null; then
   re='^(feat|fix|chore|docs|test|refactor|perf|build|ci|data)\([a-z0-9.-]+\): .+'
-  while IFS= read -r s; do
+  # Commits déjà dans main au titre hors format (historique jamais réécrit) : squash de la PR 37, titre de PR repris par GitHub.
+  exempt=" c0e2d724a4d1900dbe6f9a95597e3ce88e959035 "
+  while IFS=' ' read -r h s; do
+    [[ "$exempt" == *" $h "* ]] && continue
     [[ "$s" =~ $re ]] || ko "commit hors format : $s"
-  done < <(git log --no-merges --format=%s)   # fusions exclues : GitHub en synthétise une par PR
+  done < <(git log --no-merges --format='%H %s')   # fusions exclues : GitHub en synthétise une par PR
 fi
 
 [ $fail -eq 0 ] && echo "check-tree : OK"
