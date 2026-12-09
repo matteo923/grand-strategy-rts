@@ -40,8 +40,8 @@ Règles générales : [CLAUDE.md racine](../../CLAUDE.md) ; architecture : chapi
   `data/base/units/movement.json` ; rôles dans `data/base/units/roles.json` (rôle d'un soldat = rang du registre). Vitesse
   = base × sol × bois × pente × rôle, lue à la cellule de départ, divisée par `TicksPerSecond` (20). Une cellule
   infranchissable (multiplicateur de sol nul, obstacle au passage des calques dérivés, hors carte) n'est jamais entrée.
-- Armes et tir (`Combat/`) : `WeaponDefinition` (T-S4-01, `weapons.json`, `BaseHitChance(d)`) ; `CombatRules` (`units/combat.json`) et
-  `FireControl` (T-S4-03 : cible par menace, visée, cadence, chargeur, flux `tir`, effets appliqués après tous les tirs, commande 8).
+- Armes et tir (`Combat/`) : `WeaponDefinition` (T-S4-01, `BaseHitChance(d)`) ; `CombatRules` (`units/combat.json`) ; `FireControl` (T-S4-03 :
+  menace, visée, cadence, flux `tir`, effets après tous les tirs, commande 8) ; `CoverPoints` (T-S4-04 : normale, arc, détruit = −1 niveau).
 - Vision (`Vision/`, T-S4-02) : `Visibility` (jauge par paire de camps opposés, ligne de vue œil à œil en entiers par
   `GridTraversal`, maintien), `FogOfWar` (grille grossière, un camp par mise à jour), `data/base/units/visibility.json`.
 - Format de carte (`MapGen/TacticalMapFile`, T-S2-08) : `.tmap` = `TMAP`, longueur, en-tête JSON, bloc binaire

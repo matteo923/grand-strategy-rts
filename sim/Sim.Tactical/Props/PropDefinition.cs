@@ -11,7 +11,7 @@ namespace Sim.Tactical.Props
     /// </summary>
     public sealed class PropDefinition
     {
-        private PropDefinition(string id, string nameKey, int hitPoints, CoverLevel cover, int heightCm, BlockerFlags blockers)
+        private PropDefinition(string id, string nameKey, int hitPoints, CoverLevel cover, int heightCm, BlockerFlags blockers, bool coverAllAround)
         {
             Id = id;
             NameKey = nameKey;
@@ -19,6 +19,7 @@ namespace Sim.Tactical.Props
             Cover = cover;
             HeightCm = heightCm;
             Blockers = blockers;
+            CoverAllAround = coverAllAround;
         }
 
         public string Id { get; }
@@ -36,6 +37,12 @@ namespace Sim.Tactical.Props
 
         /// <summary><see cref="BlockerFlags.Vision"/> si le décor bloque la vue, <see cref="BlockerFlags.Movement"/> s'il bloque le passage.</summary>
         public BlockerFlags Blockers { get; }
+
+        /// <summary>
+        /// Couverture tout autour (<c>cover_facing</c> = <c>any</c> : arbre, buisson) : la normale du point de couverture est la
+        /// direction du soldat vers le décor ; sinon (<c>orientation</c>, par défaut) l'orientation du décor (T-S4-04).
+        /// </summary>
+        public bool CoverAllAround { get; }
 
         /// <summary>Lit un document <c>{"entries": [...]}</c> de types de décors ; une valeur hors bornes lève une <see cref="JsonDataException"/>.</summary>
         public static DataRegistry<PropDefinition> Load(IJsonReader reader, string text, string source) =>
@@ -59,7 +66,22 @@ namespace Sim.Tactical.Props
                 PropJson.Int(entry, "hit_points", 1, int.MaxValue),
                 (CoverLevel)PropJson.Int(entry, "cover", (int)CoverLevel.None, (int)CoverLevel.Heavy),
                 PropJson.Int(entry, "height_cm", 0, int.MaxValue),
-                blockers);
+                blockers,
+                CoverFacing(entry));
+        }
+
+        private static bool CoverFacing(JsonValue entry)
+        {
+            if (!entry.TryGet("cover_facing", out JsonValue facing))
+            {
+                return false;
+            }
+            string text = facing.AsString();
+            if (text != "orientation" && text != "any")
+            {
+                throw facing.Error($"cover_facing « {text} » inconnu (orientation ou any)");
+            }
+            return text == "any";
         }
     }
 }

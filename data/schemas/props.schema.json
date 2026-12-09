@@ -19,6 +19,7 @@
           "name": {"type": "string", "x-loc": true, "description": "Clé de localisation du nom affiché."},
           "hit_points": {"type": "integer", "minimum": 1, "description": "Points de vie d'un décor neuf."},
           "cover": {"type": "integer", "minimum": 0, "maximum": 2, "description": "Couverture : 0 aucune, 1 légère, 2 lourde."},
+          "cover_facing": {"enum": ["orientation", "any"], "description": "Normale du point de couverture (T-S4-04) : orientation du décor (muret, haie, sacs de sable) ou any, la direction du soldat vers le décor (arbre, buisson : protège de tous côtés). orientation par défaut."},
           "height_cm": {"type": "integer", "minimum": 0, "description": "Hauteur au-dessus du sol, en centimètres."},
           "blocks_vision": {"type": "boolean", "description": "Le décor bloque la vue."},
           "blocks_movement": {"type": "boolean", "description": "Le décor bloque le passage."},

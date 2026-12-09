@@ -58,6 +58,8 @@ namespace Sim.Tactical.Props
 
         public int TypeOf(int prop) => _type[Check(prop)];
 
+        public PropDefinition DefinitionOf(int prop) => _types[TypeOf(prop)];
+
         public FVec2 PositionOf(int prop) => _position[Check(prop)];
 
         public Fix OrientationOf(int prop) => _orientation[Check(prop)];
