@@ -152,13 +152,15 @@ namespace Game.Presentation.Infantry
             CombatRules combat = CombatRules.Load(reader, File.ReadAllText(combatPath), combatPath);
             string weaponsPath = Path.Combine(data, "base", "weapons", "weapons.json");
             Core.Data.DataRegistry<WeaponDefinition> weapons = WeaponDefinition.Load(reader, File.ReadAllText(weaponsPath), weaponsPath);
+            string moralePath = Path.Combine(data, "base", "units", "morale.json"); // T-S4-05 : cloués couchés, replis, rupture
+            MoraleRules morale = MoraleRules.Load(reader, File.ReadAllText(moralePath), moralePath);
             _houses = terrain.Generated.Houses.ToArray();
             _retreat = new FVec2((Fix)(_map.Width / 2), (Fix)(_map.Height / 2));
             // T-S4-04 : un point de couverture par arbre de la scène, puis un pli devant chaque soldat du camp 1 (retranché).
             _cover = new CoverPoints(combat, _map.Width, _map.Height, scene.Props.Count + setup.Total, scene.Props);
             _cover.AddProps();
             _sim = new InfantrySimulation(_map, scene.Layers, terrain.Generated.Woods, rules, setup.Total, navigation, formations,
-                orders, _houses, visibility, combat, weapons, CombatSeed, _cover);
+                orders, _houses, visibility, combat, weapons, CombatSeed, _cover, morale);
             setup.Spawn(_sim, _map.Width / 2, _map.Height / 2, setup.SideGap);
             setup.Entrench(_sim, _cover);
             for (int i = 0; i < _sim.Soldiers.Count; i++)
@@ -597,6 +599,7 @@ namespace Game.Presentation.Infantry
                 }
             }
             DrawTracers(alpha);
+            DrawSuppression(alpha);
             DrawCover();
             if (_previewCount > 0)
             {
