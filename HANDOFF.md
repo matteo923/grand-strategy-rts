@@ -716,7 +716,7 @@
   soldats couchés sous le feu au lieu d'un soldat tendu (suppression maximale 23,9 en 60 s, répartie par le balayage).
 
 ## En cours
-- Sprint S4 : T-S4-01 à T-S4-04 dans `main` (PR 31 à 34) ; T-S4-05 dans `main` (PR 35) ; calibrage sur `claude/t-s4-05-calibrage` (PR 36, à fusionner) ; balayage des MG sur `claude/t-s4-05-balayage` (PR 37, à fusionner après la PR 36).
+- Sprint S4 : T-S4-01 à T-S4-04 dans `main` (PR 31 à 34) ; T-S4-05 dans `main` (PR 35) ; calibrage dans `main` (PR 36) ; balayage des MG sur `claude/t-s4-05-balayage` (PR 37, à fusionner après la PR 36).
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
