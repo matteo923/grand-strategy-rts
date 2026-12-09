@@ -154,6 +154,8 @@ Ajoutés au fil des sprints ; une ligne par piège, avec le sprint d'origine.
   `tools/test-sprint-sxx.sh`.
 - (S2) Code Unity vérifiable sans Unity : le compiler contre le paquet NuGet `UnityEngine.Modules` (projet jetable hors
   dépôt, `netstandard2.1`, C# 9).
+- (S4) Fusion par squash : GitHub reprend le titre de la PR comme message de commit ; titre de PR au format
+  `type(système): résumé`, sinon `tools/check-tree.sh` rougit sur `main` (squash de la PR 37 exempté par son SHA).
 
 ## Où chercher
 - Roadmap complète : [docs/design/roadmap.md](docs/design/roadmap.md).
