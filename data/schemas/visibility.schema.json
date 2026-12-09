@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "visibility.schema.json",
+  "title": "Visibilité et brouillard (T-S4-02)",
+  "description": "Jauge de repérage par paire de soldats ennemis : vitesse (jauge par seconde) interpolée selon la distance, multipliée par la couverture de la cible, son mouvement, son tir, le mouvement de l'observateur et la météo ; cible visible quand la jauge atteint 1, et encore visible_hold_s après la perte de la ligne de vue. Lignes de vue entre les yeux (hauteur selon la posture). Brouillard par camp sur une grille de fog_cell_m. Valeurs de conception : certainty incertain (ADR-004).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["update_ticks", "eye_height_m", "spot_rate", "cover", "target_moving", "target_firing", "observer_moving", "weather", "visible_hold_s", "gauge_decay_per_s", "fog_cell_m", "fog_radius_m", "fog_update_ticks", "certainty", "sources"],
+  "properties": {
+    "update_ticks": {"type": "integer", "minimum": 1, "maximum": 20, "description": "Jauges et lignes de vue recalculées tous les update_ticks ticks (20 ticks/s)."},
+    "eye_height_m": {
+      "type": "object", "additionalProperties": false, "required": ["standing", "crouched", "prone"],
+      "description": "Hauteur de l'œil au-dessus du sol selon la posture, en m (aussi le point visé de la cible).",
+      "properties": {
+        "standing": {"type": "number", "minimum": 0.1, "maximum": 3},
+        "crouched": {"type": "number", "minimum": 0.1, "maximum": 3},
+        "prone": {"type": "number", "minimum": 0.1, "maximum": 3}
+      }
+    },
+    "spot_rate": {
+      "type": "array", "minItems": 2,
+      "description": "Vitesse de remplissage de la jauge (par seconde) selon la distance, interpolée linéairement ; distances croissantes depuis 0 m, la dernière (vitesse 0) est la portée maximale.",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["range_m", "per_s"],
+        "properties": {"range_m": {"type": "number", "minimum": 0, "maximum": 2000}, "per_s": {"type": "number", "minimum": 0, "maximum": 100}}
+      }
+    },
+    "cover": {
+      "type": "object", "additionalProperties": false, "required": ["none", "light", "heavy"],
+      "description": "Multiplicateur selon la couverture de la cellule de la cible.",
+      "properties": {"none": {"type": "number", "minimum": 0, "maximum": 10}, "light": {"type": "number", "minimum": 0, "maximum": 10}, "heavy": {"type": "number", "minimum": 0, "maximum": 10}}
+    },
+    "target_moving": {"type": "number", "minimum": 0, "maximum": 10, "description": "Multiplicateur si la cible bouge."},
+    "target_firing": {"type": "number", "minimum": 0, "maximum": 10, "description": "Multiplicateur si la cible tire."},
+    "observer_moving": {"type": "number", "minimum": 0, "maximum": 10, "description": "Multiplicateur si l'observateur bouge."},
+    "weather": {
+      "type": "array", "minItems": 1,
+      "description": "Météos (la première par défaut) et leur multiplicateur.",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "factor"],
+        "properties": {"id": {"type": "string"}, "factor": {"type": "number", "minimum": 0, "maximum": 10}}
+      }
+    },
+    "visible_hold_s": {"type": "number", "minimum": 0, "maximum": 60, "description": "Une cible repérée reste visible ce temps après la perte de la ligne de vue."},
+    "gauge_decay_per_s": {"type": "number", "minimum": 0, "maximum": 10, "description": "Baisse par seconde d'une jauge non pleine sans ligne de vue."},
+    "fog_cell_m": {"type": "integer", "minimum": 1, "maximum": 8, "description": "Côté d'une cellule du brouillard, en m."},
+    "fog_radius_m": {"type": "integer", "minimum": 2, "maximum": 1000, "description": "Portée de la vue d'un soldat dans le brouillard, en m."},
+    "fog_update_ticks": {"type": "integer", "minimum": 1, "maximum": 100, "description": "Brouillard recalculé tous les fog_update_ticks ticks."},
+    "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+    "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
+  }
+}
