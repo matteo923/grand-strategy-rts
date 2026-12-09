@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-09, sprint S4 en cours (T-S4-01 à T-S4-04 fusionnés, T-S4-05 Suppression et moral)
+# HANDOFF : état au 2026-12-09, sprint S4 en cours (T-S4-01 à T-S4-05 fusionnés, calibrage de T-S4-05)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -702,9 +702,15 @@
   - Visible en Play (menu « GSR > Démo jouable ») : cube au-dessus de la tête des soldats supprimés (jaune tendu, orange cloué et
     couché, rouge panique, qui se replie) ; escouade en rupture qui court à son point de départ. Compilé hors Unity contre
     `UnityEngine.Modules` ; à essayer dans l'éditeur.
+- Calibrage de T-S4-05 (branche `claude/t-s4-05-calibrage`, depuis `main` à `40cf90c`, décision de l'utilisateur : posture de
+  la cible) : bloc `hit_target_posture` de `combat.json` (debout 1, accroupi 0,8, couché 0,5, `incertain`), appliqué par
+  `FireControl` ; `Morale` couche un soldat immobile sous le feu (balle proche depuis moins de 2 s). Duels égaux : 56 à 64 s
+  (critère 40 à 120 s atteint, test réactivé). MG : toujours pas de clouage (~38 s, anéantissement), test toujours `[Explicit]`.
+  Tests modifiés (règle 8) : `PinnedShooter_HitsLessOften`, `Veterancy_RaisesHitChance` (cible couchée × 0,5, échantillon
+  porté à 400 s), `Thresholds_…` (soldat tendu immobile couché). Visible en Play : les soldats se couchent sous le feu.
 
 ## En cours
-- Sprint S4 : T-S4-01 à T-S4-04 dans `main` (PR 31 à 34) ; T-S4-05 sur `claude/t-s4-05-suppression-moral` (PR 35, à fusionner).
+- Sprint S4 : T-S4-01 à T-S4-04 dans `main` (PR 31 à 34) ; T-S4-05 dans `main` (PR 35) ; calibrage sur `claude/t-s4-05-calibrage` (PR à ouvrir).
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
@@ -728,6 +734,8 @@
   `claude/*` sont dépassées et peuvent être supprimées.
 
 ## Décisions prises (utilisateur, 2026-12-02)
+- (2026-12-09) Calibrage de T-S4-05 : la posture de la cible entre dans P_touche (choix de l'utilisateur parmi posture de la
+  cible, létalité plus basse, suppression plus forte, moral plus fragile).
 - (2026-12-09) Dépôt rendu public (minutes GitHub Actions épuisées en privé) ; `main` protégée par une seule règle, le ruleset
   `protection-main` (créé le 2026-12-02, actif depuis le passage en public) : PR obligatoire sans approbation, historique
   linéaire (« Rebase and merge » ou « Squash »), branche à jour avant fusion, contrôles requis `tools/check (build, tests,
@@ -1204,11 +1212,11 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
-- (T-S4-05) **Calibrage (à trancher)** : avec les valeurs de la roadmap, la létalité domine. Une MG 34 tue ~1,3 soldat/s à
-  100 m ; la suppression d'un soldat visé plafonne vers 20 avant sa mort ; clouer 8 soldats à 50 demande ≥ 400 points, la
-  MG en produit ~25/s (et recharge 6 s après 50 coups). Duel égal : 36 s, aucune rupture (8 morts = − 48 de moral). Pistes, à
-  choisir par l'humain : posture de la cible dans P_touche (couché × 0,5 par exemple), létalité des armes plus basse,
-  suppression des armes plus haute, moral plus fragile. Les deux tests sont `[Explicit]` (lancés par la clôture du sprint).
+- (T-S4-05) **Calibrage de la MG (reste à trancher)** : la posture de la cible (décision du 2026-12-09) règle la durée des
+  duels mais pas le clouage : la MG concentre son feu sur un soldat et anéantit l'escouade en ~38 s sans la clouer (élargir
+  l'écart des balles manquées jusqu'à 12 m n'y change rien). Pistes : tir de la MG réparti sur l'escouade (fauchage, T-S4-07),
+  suppression des mitrailleuses plus forte, ou critère « clouée » au niveau de l'escouade. **Couché sous le feu** : règle de
+  conception ajoutée au calibrage (soldat immobile, balle proche depuis moins de 2 s), à valider.
 - (T-S4-05) **Balle proche** : point de passage = la cible si elle touche, sinon la cible décalée latéralement d'un écart
   tiré dans ± 3 m (flux `tir`) ; suppression des soldats adverses (pas de son camp) à moins de 3 m de ce point. **M_supp et
   seuils cumulés** : précision × (1 − 0,5 s/100) × 0,8 (tendu) ou × 0,5 (cloué). **Chef** : premier soldat en état de
@@ -1385,11 +1393,9 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
-- (T-S4-05) Critères du sprint non atteints avec les valeurs de la roadmap (tests `[Explicit]` de `MoraleTests`, lancés
-  par nom) : MG légère qui cloue 8 fusiliers à 100 m en 22,7 s en moyenne (20 tirages ; la moitié de l'escouade hors de
-  combat en 9,7 s), au lieu de 5 à 8 s ; duel de 8 fusiliers contre 8 en 36,3 s (10 duels), au lieu de 40 à 120 s, fin par
-  anéantissement. Dans la démo (60 s), un soldat atteint 51,7 de suppression mais aucun ne reste cloué. Calibrage :
-  « Décisions à valider » (T-S4-05), puis banc T-S4-09.
+- (T-S4-05) Critère du sprint non atteint (test `[Explicit]` `LightMachineGun_PinsRifleSquadInOpen_In5To8sAt100m`) :
+  avec le calibrage par la posture de la cible, la MG anéantit les 8 fusiliers en ~38 s sans les clouer, au lieu de 5 à 8 s.
+  Le critère des duels égaux (40 à 120 s) est atteint depuis le calibrage. Voir « Décisions à valider » (T-S4-05).
 - (T-S4-04) Plis de terrain non détectés dans le relief ; maisons de `GeneratedMap` sans fenêtres (pas en `BuildingLayer`) ;
   points de couverture hors snapshot (reposés à l'identique par l'appelant). `tools/test-headless.sh` et
   `tools/test-determinisme.sh` lisent le JSON avec `python3` : rouges sur un PC sans Python.
@@ -1602,7 +1608,7 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S4-06 Blessures et soins (précision × 0,7 du blessé léger, perte de PV du blessé grave, médecin, évacuation), après la
-décision de calibrage de T-S4-05 (« Décisions à valider »). À l'utilisateur : menu « GSR > Démo jouable », Play : cubes jaunes,
-orange (couchés) et rouges (repli) au-dessus des soldats sous le feu ; talus de T-S4-04 et modes de tir J/K/L/O de T-S4-03
+T-S4-06 Blessures et soins (précision × 0,7 du blessé léger, perte de PV du blessé grave, médecin, évacuation) ; clouage par la MG : piste
+à choisir (« Décisions à valider »). À l'utilisateur : menu « GSR > Démo jouable », Play : les soldats se couchent sous le feu,
+cubes jaunes, orange (cloués) et rouges (repli) au-dessus de leur tête ; talus de T-S4-04 et modes de tir J/K/L/O de T-S4-03
 pas encore essayés dans l'éditeur.

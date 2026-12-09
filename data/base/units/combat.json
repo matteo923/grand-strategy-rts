@@ -4,6 +4,7 @@
   "default_training": 50,
   "threat": {"firing_at_us": 2, "switch_factor": 1.5, "min_distance_m": 1, "unarmed_firepower": 1},
   "hit_posture": {"standing": 1.0, "crouched": 1.05, "prone": 1.15},
+  "hit_target_posture": {"standing": 1.0, "crouched": 0.8, "prone": 0.5},
   "hit_moving": {"walk": 0.8, "run": 0.6},
   "hit_clamp": {"min": 0.02, "max": 0.95},
   "sector_half_angle_deg": 45,
@@ -16,5 +17,5 @@
     "destroyed_level_loss": 1
   },
   "certainty": "incertain",
-  "sources": ["docs/design/roadmap.md (S4, T-S4-03 : score de menace = puissance de feu / distance, prime aux cibles qui nous tirent dessus ; temps de visée de 0,5 à 1,5 s selon l'entraînement ; modes tir à volonté, riposte seulement, ne pas tirer, couvrir un secteur ; formule P_touche : postures couché × 1,15, accroupi × 1,05, debout × 1,0, mouvement × 0,6 course, × 0,8 marche, bornes 0,02 et 0,95)", "docs/design/roadmap.md (S4, T-S4-04 : M_couv 1,0 sans couverture, 0,65 légère, 0,35 lourde, seulement si le tireur est dans l'arc de ±60° autour de la normale de l'abri ; un décor détruit perd un niveau de couverture)", "valeurs de conception sans source (T-S4-03) : target_update_ticks, default_training, threat.firing_at_us, threat.switch_factor, threat.min_distance_m, threat.unarmed_firepower, sector_half_angle_deg, default_mode", "valeurs de conception sans source (T-S4-04) : cover.radius_m, cover.window_level"]
+  "sources": ["docs/design/roadmap.md (S4, T-S4-03 : score de menace = puissance de feu / distance, prime aux cibles qui nous tirent dessus ; temps de visée de 0,5 à 1,5 s selon l'entraînement ; modes tir à volonté, riposte seulement, ne pas tirer, couvrir un secteur ; formule P_touche : postures couché × 1,15, accroupi × 1,05, debout × 1,0, mouvement × 0,6 course, × 0,8 marche, bornes 0,02 et 0,95)", "docs/design/roadmap.md (S4, T-S4-04 : M_couv 1,0 sans couverture, 0,65 légère, 0,35 lourde, seulement si le tireur est dans l'arc de ±60° autour de la normale de l'abri ; un décor détruit perd un niveau de couverture)", "valeurs de conception sans source (T-S4-03) : target_update_ticks, default_training, threat.firing_at_us, threat.switch_factor, threat.min_distance_m, threat.unarmed_firepower, sector_half_angle_deg, default_mode", "valeurs de conception sans source (T-S4-04) : cover.radius_m, cover.window_level", "calibrage de T-S4-05 (décision de l'utilisateur du 2026-12-09 : posture de la cible dans P_touche) ; valeurs de conception sans source : hit_target_posture (accroupi 0,8, couché 0,5 ; duels égaux de 56 à 64 s, dans les 40 à 120 s de la roadmap)"]
 }

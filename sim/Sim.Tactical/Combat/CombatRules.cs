@@ -16,7 +16,7 @@ namespace Sim.Tactical.Combat
     {
         private static readonly string[] Keys =
         {
-            "target_update_ticks", "aim_time_s", "default_training", "threat", "hit_posture", "hit_moving", "hit_clamp",
+            "target_update_ticks", "aim_time_s", "default_training", "threat", "hit_posture", "hit_target_posture", "hit_moving", "hit_clamp",
             "sector_half_angle_deg", "default_mode", "cover", "certainty", "sources",
         };
 
@@ -27,6 +27,7 @@ namespace Sim.Tactical.Combat
         private readonly int _aimUntrained;
         private readonly int _aimTrained;
         private readonly Fix[] _posture;
+        private readonly Fix[] _targetPosture;
         private readonly Fix[] _moving;
         private readonly Fix[] _cover;
 
@@ -58,6 +59,12 @@ namespace Sim.Tactical.Combat
             {
                 Number(posture, "standing", Fix.Zero, MaxFactor), Number(posture, "crouched", Fix.Zero, MaxFactor),
                 Number(posture, "prone", Fix.Zero, MaxFactor),
+            };
+            JsonValue target = root.Get("hit_target_posture");
+            _targetPosture = new[]
+            {
+                Number(target, "standing", Fix.Zero, MaxFactor), Number(target, "crouched", Fix.Zero, MaxFactor),
+                Number(target, "prone", Fix.Zero, MaxFactor),
             };
             JsonValue moving = root.Get("hit_moving");
             _moving = new[] { Number(moving, "walk", Fix.Zero, MaxFactor), Number(moving, "run", Fix.Zero, MaxFactor) };
@@ -143,6 +150,9 @@ namespace Sim.Tactical.Combat
         }
 
         public Fix PostureFactor(Posture posture) => _posture[(int)posture];
+
+        /// <summary>Multiplicateur de la probabilité de toucher selon la posture de la cible (calibrage T-S4-05, décision humaine).</summary>
+        public Fix TargetPostureFactor(Posture posture) => _targetPosture[(int)posture];
 
         public Fix MovingFactor(Gait gait) => _moving[(int)gait];
 

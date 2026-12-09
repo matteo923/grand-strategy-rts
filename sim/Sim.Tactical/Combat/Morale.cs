@@ -14,7 +14,8 @@ namespace Sim.Tactical.Combat
     /// adverse, en état de combattre, proche du point de passage d'une balle, la suppression de l'arme × (1 − d / rayon) ;
     /// décroissance après <see cref="MoraleRules.DecayDelayTicks"/> ticks sans balle proche, plus rapide si le chef de
     /// l'escouade (autre que le soldat) est proche. Tendu et cloué réduisent la précision (<see cref="AccuracyFactor"/>) ;
-    /// cloué force la posture couchée (rampe seulement) ; la panique empêche de tirer et lance un repli au point de ralliement.
+    /// cloué force la posture couchée (rampe seulement) ; sous le feu (balle proche depuis moins que le délai de décroissance)
+    /// et immobile, un soldat se couche (calibrage, décision du 2026-12-09 : la cible couchée est moins touchée) ; la panique empêche de tirer et lance un repli au point de ralliement.
     /// </para>
     /// <para>
     /// Moral (0 à <see cref="MoraleRules.MaxMorale"/> par escouade, identifiants de 0 à la capacité − 1, les autres sans moral) :
@@ -359,6 +360,10 @@ namespace Sim.Tactical.Combat
             else if (level == SuppressionLevel.Pinned && _soldiers.PostureOf(i) != Posture.Prone)
             {
                 _soldiers.SetPosture(i, Posture.Prone);
+            }
+            else if (tick - _lastNear[i] < Rules.DecayDelayTicks && _soldiers.PostureOf(i) != Posture.Prone && _soldiers.VelocityOf(i) == FVec2.Zero)
+            {
+                _soldiers.SetPosture(i, Posture.Prone); // sous le feu et immobile : se couche
             }
         }
 

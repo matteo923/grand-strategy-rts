@@ -5,7 +5,7 @@
   "description": "Choix de la cible par score de menace (cadence de l'arme de la cible divisée par la distance, multipliée par firing_at_us si la cible vise notre escouade ; on ne change de cible que pour un score switch_factor fois plus grand), temps de visée interpolé selon l'entraînement (0 à 100), probabilité de toucher = P_base(d) de l'arme × posture du tireur × mouvement du tireur, × couverture de la cible (bloc cover), bornée par hit_clamp. Modes de tir : fire_at_will, return_fire, hold_fire, cover_sector (± sector_half_angle_deg autour de la direction donnée). Valeurs de conception : certainty incertain (ADR-004).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["target_update_ticks", "aim_time_s", "default_training", "threat", "hit_posture", "hit_moving", "hit_clamp", "sector_half_angle_deg", "default_mode", "cover", "certainty", "sources"],
+  "required": ["target_update_ticks", "aim_time_s", "default_training", "threat", "hit_posture", "hit_target_posture", "hit_moving", "hit_clamp", "sector_half_angle_deg", "default_mode", "cover", "certainty", "sources"],
   "properties": {
     "target_update_ticks": {"type": "integer", "minimum": 1, "maximum": 100, "description": "Choix de la cible réévalué tous les target_update_ticks ticks (20 ticks/s)."},
     "aim_time_s": {
@@ -27,6 +27,11 @@
     "hit_posture": {
       "type": "object", "additionalProperties": false, "required": ["standing", "crouched", "prone"],
       "description": "Multiplicateur de la probabilité de toucher selon la posture du tireur.",
+      "properties": {"standing": {"type": "number", "minimum": 0, "maximum": 10}, "crouched": {"type": "number", "minimum": 0, "maximum": 10}, "prone": {"type": "number", "minimum": 0, "maximum": 10}}
+    },
+    "hit_target_posture": {
+      "type": "object", "additionalProperties": false, "required": ["standing", "crouched", "prone"],
+      "description": "Multiplicateur de la probabilité de toucher selon la posture de la cible (ajout au calibrage de T-S4-05, décision de l'utilisateur du 2026-12-09 : un soldat couché est plus difficile à toucher).",
       "properties": {"standing": {"type": "number", "minimum": 0, "maximum": 10}, "crouched": {"type": "number", "minimum": 0, "maximum": 10}, "prone": {"type": "number", "minimum": 0, "maximum": 10}}
     },
     "hit_moving": {
