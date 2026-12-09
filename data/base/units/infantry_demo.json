@@ -11,6 +11,8 @@
   "heavy_weapon": "weapon.ger.mg34",
   "rifleman_weapon": "weapon.ger.kar98k",
   "side_gap_m": 100,
+  "entrenched_level": 2,
+  "entrenchment_offset_m": 1,
   "certainty": "incertain",
-  "sources": ["docs/design/roadmap.md (ch. 6, S3 : 40 soldats en 4 escouades)", "valeurs de conception sans source (démo S3) : columns, spacing_m, hit_points", "valeurs de conception sans source (démo T-S4-03) : armes par rôle, side_gap_m (camps écartés de 100 m, distance des tests d'acceptation du sprint S4)"]
+  "sources": ["docs/design/roadmap.md (ch. 6, S3 : 40 soldats en 4 escouades)", "valeurs de conception sans source (démo S3) : columns, spacing_m, hit_points", "valeurs de conception sans source (démo T-S4-03) : armes par rôle, side_gap_m (camps écartés de 100 m, distance des tests d'acceptation du sprint S4)", "valeurs de conception sans source (démo T-S4-04) : entrenched_level (second camp derrière un pli de terrain lourd), entrenchment_offset_m"]
 }

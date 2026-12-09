@@ -154,9 +154,13 @@ namespace Game.Presentation.Infantry
             Core.Data.DataRegistry<WeaponDefinition> weapons = WeaponDefinition.Load(reader, File.ReadAllText(weaponsPath), weaponsPath);
             _houses = terrain.Generated.Houses.ToArray();
             _retreat = new FVec2((Fix)(_map.Width / 2), (Fix)(_map.Height / 2));
+            // T-S4-04 : un point de couverture par arbre de la scène, puis un pli devant chaque soldat du camp 1 (retranché).
+            _cover = new CoverPoints(combat, _map.Width, _map.Height, scene.Props.Count + setup.Total, scene.Props);
+            _cover.AddProps();
             _sim = new InfantrySimulation(_map, scene.Layers, terrain.Generated.Woods, rules, setup.Total, navigation, formations,
-                orders, _houses, visibility, combat, weapons, CombatSeed);
+                orders, _houses, visibility, combat, weapons, CombatSeed, _cover);
             setup.Spawn(_sim, _map.Width / 2, _map.Height / 2, setup.SideGap);
+            setup.Entrench(_sim, _cover);
             for (int i = 0; i < _sim.Soldiers.Count; i++)
             {
                 _sim.Visibility.SetSide(i, _sim.Soldiers.SquadOf(i) < setup.Squads / 2 ? 0 : 1); // mise en place, comme Spawn
@@ -593,6 +597,7 @@ namespace Game.Presentation.Infantry
                 }
             }
             DrawTracers(alpha);
+            DrawCover();
             if (_previewCount > 0)
             {
                 // T-S3-06 : aperçu du trajet jusqu'au curseur (avant l'ordre).

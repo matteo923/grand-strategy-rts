@@ -1,6 +1,8 @@
 using System;
 using Core.Data;
 using Core.Math;
+using Sim.Tactical.Combat;
+using Sim.Tactical.Props;
 
 namespace Sim.Tactical.Units
 {
@@ -10,6 +12,7 @@ namespace Sim.Tactical.Units
     /// franchissable libre la plus proche de sa place (recherche en anneaux, ordre fixe) : déterministe.
     /// Le premier soldat d'une escouade est le chef, le deuxième le rôle lourd, les autres des fusiliers.
     /// Armes par rôle et écart entre les deux camps (T-S4-03) : identifiants d'armes et <see cref="SideGap"/>.
+    /// Retranchement du second camp (T-S4-04) : <see cref="Entrench"/>.
     /// </summary>
     public sealed class InfantryDemoSetup
     {
@@ -33,6 +36,18 @@ namespace Sim.Tactical.Units
             if (SideGap < 0)
             {
                 throw gap.Error("side_gap_m : entier ≥ 0 attendu");
+            }
+            JsonValue level = root.Get("entrenched_level");
+            if (level.AsInt() < 0 || level.AsInt() > (int)CoverLevel.Heavy)
+            {
+                throw level.Error("entrenched_level : 0, 1 ou 2 attendu");
+            }
+            EntrenchedLevel = (CoverLevel)level.AsInt();
+            JsonValue offset = root.Get("entrenchment_offset_m");
+            EntrenchmentOffset = offset.AsInt();
+            if (EntrenchmentOffset < 0)
+            {
+                throw offset.Error("entrenchment_offset_m : entier ≥ 0 attendu");
             }
         }
 
@@ -62,6 +77,40 @@ namespace Sim.Tactical.Units
 
         /// <summary>Écart vers l'est entre la première moitié des escouades et la seconde, en m (passé à <see cref="Spawn"/>).</summary>
         public int SideGap { get; }
+
+        /// <summary>Niveau du pli de terrain devant chaque soldat du second camp (aucun : pas de retranchement).</summary>
+        public CoverLevel EntrenchedLevel { get; }
+
+        /// <summary>Distance vers l'ouest entre un soldat du second camp et son pli, en m.</summary>
+        public int EntrenchmentOffset { get; }
+
+        /// <summary>
+        /// Pose un pli de terrain de niveau <see cref="EntrenchedLevel"/>, normale vers l'ouest, à <see cref="EntrenchmentOffset"/> m
+        /// à l'ouest de chaque soldat des escouades de la seconde moitié (camp 1, celui de l'est après <see cref="Spawn"/>) ; rend le
+        /// nombre de points posés (0 sans retranchement). Après <see cref="Spawn"/>, avant le premier tick.
+        /// </summary>
+        public int Entrench(InfantrySimulation simulation, CoverPoints cover)
+        {
+            if (simulation == null || cover == null)
+            {
+                throw new ArgumentNullException(simulation == null ? nameof(simulation) : nameof(cover));
+            }
+            if (EntrenchedLevel == CoverLevel.None)
+            {
+                return 0;
+            }
+            int placed = 0;
+            Soldiers soldiers = simulation.Soldiers;
+            for (int i = 0; i < soldiers.Count; i++)
+            {
+                if (soldiers.SquadOf(i) >= Squads / 2)
+                {
+                    cover.AddTerrain(soldiers.PositionOf(i) - new FVec2((Fix)EntrenchmentOffset, Fix.Zero), Fix.Pi, EntrenchedLevel);
+                    placed++;
+                }
+            }
+            return placed;
+        }
 
         /// <summary>Identifiant de l'arme d'un soldat de rôle <paramref name="role"/> (rôle inconnu : celle des fusiliers).</summary>
         public string WeaponForRole(int role) => role == LeaderRole ? LeaderWeapon : role == HeavyRole ? HeavyWeapon : RiflemanWeapon;
