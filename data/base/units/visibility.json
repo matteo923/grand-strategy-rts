@@ -1,0 +1,30 @@
+{
+  "update_ticks": 4,
+  "eye_height_m": {"standing": 1.6, "crouched": 1.0, "prone": 0.5},
+  "spot_rate": [
+    {"range_m": 0, "per_s": 4},
+    {"range_m": 25, "per_s": 2},
+    {"range_m": 50, "per_s": 1},
+    {"range_m": 100, "per_s": 0.5},
+    {"range_m": 200, "per_s": 0.2},
+    {"range_m": 400, "per_s": 0}
+  ],
+  "cover": {"none": 1, "light": 0.6, "heavy": 0.35},
+  "target_moving": 1.5,
+  "target_firing": 3,
+  "observer_moving": 0.75,
+  "weather": [
+    {"id": "weather.clear", "factor": 1},
+    {"id": "weather.overcast", "factor": 0.9},
+    {"id": "weather.rain", "factor": 0.6},
+    {"id": "weather.snow", "factor": 0.5},
+    {"id": "weather.fog", "factor": 0.3}
+  ],
+  "visible_hold_s": 3,
+  "gauge_decay_per_s": 0.25,
+  "fog_cell_m": 2,
+  "fog_radius_m": 120,
+  "fog_update_ticks": 10,
+  "certainty": "incertain",
+  "sources": ["docs/design/roadmap.md (S4, T-S4-02 : jauge de repérage 0 à 1 par ennemi selon distance, couverture, mouvement, tir et météo ; visible à 1 et 3 s après ; œil à 1,6 m debout, 0,5 m couché ; brouillard par camp sur une grille de 2 m)", "valeurs de conception sans source (T-S4-02) : update_ticks, eye_height_m.crouched, spot_rate, cover, target_moving, target_firing, observer_moving, weather, gauge_decay_per_s, fog_radius_m, fog_update_ticks"]
+}
