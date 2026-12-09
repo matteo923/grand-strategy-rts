@@ -54,6 +54,10 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
   ne dépasse jamais le budget et le résultat ne dépend pas du découpage : un snapshot garde le nombre d'unités faites et
   rejoue la recherche au chargement. Carte modifiée : `NavGrid.Rebuild()` puis nouveau `ClusterGraph`. Test coûteux :
   `NAV_PAIRS` (paires par profil, 1 000 par défaut).
+- Débloquer (T-S3-08) : `SoldierMovement.BlockedTicksOf` compte les ticks de pas refusé par le terrain (hash, snapshot) ;
+  au seuil `stuck_ticks` (`navigation.json`), `Navigator` redemande un chemin et le suit en mode strict (`IsStrict` :
+  chaque point atteint exactement) ; un membre de formation bloqué rejoint par un chemin. Pas de glissement le long des
+  murs : il faisait se chevaucher les escouades formées.
 - Formations (`Units/SquadFormations`, `FormationRules`, `FormationShape`, T-S3-04) : règles dans
   `data/base/units/formations.json`. Chef = soldat vivant de plus petit indice de l'escouade ; les autres vont à leur
   emplacement (`SlotOffset`, repère local X à droite, Y devant) ; plafond de vitesse du chef posé à chaque tick par

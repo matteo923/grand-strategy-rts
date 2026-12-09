@@ -11,7 +11,8 @@ namespace Sim.Tactical.Units
     /// fait avancer en ligne droite vers elle (le chemin viendra de la navigation, T-S3-03), puis écarte les soldats qui se
     /// chevauchent (pas d'évitement). Vitesses et multiplicateurs : <see cref="MovementRules"/>, lus à la cellule de départ
     /// du pas (sol, masque des bois denses, pente des calques dérivés, rôle). Une cellule infranchissable (sol de
-    /// multiplicateur nul, obstacle au passage, hors carte) n'est jamais entrée : le soldat attend devant.
+    /// multiplicateur nul, obstacle au passage, hors carte) n'est jamais entrée : le soldat attend devant ; chaque tick de pas
+    /// refusé compte (<see cref="BlockedTicksOf"/>, T-S3-08), et la navigation s'en sert pour débloquer le soldat.
     /// <para>
     /// Ordre d'un tick, fixe : 1) avance de chaque soldat vivant, par indice croissant (indépendants) ; 2) séparation :
     /// poussées de toutes les paires sommées (Jacobi, sommes de <c>Fix</c> exactes, donc indépendantes de l'ordre), puis
@@ -26,7 +27,10 @@ namespace Sim.Tactical.Units
         public const int TicksPerSecond = 20;
 
         /// <summary>Taille d'un enregistrement dans un snapshot, en octets (borne de <see cref="SnapshotReader.ReadCount"/>).</summary>
-        private const int RecordSize = 1 + 16 + 1;
+        private const int RecordSize = 1 + 16 + 1 + 4;
+
+        /// <summary>Plafond du compteur de blocage (aucun débordement, même pour un soldat coincé des heures).</summary>
+        private const int MaxBlockedTicks = 65535;
 
         private readonly Soldiers _soldiers;
         private readonly TacticalMap _map;
@@ -48,6 +52,7 @@ namespace Sim.Tactical.Units
         private readonly int[] _bucketOf;
         private readonly FVec2[] _push;
         private readonly Fix[] _speedLimit;
+        private readonly int[] _blocked;
 
         /// <param name="denseWoods">Masque des bois denses (non nul : bois), une valeur par cellule, ou vide.</param>
         public SoldierMovement(Soldiers soldiers, TacticalMap map, DerivedLayers layers, ReadOnlySpan<byte> denseWoods,
@@ -85,6 +90,7 @@ namespace Sim.Tactical.Units
             _push = new FVec2[capacity];
             _speedLimit = new Fix[capacity];
             _speedLimit.AsSpan().Fill(Fix.MaxValue);
+            _blocked = new int[capacity];
         }
 
         /// <summary>
@@ -103,6 +109,13 @@ namespace Sim.Tactical.Units
         }
 
         public bool HasDestination(int soldier) => _hasDestination[Check(soldier)];
+
+        /// <summary>
+        /// Ticks consécutifs où le pas du soldat vers sa destination a été refusé par le terrain (T-S3-08) ; remis à zéro par
+        /// un pas accepté, l'arrivée ou <see cref="Stop"/>, pas par une nouvelle destination. Un plafond de vitesse nul (chef
+        /// qui attend) ne compte pas : aucun pas n'est refusé.
+        /// </summary>
+        public int BlockedTicksOf(int soldier) => _blocked[Check(soldier)];
 
         public FVec2 DestinationOf(int soldier) => _destination[Check(soldier)];
 
@@ -130,7 +143,11 @@ namespace Sim.Tactical.Units
         }
 
         /// <summary>Retire la destination : le soldat s'arrête au prochain <see cref="Step"/>.</summary>
-        public void Stop(int soldier) => _hasDestination[Check(soldier)] = false;
+        public void Stop(int soldier)
+        {
+            _hasDestination[Check(soldier)] = false;
+            _blocked[soldier] = 0;
+        }
 
         /// <summary>Un tick : avance puis séparation (ordre documenté sur la classe).</summary>
         public void Step()
@@ -150,6 +167,7 @@ namespace Sim.Tactical.Units
                 FVec2 position = positions[i];
                 if (!_hasDestination[i] || !InMap(position))
                 {
+                    _blocked[i] = 0;
                     continue;
                 }
                 FVec2 toGoal = _destination[i] - position;
@@ -158,8 +176,13 @@ namespace Sim.Tactical.Units
                 bool arrives = toGoal.LengthSquared <= step * step;
                 FVec2 next = arrives ? _destination[i] : position + (toGoal * (step / toGoal.Length));
                 bool movable = state == SoldierState.Idle || state == SoldierState.Moving;
-                if (!Passable(next))
+                if (Passable(next))
                 {
+                    _blocked[i] = 0;
+                }
+                else
+                {
+                    _blocked[i] = Math.Min(_blocked[i] + 1, MaxBlockedTicks);
                     if (movable)
                     {
                         _soldiers.SetState(i, SoldierState.Moving);
@@ -195,6 +218,7 @@ namespace Sim.Tactical.Units
                 hasher.Write(_destination[i].X);
                 hasher.Write(_destination[i].Y);
                 hasher.Write((byte)_gait[i]);
+                hasher.Write(_blocked[i]);
             }
         }
 
@@ -209,6 +233,7 @@ namespace Sim.Tactical.Units
                 writer.WriteFix(_destination[i].X);
                 writer.WriteFix(_destination[i].Y);
                 writer.WriteByte((byte)_gait[i]);
+                writer.WriteInt32(_blocked[i]);
             }
         }
 
@@ -226,12 +251,14 @@ namespace Sim.Tactical.Units
             var has = new bool[count];
             var destination = new FVec2[count];
             var gait = new Gait[count];
+            var blocked = new int[count];
             for (int i = 0; i < count; i++)
             {
                 has[i] = reader.ReadBool();
                 destination[i] = new FVec2(reader.ReadFix(), reader.ReadFix());
                 gait[i] = (Gait)reader.ReadByte();
-                if ((byte)gait[i] > (byte)Gait.Run || (has[i] && !InMap(destination[i])))
+                blocked[i] = reader.ReadInt32();
+                if ((byte)gait[i] > (byte)Gait.Run || (has[i] && !InMap(destination[i])) || blocked[i] < 0 || blocked[i] > MaxBlockedTicks)
                 {
                     throw new InvalidDataException($"mouvement : enregistrement {i} invalide");
                 }
@@ -239,6 +266,7 @@ namespace Sim.Tactical.Units
             has.CopyTo(_hasDestination, 0);
             destination.CopyTo(_destination, 0);
             gait.CopyTo(_gait, 0);
+            blocked.CopyTo(_blocked, 0);
         }
 
         private void Separate(int count, Span<FVec2> positions, Span<FVec2> velocities)

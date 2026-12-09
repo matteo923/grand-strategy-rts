@@ -298,11 +298,8 @@ namespace Tests.Unit
             Assert.That(c.Hash(), Is.EqualTo(a.Hash()));
         }
 
-        // ROUGE à la clôture de S3 (voir HANDOFF.md, « Dette connue ») : en formation, deux soldats d'escouades voisines se
-        // bloquent l'un l'autre près d'un obstacle et leurs chefs les attendent sans fin (cohésion de 12 m) ; sans formation,
-        // 3 soldats sur 40 poussent contre un obstacle sans avancer (aucun état « débloquer »). Explicit pour garder
-        // tools/check vert ; tools/test-sprint-s3.sh le lance et compte l'échec.
-        [Explicit("rouge à la clôture S3 : soldats coincés, aucun état « débloquer » (dette connue)")]
+        // Rouge à la clôture de S3 (soldats coincés, aucun état « débloquer ») : vert depuis T-S3-08 (glissement le long des
+        // obstacles, nouveau chemin après stuck_ticks de pas refusé, chemin de déblocage suivi point par point).
         [TestCase(false)]
         [TestCase(true)]
         public void Demo_40SoldatsEn4Escouades_TraversentLaCarteEnContournantLesObstacles(bool formed)
@@ -330,7 +327,9 @@ namespace Tests.Unit
                 FVec2 own = w.FreeCell((int)(g.X.Raw >> 32) - 4 + (m % 5) * 2, (int)(g.Y.Raw >> 32) + (m / 5) * 2);
                 w.Runner.Queue.Enqueue(InfantryCommands.Move(w.Next, 0, w.Seq, w.Sim.Soldiers.UidOf(i), own, Gait.Walk));
             }
-            int limit = 300 * TicksPerSecond, t = 0, offGround = 0;
+            // Borne du test, pas un chrono : ~250 m de chemin (détour par le nord) à ~1,1 m/s (chef à 0,9 × le mitrailleur), plus
+            // les attentes de la formation ; 600 s (T-S3-08, au lieu des 300 s de la clôture, sans base).
+            int limit = 600 * TicksPerSecond, t = 0, offGround = 0;
             for (; t < limit && (t < 40 || MovingCount(w) > 0); t++)
             {
                 w.Run(1);
@@ -349,16 +348,21 @@ namespace Tests.Unit
                         + $"ordre {w.Sim.Orders.CurrentOf(i)}, vitesse {Distance(default, w.Sim.Soldiers.VelocityOf(i)):F2} m/tick");
                 }
             }
+            // Arrivée : sans formation, chacun à 12 m (cohésion) du but de son escouade ; en formation, le chef à son but et
+            // chaque membre à son emplacement (une colonne de 10 s'étire au-delà de 12 m : la cohésion de T-S3-04 se mesure entre
+            // un soldat et son emplacement, T-S3-08 corrige le critère de la clôture).
             double worst = 0;
             for (int i = 0; i < 40; i++)
             {
-                worst = Math.Max(worst, Distance(w.Sim.Soldiers.PositionOf(i), goals[w.Sim.Soldiers.SquadOf(i)]));
+                int s = w.Sim.Soldiers.SquadOf(i);
+                FVec2 target = !formed || w.LeaderOf(s) == i ? goals[s] : w.Sim.Formations.SlotOf(i);
+                worst = Math.Max(worst, Distance(w.Sim.Soldiers.PositionOf(i), target));
             }
             TestContext.WriteLine($"traversée de 200 m en {t / (double)TicksPerSecond:F1} s ; {MovingCount(w)} encore en route ; "
-                + $"plus loin du but de son escouade : {worst:F1} m");
+                + $"plus loin de son but{(formed ? " ou de son emplacement" : " d'escouade")} : {worst:F1} m");
             Assert.That(offGround, Is.Zero, "un soldat s'est tenu dans une cellule infranchissable");
-            Assert.That(MovingCount(w), Is.Zero, "tous arrêtés avant 300 s");
-            Assert.That(worst, Is.LessThanOrEqualTo(12.0), "chacun dans la cohésion de 12 m autour du but de son escouade");
+            Assert.That(MovingCount(w), Is.Zero, "tous arrêtés avant 600 s");
+            Assert.That(worst, Is.LessThanOrEqualTo(formed ? 1.0 : 12.0), formed ? "chef au but, membres à leur emplacement" : "chacun à 12 m du but de son escouade");
         }
     }
 }

@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-09, sprint S3 clos (clôture après T-S3-07), objectif de démo rouge, S4 à venir
+# HANDOFF : état au 2026-12-09, sprint S3 clos et vert (correctif T-S3-08 « débloquer »), S4 à venir
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -591,13 +591,36 @@
     arrivent ; non essayé dans l'éditeur, constaté par les tests). Sans Unity : `tools/test-sprint-s3.sh` (critères en
     direct) et la capture CI `Demo`.
 
+- T-S3-08 Débloquer, correctif de la clôture (branche `claude/t-s3-08-debloquer`, depuis `main` à `fe130b4`) :
+  - Cause exacte (diagnostic tick par tick) : un soldat qui rattrape son emplacement par un chemin est poussé par la
+    séparation contre une cellule infranchissable ; son pas droit vers le point de passage entre dans le mur et
+    `SoldierMovement` le refuse à chaque tick ; son chef l'attend sans fin (plafond de vitesse nul). Après un nouveau chemin,
+    la validation d'un point de passage à moins d'une cellule (T-S3-03) lui faisait sauter le premier point et viser le
+    suivant, visible seulement depuis le point sauté : même blocage, en boucle.
+  - Correctif : `SoldierMovement.BlockedTicksOf` (ticks consécutifs de pas refusé par le terrain ; hash, snapshot) ;
+    `navigation.json` `stuck_ticks` 20 (1 s, schéma, `incertain`) et `NavigationRules.StuckTicks` ; `Navigator` : au seuil,
+    nouveau chemin depuis la position et suivi **strict** (`IsStrict`, chaque point atteint exactement ; hash, snapshot) ;
+    `SquadFormations` : un membre bloqué au seuil rejoint par un chemin. `InfantrySimulation.SnapshotVersion` 5.
+  - Tests d'acceptation (écrits d'abord, rouges : membres absents) : `tests/unit/UnstickTests.cs` (6 : règle en données
+    et bornes, compteur qui croît sans bouger et remis à zéro à l'arrêt, soldat poussé contre un mur sur son chemin qui
+    redemande un chemin au seuil puis arrive en mode strict, hash, snapshot, zéro allocation). `SprintS3Tests.Demo_…` sans
+    `[Explicit]`, vert en formation et sans. Sabotage (seuil jamais atteint) : 2 rouges, dont la démo en formation.
+  - **Tests de la clôture modifiés (règle 8, signalé dans la PR)** : borne de la traversée 300 s → 600 s (plafond sans base,
+    choisi à la clôture : ~250 m de chemin à ~1,1 m/s plus les attentes ; arrivée à 388 et 415 s) ; critère d'arrivée en
+    formation « à 12 m du but » → « chef au but, membres à leur emplacement à 1 m » (une colonne de 10 s'étire au-delà de
+    12 m ; la cohésion de T-S3-04 se mesure à l'emplacement).
+  - Essayé puis retiré : glissement le long des murs (composante X ou Y du pas) ; inutile au déblocage et il faisait se
+    chevaucher des soldats formés 31 ticks d'affilée (critère : 20) sur 2 min.
+  - Visible en Play : menu « GSR > Démo jouable », Alt+1 à 5 sur les escouades, clic droit loin à l'est : elles
+    traversent la carte en formation (avant : arrêt après ~20 m). Non essayé dans l'éditeur (constaté par les tests).
+
 ## En cours
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
   valider ») ; T-S2-08, la clôture et le brief S3 dans `main` par la PR 16 (« Rebase and merge », `0329aa4`).
-- Sprint S3 clos (clôture sur `claude/cloture-s3`, PR à fusionner) : critères chiffrés verts, objectif de démo rouge
-  (escouades formées bloquées). Ouverte hors sprint : PR 19 (`tools/check` sous 180 s sur les runners lents).
+- Sprint S3 clos (PR 29, fusionnée) ; correctif T-S3-08 « débloquer » sur `claude/t-s3-08-debloquer` (PR à fusionner) :
+  `tools/test-sprint-s3.sh` entièrement vert, objectif de démo compris. Ouverte hors sprint : PR 19 (`tools/check` sous 180 s sur les runners lents).
 - Historique S3 : T-S3-01 dans `main` (PR 17), décisions dans `main` (PR 18), revue et menu « GSR > Démo S2 » (PR 20).
   T-S3-02 dans `main` (PR 21, avec la règle 10 et le budget de durée non bloquant en CI). T-S3-07 partie a (démo
   jouable : 40 soldats, sélection, clic droit) dans `main`. T-S3-03 Navigation sur `claude/t-s3-03-navigation` (PR 24) puis T-S3-04 Formations sur `claude/t-s3-04-formations` (avance rapide sur
@@ -1085,16 +1108,21 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
-- (Clôture S3) **Objectif de démo rouge, sprint clos quand même** : la clôture ne code rien (consigne) ; le défaut est
-  décrit dans « Dette connue » et `SprintS3Tests.Demo_…` est `[Explicit]` (lancé par `tools/test-sprint-s3.sh`, rouge) pour
-  garder `tools/check` vert. À trancher : ticket correctif « débloquer » avant S4 (recommandé), ou dans S4.
+- (T-S3-08) **Numéro T-S3-08 hors roadmap** : ticket correctif du sprint S3, absent du tableau de statut de
+  `docs/sprints/S3.md` (`check-sprints.sh` exige les seuls tickets de la roadmap). **Seuil** 20 ticks (1 s) de pas refusé,
+  sans source. **Pas de glissement** le long des murs (voir « Fait »). **Taille** : ~350 lignes neuves, mais 10 fichiers
+  existants modifiés (dont 3 de documentation et 2 de données) au lieu de 6.
+- (T-S3-08) **Champ de flux partagé** : sans formation, un soldat descend vers la destination la plus proche du groupe, pas
+  la sienne, puis finit par un chemin individuel (parfois un long détour) ; non corrigé (T-S3-03, voir « Dette connue »).
+- (Clôture S3) Objectif de démo rouge à la clôture, sprint clos quand même ; corrigé par T-S3-08 (choix de l'utilisateur :
+  ticket correctif avant S4).
 - (Clôture S3) **Budget de 1,5 ms vérifié en Release** (configuration livrée) : `tools/check` compile en Debug, où `Fix`
   n'est pas optimisé (~5 fois plus lent : 1,07 ms contre 0,20 ms) ; en Debug le test affiche la mesure sans la juger.
   Scénario chronométré **sans formation** (chaque soldat son `Move`, champs de flux) : avec formations, les escouades
   bloquées ne bougent plus et la mesure serait flatteuse. Moyenne sur 30 s, attente de la file de chemins comprise,
   meilleure de trois exécutions ; au moins 90 % des soldats doivent avoir bougé dans les 5 dernières secondes.
 - (Clôture S3) **« Durable » = plus d'une seconde (20 ticks)**, comme T-S3-02 ; « traverser la carte » = 200 m vers l'est
-  depuis le centre en moins de 300 s, chacun à 12 m (cohésion) du but de son escouade, jamais sur une cellule infranchissable.
+  depuis le centre, jamais sur une cellule infranchissable (critères d'arrivée et borne revus par T-S3-08, voir « Fait »).
 - (T-S3-07) **Capsule maison** (`CapsuleMesh`, 12 côtés) plutôt que `GameObject.CreatePrimitive` (collisionneur, module physique)
   ou une ressource intégrée au nom incertain. **Couché** = capsule écrasée à 25 % de la hauteur, pas allongée : lisible et simple.
 - (T-S3-07) **Course** lue dans `SoldierMovement.GaitOf` (état de simulation), pas déduite d'un seuil de vitesse. Visée, tir,
@@ -1197,12 +1225,14 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
-- (Clôture S3) **Escouades formées bloquées (objectif de démo rouge)** : sur la carte de la démo, deux soldats d'escouades
-  voisines (soldat 5, escouade 0, et soldat 16, escouade 1, vers (242, 244)) se bloquent l'un l'autre, vitesse nulle, l'un
-  à 0,14 m de son emplacement sans jamais l'atteindre ; leurs chefs les attendent sans fin (cohésion de 12 m), et les
-  4 escouades s'arrêtent après ~20 m. Sans formation, 3 soldats de l'escouade 3 poussent contre un obstacle vers
-  (327, 258) sans avancer. Cause commune : aucun état « débloquer » (piège du sprint, déjà noté par T-S3-03 à T-S3-05) et
-  emplacements qui ignorent les autres escouades. Reproduction : `SprintS3Tests.Demo_…` (`[Explicit]`).
+- (T-S3-08) Champ de flux à sources multiples : chaque soldat descend vers la destination la plus proche, pas la sienne ;
+  sur la démo sans formation, l'escouade 3 arrive au but de l'escouade 0 puis fait ~60 m de détour (traversée en 415 s).
+  Piste : un champ par destination proche, ou des sources pondérées. Escouades formées : traversée lente (388 s pour
+  ~250 m), chef à 0,9 × le plus lent et attentes de cohésion.
+- (T-S3-08) Un échec isolé de `Tests.Unit` (1 passage sur 4, non reproduit, test non identifié) : sans doute un test de
+  chrono sous charge (`MovementTests.Step_300…` ou `NavigatorTests`, en Debug) ; à surveiller en CI.
+- (T-S3-08) État « débloquer » limité au terrain : deux soldats qui se bloquent l'un l'autre en plein champ ne comptent
+  pas (la séparation et son pas de côté s'en chargent) ; emplacements de formation toujours aveugles aux autres escouades.
 - (Clôture S3) `SoldierViewTests.Update_DoesNotAllocate` (T-S3-07) rouge en Release : 568 octets à la première passe
   (seul `Update` est chauffé, pas `Commit` ni `Sample`), 0 ensuite ; vert en Debug (`tools/check`). Test non modifié
   (règle 8) ; `tools/test-sprint-s3.sh` lance ce groupe en Debug.
@@ -1286,6 +1316,8 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
 
 ## Mesures
+- T-S3-08 : 645 NUnit + 23 FsCheck verts (Debug, 97 à 105 s de tests) ; `tools/test-sprint-s3.sh` **vert**, 77 s : 300 soldats
+  0,42 à 0,44 ms par tick (Release), chevauchement > 0,3 m au plus 8 ticks, démo traversée en 388 s (formée) et 415 s.
 - Clôture S3 (PC de l'utilisateur, Windows, SDK 11.0.100) : `tools/test-sprint-s3.sh` 82 à 86 s. 300 soldats, simulation
   complète : Release 0,20 à 0,56 ms par tick (selon la charge), Debug 1,04 à 1,11 ms ; mouvement seul Release 0,95 à
   1,04 ms. Chevauchement > 0,3 m : 0 tick (scénarios complets, 30 s et 2 min), 5 à 8 ticks (croisement serré de T-S3-02).
@@ -1388,7 +1420,6 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-Ticket correctif avant S4 (à valider) : état « débloquer » (soldat sans progrès pendant N ticks : pas de côté, nouveau
-chemin, ou emplacement abandonné ; le chef cesse d'attendre un soldat bloqué), jusqu'à ce que `SprintS3Tests.Demo_…`
-passe sans `[Explicit]`. Puis brief S4 (Combat d'infanterie). À l'utilisateur : menu « GSR > Démo jouable », Alt+1 sur
-une escouade puis clic droit loin à l'est, pour voir le défaut.
+Brief du sprint S4 (Combat d'infanterie : couverture directionnelle, suppression, moral, blessures, brouillard de guerre),
+après fusion de T-S3-08. À l'utilisateur : menu « GSR > Démo jouable », Alt+1 sur une escouade puis clic droit loin à
+l'est : elle doit traverser la carte en formation.

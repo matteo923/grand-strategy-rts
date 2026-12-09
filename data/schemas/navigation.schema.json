@@ -5,12 +5,13 @@
   "description": "Recherche de chemin : taille des clusters du graphe abstrait, seuil du champ de flux, budget de travail par tick de la file de requêtes. Une unité de travail = une cellule ou un nœud développé, ou une cellule parcourue par le lissage.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["cluster_size_cells", "flow_field_group_threshold", "work_units_per_tick", "flow_field_margin_cells", "certainty", "sources"],
+  "required": ["cluster_size_cells", "flow_field_group_threshold", "work_units_per_tick", "flow_field_margin_cells", "stuck_ticks", "certainty", "sources"],
   "properties": {
     "cluster_size_cells": {"type": "integer", "minimum": 4, "maximum": 256, "description": "Côté d'un cluster du graphe abstrait, en cellules."},
     "flow_field_group_threshold": {"type": "integer", "minimum": 1, "maximum": 10000, "description": "Un ordre de groupe passe par un champ de flux quand il compte strictement plus de destinations que ce seuil."},
     "work_units_per_tick": {"type": "integer", "minimum": 1, "maximum": 10000000, "description": "Budget de la file de requêtes par tick, en unités de travail (déterministe ; calibré pour 0,5 ms)."},
     "flow_field_margin_cells": {"type": "integer", "minimum": 0, "maximum": 1024, "description": "Marge autour du rectangle englobant soldats et destinations, où le champ de flux est calculé."},
+    "stuck_ticks": {"type": "integer", "minimum": 1, "maximum": 1200, "description": "Débloquer (T-S3-08) : un soldat qui suit un chemin ou un champ de flux et dont le pas droit est refusé par le terrain pendant ce nombre de ticks consécutifs redemande un chemin depuis sa position."},
     "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
     "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
   }

@@ -334,7 +334,9 @@ namespace Sim.Tactical.Units
                     target = origin;
                 }
             }
-            bool blocked = !Clear(position, target);
+            // T-S3-08 : un pas droit refusé par le terrain depuis le seuil de déblocage (soldat poussé contre un obstacle,
+            // que le sondage tous les demi-mètres ne voit pas) fait aussi rejoindre par un chemin.
+            bool blocked = !Clear(position, target) || (_navigator != null && _movement.BlockedTicksOf(i) >= _navigator.StuckTicks);
             if ((distance > _cohesionSquared || blocked) && _navigator != null)
             {
                 _catchingUp[i] = true;
