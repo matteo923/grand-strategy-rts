@@ -26,6 +26,12 @@
           "dispersion_mrad": {"type": "number", "minimum": 0.01, "maximum": 1000, "description": "Écart angulaire des coups manqués, en mrad."},
           "suppression": {"type": "number", "minimum": 0, "maximum": 100, "description": "Suppression d'une balle passée au plus près (supp_arme, roadmap S4)."},
           "sweep_radius_m": {"type": "number", "minimum": 0, "maximum": 100, "description": "Balayage (mitrailleuses, calibrage de T-S4-05) : chaque coup vise un ennemi tiré au hasard à moins de ce rayon de la cible, en m ; absent : la cible seulement."},
+          "deploy_s": {"type": "number", "minimum": 0, "maximum": 60, "description": "Mise en batterie (T-S4-07) : secondes immobile avant de pouvoir tirer, remise à zéro dès que le soldat bouge ; absent : 0."},
+          "aim_factor": {"type": "number", "minimum": 1, "maximum": 10, "description": "Multiplicateur du temps de visée d'une nouvelle cible (tireur d'élite, T-S4-07) ; absent : 1."},
+          "concealment": {"type": "number", "minimum": 0.01, "maximum": 1, "description": "Camouflage du porteur (T-S4-07) : multiplicateur de la vitesse à laquelle l'ennemi le repère ; absent : 1."},
+          "throw_range_m": {"type": "number", "minimum": 1, "maximum": 100, "description": "Grenade (obligatoire pour ce type, interdit sinon) : portée maximale du jet en arc, en m."},
+          "blast_radius_m": {"type": "number", "minimum": 0.5, "maximum": 50, "description": "Grenade : rayon d'effet de l'explosion, en m (effet 1 au centre, 0 au bord)."},
+          "flight_s": {"type": "number", "minimum": 0.05, "maximum": 20, "description": "Grenade : durée du jet à l'explosion, en s."},
           "lethality": {"type": "object", "additionalProperties": false, "required": ["kill", "severe", "light"], "description": "Issue d'une balle qui touche ; somme 1.", "properties": {"kill": {"type": "number", "minimum": 0, "maximum": 1, "description": "Tué."}, "severe": {"type": "number", "minimum": 0, "maximum": 1, "description": "Blessure grave."}, "light": {"type": "number", "minimum": 0, "maximum": 1, "description": "Blessure légère."}}},
           "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
           "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source ; vide si aucune."}
