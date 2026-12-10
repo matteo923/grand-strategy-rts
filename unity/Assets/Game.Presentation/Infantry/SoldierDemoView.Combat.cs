@@ -324,21 +324,34 @@ namespace Game.Presentation.Infantry
 
         // T-S4-08 : barre du rapport de force en haut de l'écran (camp 0 bleu à gauche, camp 1 rouge à droite), sans texte :
         // force = combattants × moral (<see cref="SquadReadout.SideStrength"/>) ; le camp qui perd voit sa part fondre.
-        private void OnGUI()
+        // Dessinée par GL après le rendu de la caméra principale (le projet n'a pas le module IMGUI).
+        private void DrawBalance(Camera camera)
         {
-            if (_readout == null || Event.current.type != EventType.Repaint)
+            if (_readout == null || camera != Camera.main)
             {
                 return;
             }
             float a = ToFloat(_readout.SideStrength(0)), b = ToFloat(_readout.SideStrength(1));
             float share = a + b <= 0f ? 0.5f : a / (a + b);
-            float width = Screen.width * BalanceWidth, left = (Screen.width - width) * 0.5f;
-            Color previous = GUI.color;
-            GUI.color = Side0Color;
-            GUI.DrawTexture(new Rect(left, BalanceTopPx, width * share, BalanceHeightPx), Texture2D.whiteTexture);
-            GUI.color = Side1Color;
-            GUI.DrawTexture(new Rect(left + (width * share), BalanceTopPx, width * (1f - share), BalanceHeightPx), Texture2D.whiteTexture);
-            GUI.color = previous;
+            float width = Screen.width * BalanceWidth, left = (Screen.width - width) * 0.5f, split = left + (width * share);
+            float top = Screen.height - BalanceTopPx, bottom = top - BalanceHeightPx; // GL : origine en bas à gauche
+            _lineMaterial.SetPass(0);
+            GL.PushMatrix();
+            GL.LoadPixelMatrix();
+            GL.Begin(GL.QUADS);
+            Quad(left, split, bottom, top, Side0Color);
+            Quad(split, left + width, bottom, top, Side1Color);
+            GL.End();
+            GL.PopMatrix();
+        }
+
+        private static void Quad(float x0, float x1, float y0, float y1, Color color)
+        {
+            GL.Color(color);
+            GL.Vertex3(x0, y0, 0f);
+            GL.Vertex3(x0, y1, 0f);
+            GL.Vertex3(x1, y1, 0f);
+            GL.Vertex3(x1, y0, 0f);
         }
     }
 }

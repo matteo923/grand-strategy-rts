@@ -191,10 +191,15 @@ namespace Game.Presentation.Infantry
             _lineMaterial = new Material(Shader.Find("Hidden/Internal-Colored"));
             _block = new MaterialPropertyBlock();
             Camera.onPostRender += DrawSelectionBox;
+            Camera.onPostRender += DrawBalance; // T-S4-08
             return true;
         }
 
-        private void OnDestroy() => Camera.onPostRender -= DrawSelectionBox;
+        private void OnDestroy()
+        {
+            Camera.onPostRender -= DrawSelectionBox;
+            Camera.onPostRender -= DrawBalance;
+        }
 
         /// <summary>
         /// Capture en mode batch (rien ne tourne en mode édition) : pose l'infanterie, envoie l'escouade 0 vers l'est en coin,
