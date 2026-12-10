@@ -40,10 +40,10 @@ Règles générales : [CLAUDE.md racine](../../CLAUDE.md) ; architecture : chapi
   `data/base/units/movement.json` ; rôles dans `data/base/units/roles.json` (rôle d'un soldat = rang du registre). Vitesse
   = base × sol × bois × pente × rôle, lue à la cellule de départ, divisée par `TicksPerSecond` (20). Une cellule
   infranchissable (multiplicateur de sol nul, obstacle au passage des calques dérivés, hors carte) n'est jamais entrée.
-- Armes et tir (`Combat/`) : `WeaponDefinition` (T-S4-01) ; `CombatRules` (`units/combat.json`) ; `FireControl` (T-S4-03 : menace, visée, cadence,
+- Armes et tir (`Combat/`) : `WeaponDefinition` (T-S4-01 ; T-S4-07 : `deploy_s`, `aim_factor`, `concealment` = `Visibility.SetConcealment`) ; `CombatRules` (`units/combat.json`) ; `FireControl` (T-S4-03 : menace, visée, cadence,
   flux `tir`, effets après les tirs, commande 8) ; `CoverPoints` (T-S4-04) ; `Morale` (T-S4-05, `units/morale.json` : suppression, cloué = couché,
   panique et rupture = `Retreat`, reddition) ; `Casualties` (T-S4-06, `units/wounds.json` : légère × 0,7, grave immobile (`Wounded`) qui saigne,
-  `role.medic` soigne, stabilisé qui rampe hors de combat, évacué au point de son camp = récupérable).
+  `role.medic` soigne, stabilisé qui rampe hors de combat, évacué au point de son camp = récupérable) ; `Grenades` (T-S4-07 : arc, souffle 1 − d/R aux deux camps, sans couverture).
 - Vision (`Vision/`, T-S4-02) : `Visibility` (jauge par paire de camps opposés, ligne de vue œil à œil en entiers par
   `GridTraversal`, maintien), `FogOfWar` (grille grossière, un camp par mise à jour), `data/base/units/visibility.json`.
 - Format de carte (`MapGen/TacticalMapFile`, T-S2-08) : `.tmap` = `TMAP`, longueur, en-tête JSON, bloc binaire
@@ -73,7 +73,7 @@ Règles générales : [CLAUDE.md racine](../../CLAUDE.md) ; architecture : chapi
   2) `SquadFormations.Step` (si la simulation a des règles de formation) : chefs, sens de marche et forme effective, puis
   emplacements par indice croissant, puis plafond de vitesse des chefs ; 3) `SoldierMovement.Step` : avance de chaque soldat
   vivant par indice croissant (blessé `Wounded` immobile), puis séparation (Jacobi, si la cellule est franchissable) ; 4) `Visibility.Step` (si règles de visibilité) : jauges, puis brouillard du camp dont c'est le tour ; 5) `FireControl.Step` (règles de
-  combat ; « mode de tir » avant l'étape 0) : `Morale.Step`, `Casualties.Step` (soins, saignement, évacuation), cibles, visée, tirs par indice croissant (suppression), pertes au moral, effets.
+  combat ; « mode de tir » avant l'étape 0) : `Morale.Step`, `Casualties.Step` (soins, saignement, évacuation), `Grenades.Step` (cadence, explosions), cibles, visée, jet ou tirs par indice croissant (suppression), pertes au moral, effets.
 ## Pièges connus
 - Ordre des systèmes par tick fixe et documenté ; zéro allocation par tick ; budget 8 ms par tick. Boucles chaudes : `Span`, pas `GetX`.
 ## Tests
