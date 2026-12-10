@@ -14,7 +14,8 @@ namespace Sim.Tactical.Units
     /// multiplicateur nul, obstacle au passage, hors carte) n'est jamais entrée : le soldat attend devant ; chaque tick de pas
     /// refusé compte (<see cref="BlockedTicksOf"/>, T-S3-08), et la navigation s'en sert pour débloquer le soldat.
     /// <para>
-    /// Ordre d'un tick, fixe : 1) avance de chaque soldat vivant, par indice croissant (indépendants) ; 2) séparation :
+    /// Ordre d'un tick, fixe : 1) avance de chaque soldat vivant, par indice croissant (indépendants ; un soldat à l'état
+    /// <see cref="SoldierState.Wounded"/>, blessé grave ou évacué, T-S4-06, n'avance pas et garde sa destination) ; 2) séparation :
     /// poussées de toutes les paires sommées (Jacobi, sommes de <c>Fix</c> exactes, donc indépendantes de l'ordre), puis
     /// appliquées si la cellule d'arrivée est franchissable. Les morts, et les soldats posés hors de la carte, ne bougent pas
     /// et ne repoussent personne.
@@ -165,7 +166,7 @@ namespace Sim.Tactical.Units
                 }
                 velocities[i] = FVec2.Zero;
                 FVec2 position = positions[i];
-                if (!_hasDestination[i] || !InMap(position))
+                if (!_hasDestination[i] || !InMap(position) || state == SoldierState.Wounded)
                 {
                     _blocked[i] = 0;
                     continue;

@@ -2,6 +2,7 @@
   "role": {
     "rifleman": {"name": "Rifleman"},
     "squad_leader": {"name": "Squad leader"},
-    "machine_gunner": {"name": "Machine gunner"}
+    "machine_gunner": {"name": "Machine gunner"},
+    "medic": {"name": "Medic"}
   }
 }

@@ -12,7 +12,8 @@ namespace Sim.Tactical.Units
     /// franchissable libre la plus proche de sa place (recherche en anneaux, ordre fixe) : déterministe.
     /// Le premier soldat d'une escouade est le chef, le deuxième le rôle lourd, les autres des fusiliers.
     /// Armes par rôle et écart entre les deux camps (T-S4-03) : identifiants d'armes et <see cref="SideGap"/>.
-    /// Retranchement du second camp (T-S4-04) : <see cref="Entrench"/>.
+    /// Retranchement du second camp (T-S4-04) : <see cref="Entrench"/>. Médecins et évacuation (T-S4-06) : <see cref="DeployMedics"/>,
+    /// <see cref="SetEvacuationPoints"/>.
     /// </summary>
     public sealed class InfantryDemoSetup
     {
@@ -28,6 +29,7 @@ namespace Sim.Tactical.Units
             LeaderRole = Role(root, "leader_role", rules);
             HeavyRole = Role(root, "heavy_role", rules);
             RiflemanRole = Role(root, "rifleman_role", rules);
+            MedicRole = Role(root, "medic_role", rules);
             LeaderWeapon = root.Get("leader_weapon").AsString();
             HeavyWeapon = root.Get("heavy_weapon").AsString();
             RiflemanWeapon = root.Get("rifleman_weapon").AsString();
@@ -49,6 +51,7 @@ namespace Sim.Tactical.Units
             {
                 throw offset.Error("entrenchment_offset_m : entier ≥ 0 attendu");
             }
+            EvacuationOffset = Positive(root, "evacuation_offset_m");
         }
 
         public int Squads { get; }
@@ -67,6 +70,12 @@ namespace Sim.Tactical.Units
         public int HeavyRole { get; }
 
         public int RiflemanRole { get; }
+
+        /// <summary>Rôle du médecin ajouté à chaque escouade par <see cref="DeployMedics"/> (T-S4-06).</summary>
+        public int MedicRole { get; }
+
+        /// <summary>Distance entre le point d'évacuation d'un camp et son soldat le plus en arrière, en m (T-S4-06).</summary>
+        public int EvacuationOffset { get; }
 
         /// <summary>Identifiants d'armes du chef, du rôle lourd et des fusiliers (T-S4-03).</summary>
         public string LeaderWeapon { get; }
@@ -112,7 +121,77 @@ namespace Sim.Tactical.Units
             return placed;
         }
 
+        /// <summary>Camp d'une escouade : 0 pour la première moitié (ouest), 1 pour la seconde (est).</summary>
+        public int SideOf(int squad) => squad < Squads / 2 ? 0 : 1;
+
+        /// <summary>
+        /// Ajoute un médecin (<see cref="MedicRole"/>) à chaque escouade, dans l'ordre des escouades, sur la cellule libre la plus
+        /// proche d'une place à <see cref="Spacing"/> m derrière le chef (vers l'ouest pour le camp 0, l'est pour le camp 1) ; rend
+        /// le nombre posé. Après <see cref="Spawn"/> ; la capacité doit compter <see cref="Squads"/> soldats de plus.
+        /// </summary>
+        public int DeployMedics(InfantrySimulation simulation)
+        {
+            if (simulation == null)
+            {
+                throw new ArgumentNullException(nameof(simulation));
+            }
+            Soldiers soldiers = simulation.Soldiers;
+            int spawned = soldiers.Count, placed = 0;
+            for (int s = 0; s < Squads; s++)
+            {
+                int leader = -1;
+                for (int i = 0; i < spawned && leader < 0; i++)
+                {
+                    leader = soldiers.SquadOf(i) == s ? i : -1;
+                }
+                if (leader < 0 || soldiers.Count == soldiers.Capacity)
+                {
+                    continue;
+                }
+                FVec2 at = soldiers.PositionOf(leader);
+                int x = (int)at.X + (SideOf(s) == 0 ? -Spacing : Spacing);
+                if (FindFreeCell(simulation, x, (int)at.Y, out int cx, out int cy))
+                {
+                    soldiers.Add(0, s, MedicRole, new FVec2((Fix)cx + Fix.FromRatio(1, 2), (Fix)cy + Fix.FromRatio(1, 2)), Fix.Zero, HitPoints);
+                    placed++;
+                }
+            }
+            return placed;
+        }
+
+        /// <summary>
+        /// Point d'évacuation de chaque camp : à <see cref="EvacuationOffset"/> m derrière son soldat le plus en arrière (ouest pour
+        /// le camp 0, est pour le camp 1), à la hauteur moyenne de ses soldats. Exige des règles de blessures ; camp sans soldat : rien.
+        /// </summary>
+        public void SetEvacuationPoints(InfantrySimulation simulation)
+        {
+            Casualties casualties = simulation?.Fire?.Casualties ?? throw new ArgumentException("blessures absentes", nameof(simulation));
+            Soldiers soldiers = simulation.Soldiers;
+            for (int side = 0; side < 2; side++)
+            {
+                Fix rear = Fix.Zero, sumY = Fix.Zero;
+                int count = 0;
+                for (int i = 0; i < soldiers.Count; i++)
+                {
+                    if (SideOf(soldiers.SquadOf(i)) != side)
+                    {
+                        continue;
+                    }
+                    FVec2 p = soldiers.PositionOf(i);
+                    rear = count == 0 ? p.X : side == 0 ? Fix.Min(rear, p.X) : Fix.Max(rear, p.X);
+                    sumY += p.Y;
+                    count++;
+                }
+                if (count > 0)
+                {
+                    Fix x = side == 0 ? rear - (Fix)EvacuationOffset : rear + (Fix)EvacuationOffset;
+                    casualties.SetEvacuationPoint(side, new FVec2(Fix.Max(Fix.Zero, x), sumY / (Fix)count));
+                }
+            }
+        }
+
         /// <summary>Identifiant de l'arme d'un soldat de rôle <paramref name="role"/> (rôle inconnu : celle des fusiliers).</summary>
+
         public string WeaponForRole(int role) => role == LeaderRole ? LeaderWeapon : role == HeavyRole ? HeavyWeapon : RiflemanWeapon;
 
         /// <summary>Nombre total de soldats posés par <see cref="Spawn"/>.</summary>

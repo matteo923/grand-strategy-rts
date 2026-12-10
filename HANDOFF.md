@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-09, sprint S4 en cours (T-S4-01 à T-S4-05 fusionnés, calibrage de T-S4-05)
+# HANDOFF : état au 2026-12-10, sprint S4 en cours (T-S4-01 à T-S4-05 fusionnés, T-S4-06 en PR)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -720,8 +720,27 @@
   clouée quand au moins la moitié de ses soldats est clouée (ou pire) ou hors de combat. Test `SquadPinned_WhenHalfPinnedOrOutOfCombat`.
   MG contre 8 fusiliers : 12,4 s (20 tirages), 15,5 s (40) au lieu de 29,4 s ; toujours `[Explicit]`. Essai à 3 sur 8 (0,375) :
   4,3 s (5 tirages), 7,1 s (20), 9,9 s (40), non retenu : résultat bimodal (clouée dans la première bande ou après le rechargement).
+- T-S4-06 Blessures et soins (branche `claude/t-s4-06-blessures-soins`, depuis `main` à `48e67dd`) :
+  - Données `data/base/units/wounds.json` (schéma `wounds.schema.json`, `incertain`) : légère × 0,7 ; grave 1 PV/s, mort en 90 s ;
+    médecin `role.medic` (ajouté à `roles.json`, loc fr « Infirmier » / en « Medic »), soin en 8 s à moins de 5 m (roadmap) ;
+    `evacuation_radius_m` 10 (conception). `infantry_demo.json` : `medic_role`, `evacuation_offset_m` 30 (conception).
+  - Code `Sim.Tactical.Combat` : `WoundStatus` (aucune, légère, grave, stabilisé, évacué), `WoundRules`, `Casualties` (blessure,
+    saignement, médecin et soin en cours, point d'évacuation par camp ; hash, snapshot, zéro allocation, aucun tirage).
+    `FireControl` (paramètre `wounds`) : `Casualties.Step` après `Morale.Step` ; balle légère → blessé léger (précision × 0,7),
+    grave → `Casualties.Inflict` ; blessé grave, stabilisé ou évacué ni tireur ni cible ; médecin qui soigne ne tire pas ; mort par
+    saignement signalée au moral. `SoldierMovement` : un soldat à l'état `Wounded` n'avance plus (dette de T-S4-03 réglée).
+    `InfantrySimulation` : paramètre `wounds`, `SnapshotVersion` 9. `InfantryDemoSetup` : `DeployMedics`, `SetEvacuationPoints`, `SideOf`.
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/WoundTests.cs` (13 : données et erreurs, précision
+    × 0,7 du blessé léger qui combat, blessé grave immobile et couché qui perd 1 PV/s et meurt à 90 s pile, réserve plafonnée,
+    médecin à 4 m : stabilisé en 8 s pile puis plus de saignement, ramper, plus visé ; médecin à 6 m ou de l'autre camp : rien ;
+    soin interrompu qui recommence ; évacuation du blessé léger et du grave soigné = récupérables, pas du valide ; point de l'autre
+    camp sans effet ; effets des balles par `FireControl` ; hash, snapshot, zéro allocation ; démo). Sabotages (précision ignorée,
+    portée du médecin ignorée) : 3 rouges.
+  - Visible en Play (menu « GSR > Démo jouable ») : un médecin par escouade (croix blanche au-dessus de la tête, trait vert vers le
+    blessé qu'il soigne) ; tache au sol sous les blessés (rose léger, rouge grave, vert soigné) ; carré vert au point d'évacuation
+    de chaque camp, à 30 m derrière lui. Compilé hors Unity contre `UnityEngine.Modules` ; à essayer dans l'éditeur.
 ## En cours
-- Sprint S4 : T-S4-01 à T-S4-04 dans `main` (PR 31 à 34) ; T-S4-05 dans `main` (PR 35) ; calibrage dans `main` (PR 36) ; balayage des MG dans `main` (PR 37) ; critère d'escouade sur `claude/t-s4-05-critere-escouade` (PR 38, à fusionner).
+- Sprint S4 : T-S4-01 à T-S4-04 dans `main` (PR 31 à 34) ; T-S4-05 dans `main` (PR 35) ; calibrage, balayage et critère d'escouade dans `main` (PR 36 à 38) ; T-S4-06 sur `claude/t-s4-06-blessures-soins` (PR à fusionner).
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
@@ -1227,6 +1246,18 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S4-06) **Blessure grave** : points de vie ramenés à 90 (= 90 s × 1 PV/s) au plus au moment de la blessure, pour « meurt en
+  90 s » quels que soient les PV de départ (100 dans la démo) ; état `Wounded`, couché, immobile (garde sa destination), ni tireur
+  ni cible. Une blessure légère n'enlève aucun PV et ne se cumule pas. **Médecin** : soldat du rôle `role.medic`, vivant et sans
+  blessure grave ; soigne seulement les blessés graves de son camp (pas les légers), le plus proche à 5 m, garde le sien tant qu'il
+  est à portée ; un soin interrompu recommence à zéro ; il ne va pas seul vers les blessés (le joueur le déplace) ; armé comme un
+  fusilier, il ne tire pas pendant un soin. **Stabilisé** : ne saigne plus, reste hors de combat, redevient mobile couché (rampe à
+  0,5 m/s) : c'est ainsi qu'on l'évacue ; suit encore la formation et les replis du moral. **Évacuation** : point par camp posé par
+  l'appelant (démo : 30 m derrière le soldat le plus en arrière), rayon 10 m (conception) ; tout blessé vivant (léger, grave ou
+  stabilisé) qui y entre est évacué : état `Wounded`, arrêté, hors de la bataille, récupérable (`Casualties.IsRecoverable`,
+  `RecoverableCount`) ; aucune évacuation automatique (ordre du joueur). Démo : un médecin de plus par escouade (44 soldats).
+  **Taille** : ~1 080 lignes neuves (code ~600, tests 390, données ~50) et 11 fichiers modifiés (dont 4 de données) : au-delà des
+  limites ; découpage possible (a : blessures et saignement, b : médecin et évacuation) si l'humain le demande.
 - (T-S4-05) **Calibrage de la MG** : tranché le 2026-12-09, écart accepté (voir « Dette connue ») ; posture de la cible, balayage
   et critère d'escouade en place, MG 34 à 12,4-15,5 s au lieu de 5 à 8 s (rechargement de 6 s entre bandes de 50 coups). **Couché sous le feu** :
   règle de conception ajoutée au calibrage (soldat immobile, balle proche depuis moins de 2 s), à valider.
@@ -1414,8 +1445,8 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   points de couverture hors snapshot (reposés à l'identique par l'appelant). `tools/test-headless.sh` et
   `tools/test-determinisme.sh` lisent le JSON avec `python3` : rouges sur un PC sans Python.
 - (T-S4-03) Ligne de vue revérifiée seulement au choix de la cible (toutes les 0,5 s) : une cible passée derrière un mur
-  reste prise sous le feu au plus 0,5 s. Pas de tir ami ni de balle arrêtée par un allié. Un blessé grave garde sa
-  destination (`SoldierMovement` ne regarde pas l'état) : à régler avec T-S4-06.
+  reste prise sous le feu au plus 0,5 s. Pas de tir ami ni de balle arrêtée par un allié. (Blessé grave qui bougeait encore :
+  réglé par T-S4-06.)
 - (T-S4-02) Coût de la visibilité en O(paires) : 20 contre 20 à 150 m, 1,1 ms par mise à jour des jauges (tous les 4 ticks)
   et 3,2 ms par camp pour le brouillard (tous les 10 ticks) en Release, 1,35 ms par tick en moyenne. Pour de grandes
   batailles : grille spatiale, cadence selon la distance, ligne de vue en Bresenham entier au lieu de `GridTraversal`.
@@ -1512,6 +1543,8 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
 
 ## Mesures
+- T-S4-06 : 769 NUnit + 23 FsCheck verts (Debug, 167 s) ; formatage et build `-warnaserror` verts ; `tools/check` arrêté à
+  l'étape `depot` (Python absent) après `donnees` vert ; code Unity compilé contre `UnityEngine.Modules`.
 - T-S4-04 : 736 NUnit + 23 FsCheck verts (Debug, 133 s) ; formatage et build `-warnaserror` verts ; `tools/check` arrêté à
   l'étape `depot` (Python absent) après `donnees` vert ; code Unity compilé contre `UnityEngine.Modules`.
 - T-S4-03 : 711 NUnit + 23 FsCheck verts (Debug, 118 s) ; formatage et build `-warnaserror` verts ; `tools/check` arrêté à
@@ -1622,7 +1655,8 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S4-06 Blessures et soins (précision × 0,7 du blessé léger, perte de PV du blessé grave, médecin, évacuation) ; clouage par la MG : piste
-à choisir (« Décisions à valider »). À l'utilisateur : menu « GSR > Démo jouable », Play : les soldats se couchent sous le feu,
-cubes jaunes, orange (cloués) et rouges (repli) au-dessus de leur tête ; talus de T-S4-04 et modes de tir J/K/L/O de T-S4-03
-pas encore essayés dans l'éditeur.
+T-S4-07 Grenades, mitrailleuses, tireurs d'élite (jet en arc à 25 m, mise en batterie de la MG en 2 s, tireur d'élite). À l'utilisateur :
+menu « GSR > Démo jouable », Play : taches rouges sous les blessés graves, croix blanches des médecins qui les soignent (trait
+vert), carrés verts d'évacuation à l'arrière ; un blessé soigné (tache verte) peut être sélectionné et envoyé ramper vers le carré
+(escouade sans formation, Alt+0 : sinon l'ordre va au chef et toute l'escouade part).
+À valider : choix de T-S4-06 (« Décisions à valider »).

@@ -27,7 +27,8 @@ namespace Sim.Tactical.Combat
     /// Un tick (<see cref="Step"/>) : tirs de chaque soldat par indice croissant (tirages sur le flux PCG32 <c>tir</c> : touche
     /// selon <see cref="CombatRules.HitChance"/>, couverture de la cible comprise (<see cref="Cover"/>), puis effet selon la létalité de l'arme), effets retenus par cible (le pire),
     /// puis appliqués : tué (mort), blessure grave (état <see cref="SoldierState.Wounded"/>, hors de combat), blessure légère
-    /// (sans effet avant T-S4-06). Tous tirent donc sur l'état du début du tick. Aucune allocation par tick.
+    /// (sans effet sans <see cref="Casualties"/>). Tous tirent donc sur l'état du début du tick. Aucune allocation par tick.
+    /// Avec des règles de blessures (T-S4-06) : les effets passent par <see cref="Casualties"/> (saignement, soins, évacuation).
     /// </para>
     /// </summary>
     public sealed class FireControl
@@ -59,11 +60,13 @@ namespace Sim.Tactical.Combat
 
         /// <param name="morale">Règles de suppression et de moral (T-S4-05) : crée <see cref="Morale"/> ; null : ni l'un ni l'autre.</param>
         /// <param name="orders">Ordres pour les replis du moral (<c>Retreat</c>) ; null : course directe.</param>
+        /// <param name="wounds">Règles des blessures (T-S4-06) : crée <see cref="Casualties"/> ; null : blessure légère sans effet.</param>
         public FireControl(Soldiers soldiers, SoldierMovement movement, Visibility visibility, CombatRules rules,
             DataRegistry<WeaponDefinition> weapons, ulong seed, CoverPoints cover = null, MoraleRules morale = null,
-            SoldierOrders orders = null)
+            SoldierOrders orders = null, WoundRules wounds = null)
         {
             Morale = morale == null ? null : new Morale(soldiers, movement, visibility, morale, orders);
+            Casualties = wounds == null ? null : new Casualties(soldiers, movement, visibility, wounds, Morale);
             _soldiers = soldiers ?? throw new ArgumentNullException(nameof(soldiers));
             _movement = movement ?? throw new ArgumentNullException(nameof(movement));
             _visibility = visibility ?? throw new ArgumentNullException(nameof(visibility));
@@ -107,6 +110,12 @@ namespace Sim.Tactical.Combat
         /// d'être appliquées.
         /// </summary>
         public Morale Morale { get; }
+
+        /// <summary>
+        /// Blessures et soins (T-S4-06), ou null : pas au début du tick, après le moral ; un blessé léger tire moins juste, un blessé
+        /// grave, stabilisé ou évacué ne tire pas et n'est pas visé, un médecin qui soigne ne tire pas.
+        /// </summary>
+        public Casualties Casualties { get; }
 
         public int WeaponOf(int soldier) => _weapon[Check(soldier)];
 
@@ -190,6 +199,7 @@ namespace Sim.Tactical.Combat
             int n = _soldiers.Count;
             bool choose = tick % Rules.TargetUpdateTicks == 0;
             Morale?.Step(tick);
+            Casualties?.Step(tick);
             for (int i = 0; i < n; i++)
             {
                 SoldierState state = _soldiers.StateOf(i);
@@ -198,7 +208,7 @@ namespace Sim.Tactical.Combat
                     _target[i] = -1;
                     continue;
                 }
-                if (Morale != null && !Morale.CanFire(i))
+                if ((Morale != null && !Morale.CanFire(i)) || (Casualties != null && !Casualties.CanFire(i)))
                 {
                     _target[i] = -1;
                     SetState(i, state, -1);
@@ -250,8 +260,19 @@ namespace Sim.Tactical.Combat
                 }
                 else if (effect == Severe && !_soldiers.IsDead(i))
                 {
-                    _soldiers.SetState(i, SoldierState.Wounded);
+                    if (Casualties != null)
+                    {
+                        Casualties.Inflict(i, WoundStatus.Severe);
+                    }
+                    else
+                    {
+                        _soldiers.SetState(i, SoldierState.Wounded);
+                    }
                     _target[i] = -1;
+                }
+                else if (effect == Light && Casualties != null && !_soldiers.IsDead(i))
+                {
+                    Casualties.Inflict(i, WoundStatus.Light);
                 }
             }
         }
@@ -281,6 +302,7 @@ namespace Sim.Tactical.Combat
                 hasher.Write(_lastShotTarget[i]);
             }
             Morale?.WriteHash(hasher);
+            Casualties?.WriteHash(hasher);
         }
 
         public void Save(SnapshotWriter writer)
@@ -307,6 +329,8 @@ namespace Sim.Tactical.Combat
             }
             writer.WriteBool(Morale != null);
             Morale?.Save(writer);
+            writer.WriteBool(Casualties != null);
+            Casualties?.Save(writer);
         }
 
         /// <summary>Relit ce qu'a écrit <see cref="Save"/>, pour les mêmes soldats ; invariant violé : <see cref="InvalidDataException"/>.</summary>
@@ -346,6 +370,11 @@ namespace Sim.Tactical.Combat
                 throw new InvalidDataException("tir : moral présent d'un seul côté du snapshot");
             }
             Morale?.Load(reader);
+            if (reader.ReadBool() != (Casualties != null))
+            {
+                throw new InvalidDataException("tir : blessures présentes d'un seul côté du snapshot");
+            }
+            Casualties?.Load(reader);
         }
 
         /// <summary>Garde, change ou perd la cible ; vrai si une nouvelle cible vient d'être prise (visée qui commence).</summary>
@@ -398,7 +427,8 @@ namespace Sim.Tactical.Combat
             score = Fix.Zero;
             SoldierState state = _soldiers.StateOf(j);
             if (state == SoldierState.Dead || state == SoldierState.Wounded || _visibility.SideOf(j) == _visibility.SideOf(i)
-                || !_visibility.IsVisibleTo(_visibility.SideOf(i), j) || (Morale != null && Morale.HasSurrendered(j)))
+                || !_visibility.IsVisibleTo(_visibility.SideOf(i), j) || (Morale != null && Morale.HasSurrendered(j))
+                || (Casualties != null && Casualties.IsOutOfCombat(j)))
             {
                 return false;
             }
@@ -457,7 +487,8 @@ namespace Sim.Tactical.Combat
                     Fix distance = (at - from).Length;
                     CoverLevel cover = Cover == null ? CoverLevel.None : Cover.ProtectionAt(at, from);
                     p = Rules.HitChance(weapon, distance, _soldiers.PostureOf(i), moving, _movement.GaitOf(i), cover,
-                        Rules.TargetPostureFactor(_soldiers.PostureOf(victim)) * (Morale == null ? Fix.One : Morale.AccuracyFactor(i)));
+                        Rules.TargetPostureFactor(_soldiers.PostureOf(victim)) * (Morale == null ? Fix.One : Morale.AccuracyFactor(i))
+                        * (Casualties == null ? Fix.One : Casualties.AccuracyFactor(i)));
                     side = distance > Fix.Zero ? new FVec2(from.Y - at.Y, at.X - from.X) / distance : FVec2.Zero; // unitaire, à gauche
                 }
                 bool hit = _rng.NextFix() < p;

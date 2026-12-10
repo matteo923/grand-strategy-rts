@@ -1,0 +1,8 @@
+{
+  "light": {"hit_factor": 0.7},
+  "severe": {"bleed_hp_per_s": 1, "bleed_out_s": 90},
+  "medic": {"role": "role.medic", "treat_s": 8, "range_m": 5},
+  "evacuation_radius_m": 10,
+  "certainty": "incertain",
+  "sources": ["docs/design/roadmap.md (S4, T-S4-06 : blessure légère, précision × 0,7 ; blessure grave, au sol, 1 PV perdu par seconde, mort en 90 s sans soin ; le médecin soigne un blessé en 8 s à moins de 5 m ; un blessé évacué vers l'arrière devient récupérable)", "valeur de conception sans source (T-S4-06) : evacuation_radius_m, un blessé à moins de cette distance du point d'évacuation de son camp est évacué"]
+}
