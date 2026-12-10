@@ -602,6 +602,7 @@ namespace Game.Presentation.Infantry
             DrawSuppression(alpha);
             DrawWounds(alpha);
             DrawGrenades(alpha);
+            DrawSquadIcons(alpha); // T-S4-08
             DrawCover();
             if (_previewCount > 0)
             {

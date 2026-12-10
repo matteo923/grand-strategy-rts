@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Game.Presentation.Infantry
 {
     /// <summary>
-    /// Démo jouable, partie tir (T-S4-03) : modes de tir au clavier et traceurs ; repère de suppression au-dessus des têtes (T-S4-05) ; blessés, médecins et
+    /// Démo jouable, partie tir (T-S4-03) : modes de tir au clavier et traceurs (T-S4-08 : jusqu'au point d'impact, éclairs de bouche, impacts ; icône d'escouade couleur de moral avec suppression et couverture, barre du rapport de force) ; repère de suppression au-dessus des têtes (T-S4-05) ; blessés, médecins et
     /// point d'évacuation (T-S4-06) ; plis de terrain de la couverture directionnelle
     /// (T-S4-04) en talus bas, perpendiculaires à leur normale (voir <see cref="SoldierDemoView"/>).
     /// </summary>
@@ -38,7 +38,34 @@ namespace Game.Presentation.Infantry
         private const float BlastHeight = 0.4f;
         private const float HandHeight = 1.5f;
 
+        // Présentation (T-S4-08) : éclairs de bouche, impacts, icônes d'escouade, barre du rapport de force.
+        private const int FlashTicks = 1;
+        private const int ImpactTicks = 4;
+        private const float MuzzleReach = 0.7f; // m devant la poitrine
+        private static readonly Vector3 FlashSize = new Vector3(0.35f, 0.35f, 0.5f);
+        private static readonly Color FlashColor = new Color(1f, 0.95f, 0.6f, 1f);
+        private static readonly Vector3 ImpactSize = new Vector3(0.3f, 0.3f, 0.3f);
+        private static readonly Color HitColor = new Color(0.85f, 0.05f, 0.05f, 1f);
+        private static readonly Color DirtColor = new Color(0.45f, 0.35f, 0.2f, 1f);
+        private const float IconHeight = 3.2f;
+        private const float IconGap = 0.35f;
+        private static readonly Vector3 PlateSize = new Vector3(2.4f, 0.35f, 0.12f);
+        private static readonly Color PlateBack = new Color(0.1f, 0.1f, 0.1f, 1f);
+        private static readonly Color SteadyColor = new Color(0.2f, 0.8f, 0.25f, 1f);
+        private static readonly Color ShakenColor = new Color(1f, 0.85f, 0.1f, 1f);
+        private static readonly Color BrokenColor = new Color(0.9f, 0.1f, 0.1f, 1f);
+        private static readonly Color SurrenderedColor = new Color(0.6f, 0.6f, 0.6f, 1f);
+        private static readonly Vector3 SquadSuppressionIcon = new Vector3(0.45f, 0.45f, 0.15f);
+        private static readonly Vector3 ShieldIcon = new Vector3(0.4f, 0.55f, 0.15f);
+        private static readonly Color LightShieldColor = new Color(0.75f, 0.7f, 0.5f, 1f);
+        private static readonly Color Side0Color = new Color(0.2f, 0.45f, 0.95f, 1f);
+        private static readonly Color Side1Color = new Color(0.9f, 0.2f, 0.2f, 1f);
+        private const float BalanceWidth = 0.4f; // part de la largeur d'écran
+        private const float BalanceTopPx = 8f;
+        private const float BalanceHeightPx = 10f;
+
         private CoverPoints _cover;
+        private SquadReadout _readout;
 
         // T-S4-03 : modes de tir des sélectionnés (commandes au tick suivant) ; O = secteur vers le point du sol sous le curseur.
         private void HandleFireModeKeys()
@@ -192,27 +219,126 @@ namespace Game.Presentation.Infantry
             }
         }
 
-        // T-S4-03 : un trait jaune du tireur à sa cible pour chaque coup tiré dans les <see cref="TracerTicks"/> derniers ticks.
+        // T-S4-03, T-S4-08 : pour chaque coup tiré dans les <see cref="TracerTicks"/> derniers ticks, un trait jaune du canon au
+        // point d'impact (sur la cible si touché, à côté sinon) ; éclair de bouche blanc-jaune le tick du coup ; impact au point
+        // (rouge sur le corps si touché, motte de terre au sol sinon) pendant <see cref="ImpactTicks"/> ticks.
         private void DrawTracers(float alpha)
         {
+            long now = _sim.CurrentTick - 1;
             for (int i = 0; i < _current.Length; i++)
             {
-                int target = _sim.Fire.LastShotTargetOf(i);
                 long shot = _sim.Fire.LastShotTickOf(i);
-                if (target < 0 || shot < 0 || _sim.CurrentTick - 1 - shot >= TracerTicks)
+                if (_sim.Fire.LastShotTargetOf(i) < 0 || shot < 0 || now - shot >= ImpactTicks)
                 {
                     continue;
                 }
+                bool hit = _sim.Fire.LastShotHitOf(i);
+                FVec2 at = _sim.Fire.LastImpactOf(i);
                 _view.Sample(i, alpha, out float ax, out float ay, out float az, out _);
-                _view.Sample(target, alpha, out float bx, out float by, out float bz, out _);
-                Vector3 a = new Vector3(ax, ay + ChestHeight, az), b = new Vector3(bx, by + ChestHeight, bz);
+                Vector3 a = new Vector3(ax, ay + ChestHeight, az), ground = Ground(ToFloat(at.X), ToFloat(at.Y));
+                Vector3 b = ground + new Vector3(0f, ChestHeight, 0f);
                 Vector3 delta = b - a;
-                if (delta.sqrMagnitude > 1e-6f)
+                if (delta.sqrMagnitude < 1e-6f)
+                {
+                    continue;
+                }
+                Vector3 muzzle = a + (delta.normalized * MuzzleReach);
+                if (now - shot < TracerTicks)
                 {
                     var scale = new Vector3(TracerWidth, TracerWidth, delta.magnitude);
                     DrawBox(Matrix4x4.TRS((a + b) * 0.5f, Quaternion.LookRotation(delta), scale), TracerColor);
                 }
+                if (now - shot < FlashTicks)
+                {
+                    DrawBox(Matrix4x4.TRS(muzzle, Quaternion.LookRotation(delta), FlashSize), FlashColor);
+                }
+                DrawBox(Matrix4x4.TRS(hit ? b : ground, Quaternion.identity, ImpactSize), hit ? HitColor : DirtColor);
             }
+        }
+
+        // T-S4-08 : au-dessus du chef de chaque escouade, une plaque couleur de moral (vert ferme, jaune ébranlée, rouge rupture,
+        // gris rendue) dont la longueur suit la part de combattants ; à gauche un cube de suppression de la majorité (jaune tendue,
+        // orange clouée, rouge panique), à droite un bouclier de couverture (clair léger, sombre lourd). Relevé : <see cref="SquadReadout"/>.
+        private void DrawSquadIcons(float alpha)
+        {
+            if (_readout == null)
+            {
+                int squads = 0;
+                for (int i = 0; i < _current.Length; i++)
+                {
+                    squads = Mathf.Max(squads, _sim.Soldiers.SquadOf(i) + 1);
+                }
+                _readout = new SquadReadout(_sim.Soldiers, _sim.Visibility, _sim.Fire, squads);
+            }
+            _readout.Update();
+            for (int q = 0; q < _readout.SquadCount; q++)
+            {
+                int anchor = SquadAnchor(q);
+                if (anchor < 0)
+                {
+                    continue;
+                }
+                _view.Sample(anchor, alpha, out float x, out float y, out float z, out _);
+                Camera camera = Camera.main;
+                Quaternion face = camera == null ? Quaternion.identity : Quaternion.LookRotation(Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up) + (Vector3.forward * 1e-4f));
+                Vector3 center = new Vector3(x, y + IconHeight, z);
+                float share = _readout.TotalOf(q) == 0 ? 0f : (float)_readout.FightingOf(q) / _readout.TotalOf(q);
+                DrawBox(Matrix4x4.TRS(center, face, new Vector3(PlateSize.x, PlateSize.y * 0.6f, PlateSize.z * 0.5f)), PlateBack);
+                Vector3 left = center - (face * Vector3.right * (PlateSize.x * 0.5f * (1f - share)));
+                DrawBox(Matrix4x4.TRS(left, face, new Vector3(PlateSize.x * Mathf.Max(share, 0.02f), PlateSize.y, PlateSize.z)), MoraleColor(_readout.MoraleLevelOf(q)));
+                Vector3 side = face * Vector3.right * ((PlateSize.x * 0.5f) + IconGap);
+                SuppressionLevel suppression = _readout.SuppressionOf(q);
+                if (suppression != SuppressionLevel.Calm)
+                {
+                    Color color = suppression == SuppressionLevel.Tense ? TenseColor : suppression == SuppressionLevel.Pinned ? PinnedColor : PanicColor;
+                    DrawBox(Matrix4x4.TRS(center - side, face, SquadSuppressionIcon), color);
+                }
+                CoverLevel cover = _readout.CoverOf(q);
+                if (cover != CoverLevel.None)
+                {
+                    DrawBox(Matrix4x4.TRS(center + side, face, ShieldIcon), cover == CoverLevel.Heavy ? HeavyCoverColor : LightShieldColor);
+                }
+            }
+        }
+
+        // Chef vivant de l'escouade, sinon son premier soldat vivant, sinon −1.
+        private int SquadAnchor(int squad)
+        {
+            int chief = _sim.Fire.Morale == null ? -1 : _sim.Fire.Morale.ChiefOf(squad);
+            if (chief >= 0 && !_sim.Soldiers.IsDead(chief))
+            {
+                return chief;
+            }
+            for (int i = 0; i < _current.Length; i++)
+            {
+                if (_sim.Soldiers.SquadOf(i) == squad && !_sim.Soldiers.IsDead(i))
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        private static Color MoraleColor(MoraleLevel level) =>
+            level == MoraleLevel.Steady ? SteadyColor : level == MoraleLevel.Shaken ? ShakenColor : level == MoraleLevel.Broken ? BrokenColor : SurrenderedColor;
+
+        // T-S4-08 : barre du rapport de force en haut de l'écran (camp 0 bleu à gauche, camp 1 rouge à droite), sans texte :
+        // force = combattants × moral (<see cref="SquadReadout.SideStrength"/>) ; le camp qui perd voit sa part fondre.
+        private void OnGUI()
+        {
+            if (_readout == null || Event.current.type != EventType.Repaint)
+            {
+                return;
+            }
+            float a = ToFloat(_readout.SideStrength(0)), b = ToFloat(_readout.SideStrength(1));
+            float share = a + b <= 0f ? 0.5f : a / (a + b);
+            float width = Screen.width * BalanceWidth, left = (Screen.width - width) * 0.5f;
+            Color previous = GUI.color;
+            GUI.color = Side0Color;
+            GUI.DrawTexture(new Rect(left, BalanceTopPx, width * share, BalanceHeightPx), Texture2D.whiteTexture);
+            GUI.color = Side1Color;
+            GUI.DrawTexture(new Rect(left + (width * share), BalanceTopPx, width * (1f - share), BalanceHeightPx), Texture2D.whiteTexture);
+            GUI.color = previous;
         }
     }
 }
