@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-10, sprint S4 en cours (T-S4-01 à T-S4-06 fusionnés, T-S4-07 en PR)
+# HANDOFF : état au 2026-12-10, sprint S4 en cours (T-S4-01 à T-S4-07 fusionnés, T-S4-08 en PR)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -757,8 +757,23 @@
   - Visible en Play (menu « GSR > Démo jouable ») : grenade en vol (cube sombre sur son arc), éclair orange de la taille du souffle à
     l'explosion ; la MG en batterie passe 2 s en « visée » après chaque déplacement ; un tireur d'élite par camp. Les camps sont à 100 m :
     pour voir des grenades, avancer une escouade à moins de 25 m de l'ennemi. Compilé hors Unity contre `UnityEngine.Modules`.
+- T-S4-08 Lisibilité (branche `claude/t-s4-08-lisibilite`, depuis `main` à `2a3a42c`) :
+  - Code `Sim.Tactical.Combat` : `FireControl.LastImpactOf` / `LastShotHitOf` (point d'impact du dernier coup : la cible si touché,
+    sinon le passage de la balle à l'écart latéral déjà tiré pour la suppression ; aucun tirage de plus ; état dérivé, ni hash ni
+    snapshot). `SquadReadout` (neuf, lecture seule, zéro allocation) : par escouade, combattants, suppression et couverture de la
+    majorité (niveau atteint par au moins la moitié des combattants ; couverture face à l'ennemi combattant le plus proche), moral,
+    force = combattants × moral / 100 ; force par camp et camp perdant (−1 à égalité).
+  - Tests d'acceptation (écrits d'abord, rouges : membres absents) : `tests/unit/ReadabilityTests.cs` (7 : impact sur la cible ou
+    de côté à moins de 3 m ; combattants, majorité de suppression, moral et force ; couverture de la majorité face à l'ennemi ;
+    escouade non suivie ; « qui perd » : 8 à découvert contre 8 retranchés, attaquant désigné perdant à 20 s dans 18 duels sur 20 ;
+    duels égaux, perdant désigné à mi-combat juste dans 18 sur 20 ; zéro allocation). Sabotages : voir « Mesures ».
+  - Visible en Play (menu « GSR > Démo jouable ») : traceur du canon au point d'impact (à côté de la cible s'il manque), éclair de
+    bouche, impact (rouge sur le corps, motte de terre au sol) ; au-dessus du chef de chaque escouade, plaque couleur de moral (vert,
+    jaune, rouge, gris) dont la longueur suit la part de combattants, cube de suppression de la majorité à gauche, bouclier de
+    couverture à droite (le camp retranché l'affiche) ; barre du rapport de force en haut de l'écran (bleu camp 0, rouge camp 1).
+    Compilé hors Unity contre `UnityEngine.Modules` ; à essayer dans l'éditeur.
 ## En cours
-- Sprint S4 : T-S4-01 à T-S4-04 dans `main` (PR 31 à 34) ; T-S4-05 dans `main` (PR 35) ; calibrage, balayage et critère d'escouade dans `main` (PR 36 à 38) ; T-S4-06 dans `main` (PR 39) ; T-S4-07 sur `claude/t-s4-07-grenades-mg-tireurs` (PR à fusionner).
+- Sprint S4 : T-S4-01 à T-S4-04 dans `main` (PR 31 à 34) ; T-S4-05 dans `main` (PR 35) ; calibrage, balayage et critère d'escouade dans `main` (PR 36 à 38) ; T-S4-06 et T-S4-07 dans `main` (PR 39 et 40) ; T-S4-08 sur `claude/t-s4-08-lisibilite` (PR à fusionner).
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
@@ -1266,6 +1281,13 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S4-08) **« Comprendre qui perd en 2 secondes »** : traduit en test par le relevé d'escouade (`SquadReadout`) : le camp qu'il
+  désigne perdant (force = combattants × moral / 100 la plus basse) est le vrai perdant (≥ 70 % des duels, 20 s après le début
+  contre des retranchés, à mi-combat entre égaux) ; la vue le montre par la plaque de chaque escouade et la barre de rapport de
+  force, sans texte. **Majorité** : niveau atteint par au moins la moitié des combattants (comme le critère « escouade clouée »).
+  **Couverture** affichée : face à l'ennemi combattant le plus proche, repéré ou non. **Impact manqué** : au passage latéral de
+  la balle à hauteur de poitrine (pas de prolongement de la trajectoire au-delà de la cible). Couleurs, tailles et durées
+  d'affichage en constantes de présentation dans `SoldierDemoView.Combat.cs` (comme T-S4-03 à 07), pas dans `data/`.
 - (T-S4-07) **Grenade** : arme à part (`SetGrenades`, stock par soldat), pas d'inventaire général ; jet automatique quand la cible est
   à plus d'un rayon d'explosion (pas de risque pour le lanceur) et à au plus 25 m, à la place des coups de ce tick, cadence de l'arme
   (10 s) ; ordre de jet `FireControl.Throw` (API, pas encore de commande ni de touche) sans distance minimale. **Point de chute** :
@@ -1434,6 +1456,8 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   cellule infranchissable : introuvable, le soldat s'arrête (pas de recherche de la cellule libre la plus proche).
 
 ## Pièges rencontrés et règles ajoutées à CLAUDE.md
+- (T-S4-08) Le projet Unity n'a pas le module IMGUI (`OnGUI`, `GUI`, `Event` : erreurs CS0103 en CI), mais le paquet NuGet
+  `UnityEngine.Modules` l'a : la compilation hors Unity ne le voit pas. Dessiner l'interface par `GL` (comme le cadre de sélection).
 - (T-S1-06) Sabotage par copie `.bak` puis `mv` : la date d'origine revient, la compilation incrémentale garde le binaire
   saboté. Restaurer puis `touch` les sources (ou `--no-incremental`) avant `tools/check`.
 - (Clôture S0) Les artefacts GitHub Actions (stockage blob Azure) sont bloqués par le proxy du conteneur ; les
@@ -1580,6 +1604,10 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
 
 ## Mesures
+- T-S4-08 : 788 NUnit + 23 FsCheck verts (Debug, 201 s) ; formatage, build `-warnaserror` et déterminisme verts ; `depot` et `perf`
+  non lancés (Python absent) ; `test-validate-data` rouge sous Windows (chemins `C:/…` : message sans `fichier:ligne`, sans lien
+  avec le ticket). Code Unity compilé contre `UnityEngine.Modules`. Sabotages (camp perdant inversé : 3 rouges ; impact posé sur la
+  cible : 1 rouge).
 - T-S4-07 : 781 NUnit + 23 FsCheck verts (Debug, 175 s) ; build `-warnaserror` vert ; code Unity compilé contre `UnityEngine.Modules`.
   `tools/check` arrêté à l'étape `depot` (Python absent) après `donnees` vert ; formatage vert à la main. Sabotages (camouflage
   ignoré, mise en batterie ignorée, portée de jet doublée) : 5 rouges.
@@ -1695,6 +1723,6 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S4-08 Lisibilité (traceurs, éclats de bouche, impacts, icônes de suppression et de couverture, couleur de moral). À l'utilisateur :
-menu « GSR > Démo jouable », Play : envoyer une escouade (clic droit, double clic = course) à moins de 25 m de l'ennemi pour voir les
-grenades (cube sombre en arc, éclair orange) ; la MG reste 2 s en visée après chaque arrêt avant de tirer.
+T-S4-09 Banc de duel (`simulate duel`, puis recalibrage des MG, voir « Dette connue »). À l'utilisateur : menu « GSR > Démo
+jouable », Play : regarder les plaques au-dessus des escouades (vert ferme, jaune ébranlée, rouge rupture ; plus courte à chaque
+perte), le cube de suppression et le bouclier du camp retranché, et la barre bleu-rouge en haut de l'écran.

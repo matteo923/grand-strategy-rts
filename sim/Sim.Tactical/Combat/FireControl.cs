@@ -60,6 +60,8 @@ namespace Sim.Tactical.Combat
         private readonly long[] _lastShotTick;
         private readonly int[] _lastShotTarget;
         private readonly byte[] _incoming; // effet le plus grave reçu pendant le tick (dérivé, remis à zéro)
+        private readonly FVec2[] _lastImpact; // T-S4-08 : point d'impact du dernier coup (dérivé, ni hash ni snapshot)
+        private readonly bool[] _lastHit;
 
         /// <param name="morale">Règles de suppression et de moral (T-S4-05) : crée <see cref="Morale"/> ; null : ni l'un ni l'autre.</param>
         /// <param name="orders">Ordres pour les replis du moral (<c>Retreat</c>) ; null : course directe.</param>
@@ -93,6 +95,8 @@ namespace Sim.Tactical.Combat
             _lastShotTick = new long[capacity];
             _lastShotTarget = new int[capacity];
             _incoming = new byte[capacity];
+            _lastImpact = new FVec2[capacity];
+            _lastHit = new bool[capacity];
             Grenades = new Grenades(soldiers, weapons, _rng, Morale, Casualties);
             for (int i = 0; i < capacity; i++)
             {
@@ -176,6 +180,15 @@ namespace Sim.Tactical.Combat
 
         /// <summary>Cible du dernier coup tiré, ou −1.</summary>
         public int LastShotTargetOf(int soldier) => _lastShotTarget[Check(soldier)];
+
+        /// <summary>
+        /// Point d'impact du dernier coup tiré (T-S4-08, pour la vue) : la cible si le coup a touché, sinon le passage de la balle
+        /// (écart latéral de la suppression, aucun tirage de plus). État dérivé, ni hash ni snapshot : perdu au rechargement.
+        /// </summary>
+        public FVec2 LastImpactOf(int soldier) => _lastImpact[Check(soldier)];
+
+        /// <summary>Vrai si le dernier coup tiré a touché (dérivé, comme <see cref="LastImpactOf"/>).</summary>
+        public bool LastShotHitOf(int soldier) => _lastHit[Check(soldier)];
 
         /// <summary>Arme (rang dans le registre, −1 : aucune) ; chargeur plein, rechargement et cible annulés.</summary>
         public void SetWeapon(int soldier, int weapon)
@@ -563,7 +576,13 @@ namespace Sim.Tactical.Combat
                 {
                     Fix lateral = hit ? Fix.Zero : ((_rng.NextFix() * (Fix)2) - Fix.One) * Morale.Rules.MissSpread;
                     Morale.NearMiss(i, at + (side * lateral), weapon.Suppression, tick);
+                    _lastImpact[i] = at + (side * lateral);
                 }
+                else
+                {
+                    _lastImpact[i] = at; // sans moral, aucun écart tiré : impact dessiné sur la cible
+                }
+                _lastHit[i] = hit;
             }
             if (_ammo[i] == 0)
             {
