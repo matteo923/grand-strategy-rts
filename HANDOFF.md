@@ -1456,6 +1456,8 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   cellule infranchissable : introuvable, le soldat s'arrête (pas de recherche de la cellule libre la plus proche).
 
 ## Pièges rencontrés et règles ajoutées à CLAUDE.md
+- (T-S4-08) Le projet Unity n'a pas le module IMGUI (`OnGUI`, `GUI`, `Event` : erreurs CS0103 en CI), mais le paquet NuGet
+  `UnityEngine.Modules` l'a : la compilation hors Unity ne le voit pas. Dessiner l'interface par `GL` (comme le cadre de sélection).
 - (T-S1-06) Sabotage par copie `.bak` puis `mv` : la date d'origine revient, la compilation incrémentale garde le binaire
   saboté. Restaurer puis `touch` les sources (ou `--no-incremental`) avant `tools/check`.
 - (Clôture S0) Les artefacts GitHub Actions (stockage blob Azure) sont bloqués par le proxy du conteneur ; les
