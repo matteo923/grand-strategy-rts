@@ -38,6 +38,8 @@ namespace Sim.Tactical.Combat
 
         private const byte NoHit = 0, Light = 1, Severe = 2, Kill = 3;
 
+        internal const byte LightEffect = Light, SevereEffect = Severe, KillEffect = Kill;
+
         private readonly Soldiers _soldiers;
         private readonly SoldierMovement _movement;
         private readonly Visibility _visibility;
@@ -52,6 +54,7 @@ namespace Sim.Tactical.Combat
         private readonly Fix[] _cooldown;
         private readonly int[] _ammo;
         private readonly int[] _reload;
+        private readonly int[] _deploy; // ticks de mise en batterie restants (T-S4-07)
         private readonly int[] _shots;
         private readonly int[] _hits;
         private readonly long[] _lastShotTick;
@@ -84,11 +87,13 @@ namespace Sim.Tactical.Combat
             _cooldown = new Fix[capacity];
             _ammo = new int[capacity];
             _reload = new int[capacity];
+            _deploy = new int[capacity];
             _shots = new int[capacity];
             _hits = new int[capacity];
             _lastShotTick = new long[capacity];
             _lastShotTarget = new int[capacity];
             _incoming = new byte[capacity];
+            Grenades = new Grenades(soldiers, weapons, _rng, Morale, Casualties);
             for (int i = 0; i < capacity; i++)
             {
                 _weapon[i] = _target[i] = _lastShotTarget[i] = -1;
@@ -117,6 +122,9 @@ namespace Sim.Tactical.Combat
         /// </summary>
         public Casualties Casualties { get; }
 
+        /// <summary>Grenades à main (T-S4-07) : stock, jets en arc, explosions.</summary>
+        public Grenades Grenades { get; }
+
         public int WeaponOf(int soldier) => _weapon[Check(soldier)];
 
         public int TrainingOf(int soldier) => _training[Check(soldier)];
@@ -127,6 +135,35 @@ namespace Sim.Tactical.Combat
         public int TargetOf(int soldier) => _target[Check(soldier)];
 
         public int AmmoOf(int soldier) => _ammo[Check(soldier)];
+
+        /// <summary>Vrai si l'arme est en batterie (T-S4-07) : toujours, sauf une arme à mise en batterie qui a bougé depuis moins de son délai.</summary>
+        public bool IsDeployed(int soldier) => _deploy[Check(soldier)] == 0;
+
+        /// <summary>Temps de visée d'une nouvelle cible, en ticks : entraînement × <see cref="WeaponDefinition.AimFactor"/> de l'arme.</summary>
+        public int AimTicksOf(int soldier)
+        {
+            int aim = Rules.AimTicks(_training[Check(soldier)]);
+            return _weapon[soldier] < 0 ? aim : (int)(((Fix)aim * _weapons[_weapon[soldier]].AimFactor) + Fix.FromRatio(1, 2));
+        }
+
+        public int GrenadesOf(int soldier) => Grenades.CountOf(Check(soldier));
+
+        /// <summary>Donne <paramref name="count"/> grenades du type <paramref name="weapon"/> (rang d'une arme de type grenade, −1 : aucune).</summary>
+        public void SetGrenades(int soldier, int weapon, int count) => Grenades.Set(Check(soldier), weapon, count);
+
+        /// <summary>
+        /// Ordre de jet vers <paramref name="point"/> au tick <paramref name="tick"/> : refusé (faux) pour un soldat hors de combat ou qui
+        /// ne peut pas tirer, sans grenade, avant la cadence, avec une grenade déjà en vol ou au-delà de la portée de jet.
+        /// </summary>
+        public bool Throw(int soldier, FVec2 point, long tick)
+        {
+            if (!CanAct(Check(soldier)) || !Grenades.CanThrow(soldier, point, automatic: false))
+            {
+                return false;
+            }
+            Grenades.Throw(soldier, point, tick, ThrowAccuracy(soldier));
+            return true;
+        }
 
         /// <summary>Coups tirés depuis le début de la bataille.</summary>
         public int ShotsOf(int soldier) => _shots[Check(soldier)];
@@ -152,6 +189,8 @@ namespace Sim.Tactical.Combat
             _reload[soldier] = 0;
             _cooldown[soldier] = Fix.Zero;
             _target[soldier] = -1;
+            _deploy[soldier] = weapon < 0 ? 0 : _weapons[weapon].DeployTicks;
+            _visibility.SetConcealment(soldier, weapon < 0 ? Fix.One : _weapons[weapon].Concealment);
         }
 
         public void SetTraining(int soldier, int training)
@@ -200,6 +239,7 @@ namespace Sim.Tactical.Combat
             bool choose = tick % Rules.TargetUpdateTicks == 0;
             Morale?.Step(tick);
             Casualties?.Step(tick);
+            Grenades.Step(tick, _incoming);
             for (int i = 0; i < n; i++)
             {
                 SoldierState state = _soldiers.StateOf(i);
@@ -219,16 +259,30 @@ namespace Sim.Tactical.Combat
                 {
                     _ammo[i] = weapon.Magazine;
                 }
+                bool moving = _soldiers.VelocityOf(i) != FVec2.Zero;
+                if (moving)
+                {
+                    _deploy[i] = weapon.DeployTicks; // bouger replie l'arme
+                }
                 bool acquired = UpdateTarget(i, weapon, choose);
                 int target = _target[i];
                 if (target >= 0 && !acquired && _aim[i] > 0)
                 {
                     _aim[i]--;
                 }
-                bool ready = target >= 0 && _aim[i] == 0 && _reload[i] == 0;
-                if (ready)
+                bool throwing = target >= 0 && _aim[i] == 0 && Grenades.CanThrow(i, _soldiers.PositionOf(target), automatic: true);
+                bool ready = !throwing && target >= 0 && _aim[i] == 0 && _reload[i] == 0 && _deploy[i] == 0;
+                if (throwing)
+                {
+                    Grenades.Throw(i, _soldiers.PositionOf(target), tick, ThrowAccuracy(i));
+                }
+                else if (ready)
                 {
                     Fire(i, target, weapon, tick);
+                }
+                if (!moving && _deploy[i] > 0)
+                {
+                    _deploy[i]--;
                 }
                 // Délai fractionnaire reporté d'un coup à l'autre tant que le soldat tire ; remis à zéro sinon.
                 _cooldown[i] -= Fix.One;
@@ -296,11 +350,13 @@ namespace Sim.Tactical.Combat
                 hasher.Write(_cooldown[i]);
                 hasher.Write(_ammo[i]);
                 hasher.Write(_reload[i]);
+                hasher.Write(_deploy[i]);
                 hasher.Write(_shots[i]);
                 hasher.Write(_hits[i]);
                 hasher.Write(_lastShotTick[i]);
                 hasher.Write(_lastShotTarget[i]);
             }
+            Grenades.WriteHash(hasher);
             Morale?.WriteHash(hasher);
             Casualties?.WriteHash(hasher);
         }
@@ -322,11 +378,13 @@ namespace Sim.Tactical.Combat
                 writer.WriteFix(_cooldown[i]);
                 writer.WriteInt32(_ammo[i]);
                 writer.WriteInt32(_reload[i]);
+                writer.WriteInt32(_deploy[i]);
                 writer.WriteInt32(_shots[i]);
                 writer.WriteInt32(_hits[i]);
                 writer.WriteInt64(_lastShotTick[i]);
                 writer.WriteInt32(_lastShotTarget[i]);
             }
+            Grenades.Save(writer);
             writer.WriteBool(Morale != null);
             Morale?.Save(writer);
             writer.WriteBool(Casualties != null);
@@ -353,18 +411,20 @@ namespace Sim.Tactical.Combat
                 _cooldown[i] = reader.ReadFix();
                 _ammo[i] = reader.ReadInt32();
                 _reload[i] = reader.ReadInt32();
+                _deploy[i] = reader.ReadInt32();
                 _shots[i] = reader.ReadInt32();
                 _hits[i] = reader.ReadInt32();
                 _lastShotTick[i] = reader.ReadInt64();
                 _lastShotTarget[i] = reader.ReadInt32();
                 if (_weapon[i] < -1 || _weapon[i] >= _weapons.Count || (uint)_training[i] > 100
                     || (byte)_mode[i] > (byte)FireMode.CoverSector || _target[i] < -1 || _target[i] >= n || _aim[i] < 0
-                    || _cooldown[i] <= -Fix.One || _ammo[i] < 0 || _reload[i] < 0 || _shots[i] < 0 || _hits[i] < 0
+                    || _cooldown[i] <= -Fix.One || _ammo[i] < 0 || _reload[i] < 0 || _deploy[i] < 0 || _shots[i] < 0 || _hits[i] < 0
                     || _hits[i] > _shots[i] || _lastShotTarget[i] < -1 || _lastShotTarget[i] >= n)
                 {
                     throw new InvalidDataException($"tir : enregistrement {i} invalide");
                 }
             }
+            Grenades.Load(reader);
             if (reader.ReadBool() != (Morale != null))
             {
                 throw new InvalidDataException("tir : moral présent d'un seul côté du snapshot");
@@ -417,7 +477,7 @@ namespace Sim.Tactical.Combat
             {
                 return false;
             }
-            _aim[i] = Rules.AimTicks(_training[i]);
+            _aim[i] = AimTicksOf(i);
             return true;
         }
 
@@ -549,7 +609,7 @@ namespace Sim.Tactical.Combat
         private void SetState(int i, SoldierState state, int target)
         {
             SoldierState next = _reload[i] > 0 ? SoldierState.Reloading
-                : target >= 0 ? (_aim[i] > 0 ? SoldierState.Aiming : SoldierState.Firing)
+                : target >= 0 ? (_aim[i] > 0 || _deploy[i] > 0 ? SoldierState.Aiming : SoldierState.Firing)
                 : state == SoldierState.Aiming || state == SoldierState.Firing || state == SoldierState.Reloading
                     ? (_soldiers.VelocityOf(i) != FVec2.Zero ? SoldierState.Moving : SoldierState.Idle) : state;
             if (next != state)
@@ -557,6 +617,18 @@ namespace Sim.Tactical.Combat
                 _soldiers.SetState(i, next);
             }
         }
+
+        /// <summary>Vrai si le soldat peut agir : vivant, ni blessé grave, ni en panique, rendu, ni occupé à soigner.</summary>
+        private bool CanAct(int i)
+        {
+            SoldierState state = _soldiers.StateOf(i);
+            return state != SoldierState.Dead && state != SoldierState.Wounded && (Morale == null || Morale.CanFire(i))
+                && (Casualties == null || Casualties.CanFire(i));
+        }
+
+        /// <summary>Précision du lanceur de grenade : suppression, vétérance et blessure légère (ni posture ni couverture : jet en arc).</summary>
+        private Fix ThrowAccuracy(int i) =>
+            (Morale == null ? Fix.One : Morale.AccuracyFactor(i)) * (Casualties == null ? Fix.One : Casualties.AccuracyFactor(i));
 
         private int Check(int soldier)
         {

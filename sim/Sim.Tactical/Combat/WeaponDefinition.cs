@@ -1,6 +1,7 @@
 using System;
 using Core.Data;
 using Core.Math;
+using Sim.Tactical.Units;
 
 namespace Sim.Tactical.Combat
 {
@@ -22,6 +23,9 @@ namespace Sim.Tactical.Combat
         };
 
         /// <summary>Écart toléré sur la somme des létalités : un demi-pas d'arrondi par probabilité lue.</summary>
+        /// <summary>Champs propres aux grenades : obligatoires pour elles, interdits ailleurs.</summary>
+        private static readonly string[] GrenadeKeys = { "throw_range_m", "blast_radius_m", "flight_s" };
+
         private static readonly Fix LethalitySumTolerance = Fix.FromRaw(2);
 
         private readonly Fix[] _ranges;
@@ -50,6 +54,23 @@ namespace Sim.Tactical.Combat
             DispersionMrad = Number(entry, "dispersion_mrad", Fix.Epsilon, (Fix)1000);
             Suppression = Number(entry, "suppression", Fix.Zero, (Fix)100);
             SweepRadius = entry.TryGet("sweep_radius_m", out _) ? Number(entry, "sweep_radius_m", Fix.Zero, (Fix)100) : Fix.Zero;
+            DeployTicks = entry.TryGet("deploy_s", out _) ? Ticks(Number(entry, "deploy_s", Fix.Zero, (Fix)60)) : 0;
+            AimFactor = entry.TryGet("aim_factor", out _) ? Number(entry, "aim_factor", Fix.One, (Fix)10) : Fix.One;
+            Concealment = entry.TryGet("concealment", out _) ? Number(entry, "concealment", Fix.FromRatio(1, 100), Fix.One) : Fix.One;
+            bool grenade = Type == WeaponType.Grenade;
+            foreach (string key in GrenadeKeys)
+            {
+                if (entry.TryGet(key, out JsonValue node) != grenade)
+                {
+                    throw (node ?? entry).Error(grenade ? $"grenade sans « {key} »" : $"« {key} » réservé aux grenades");
+                }
+            }
+            if (grenade)
+            {
+                ThrowRange = Number(entry, "throw_range_m", Fix.One, (Fix)100);
+                BlastRadius = Number(entry, "blast_radius_m", Fix.FromRatio(1, 2), (Fix)50);
+                FlightTicks = Math.Max(1, Ticks(Number(entry, "flight_s", Fix.FromRatio(1, 20), (Fix)20)));
+            }
 
             JsonValue lethality = entry.Get("lethality");
             Kill = Number(lethality, "kill", Fix.Zero, Fix.One);
@@ -110,6 +131,24 @@ namespace Sim.Tactical.Combat
         /// </summary>
         public Fix SweepRadius { get; }
 
+        /// <summary>Mise en batterie (T-S4-07), en ticks : immobile ce temps avant de tirer, remise à plein dès qu'il bouge ; 0 : aucune.</summary>
+        public int DeployTicks { get; }
+
+        /// <summary>Multiplicateur du temps de visée d'une nouvelle cible (tireur d'élite, T-S4-07), au moins 1.</summary>
+        public Fix AimFactor { get; }
+
+        /// <summary>Camouflage du porteur (T-S4-07) : multiplicateur de la vitesse de repérage par l'ennemi, dans ]0, 1].</summary>
+        public Fix Concealment { get; }
+
+        /// <summary>Grenade : portée maximale du jet en arc, en m ; 0 pour une autre arme.</summary>
+        public Fix ThrowRange { get; }
+
+        /// <summary>Grenade : rayon d'effet de l'explosion, en m ; 0 pour une autre arme.</summary>
+        public Fix BlastRadius { get; }
+
+        /// <summary>Grenade : ticks du jet à l'explosion ; 0 pour une autre arme.</summary>
+        public int FlightTicks { get; }
+
         /// <summary>Probabilité qu'une balle qui touche tue.</summary>
         public Fix Kill { get; }
 
@@ -155,6 +194,8 @@ namespace Sim.Tactical.Combat
 
         /// <summary>Construit une arme depuis une entrée JSON (identifiant compris).</summary>
         public static WeaponDefinition Parse(JsonValue entry) => new WeaponDefinition(entry);
+
+        private static int Ticks(Fix seconds) => (int)((seconds * (Fix)SoldierMovement.TicksPerSecond) + Fix.FromRatio(1, 2));
 
         private static int Int(JsonValue parent, string key, int min)
         {

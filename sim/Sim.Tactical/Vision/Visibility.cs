@@ -39,6 +39,7 @@ namespace Sim.Tactical.Vision
         private readonly DerivedLayers _layers;
         private readonly int _capacity;
         private readonly int[] _side;
+        private readonly Fix[] _concealment; // multiplicateur de la vitesse de repérage de chaque cible (T-S4-07)
         private readonly Fix[] _gauge; // observateur × capacité + cible
         private readonly int[] _hold;
         private readonly bool[] _visibleTo; // camp × capacité + cible, dérivé des maintiens
@@ -52,6 +53,8 @@ namespace Sim.Tactical.Vision
             Fog = new FogOfWar(map, layers, rules, sideCount);
             _capacity = soldiers.Capacity;
             _side = new int[_capacity];
+            _concealment = new Fix[_capacity];
+            Array.Fill(_concealment, Fix.One);
             _gauge = new Fix[_capacity * _capacity];
             _hold = new int[_capacity * _capacity];
             _visibleTo = new bool[sideCount * _capacity];
@@ -75,6 +78,18 @@ namespace Sim.Tactical.Vision
                 throw new ArgumentOutOfRangeException(nameof(side), side, $"{SideCount} camps");
             }
             _side[CheckSoldier(soldier)] = side;
+        }
+
+        /// <summary>Camouflage (T-S4-07) : multiplicateur de la vitesse à laquelle l'ennemi repère ce soldat, dans ]0, 1] (1 par défaut).</summary>
+        public Fix ConcealmentOf(int soldier) => _concealment[CheckSoldier(soldier)];
+
+        public void SetConcealment(int soldier, Fix factor)
+        {
+            if (factor <= Fix.Zero || factor > Fix.One)
+            {
+                throw new ArgumentOutOfRangeException(nameof(factor), factor, "camouflage dans ]0, 1]");
+            }
+            _concealment[CheckSoldier(soldier)] = factor;
         }
 
         public void SetWeather(int weather)
@@ -129,6 +144,7 @@ namespace Sim.Tactical.Vision
             for (int i = 0; i < n; i++)
             {
                 hasher.Write(_side[i]);
+                hasher.Write(_concealment[i]);
                 for (int j = 0; j < n; j++)
                 {
                     hasher.Write(_gauge[(i * _capacity) + j]);
@@ -146,6 +162,7 @@ namespace Sim.Tactical.Vision
             for (int i = 0; i < n; i++)
             {
                 writer.WriteInt32(_side[i]);
+                writer.WriteFix(_concealment[i]);
                 for (int j = 0; j < n; j++)
                 {
                     writer.WriteFix(_gauge[(i * _capacity) + j]);
@@ -168,9 +185,10 @@ namespace Sim.Tactical.Vision
             for (int i = 0; i < n; i++)
             {
                 _side[i] = reader.ReadInt32();
-                if ((uint)_side[i] >= (uint)SideCount)
+                _concealment[i] = reader.ReadFix();
+                if ((uint)_side[i] >= (uint)SideCount || _concealment[i] <= Fix.Zero || _concealment[i] > Fix.One)
                 {
-                    throw new InvalidDataException($"visibilité : camp {_side[i]} invalide");
+                    throw new InvalidDataException($"visibilité : camp {_side[i]} ou camouflage invalide");
                 }
                 for (int j = 0; j < n; j++)
                 {
@@ -226,6 +244,7 @@ namespace Sim.Tactical.Vision
                 FVec2 at = _soldiers.PositionOf(target);
                 Fix rate = Rules.Rate(distance, _layers.CoverAt((int)at.X, (int)at.Y), _soldiers.VelocityOf(target) != FVec2.Zero,
                     _soldiers.StateOf(target) == SoldierState.Firing, _soldiers.VelocityOf(observer) != FVec2.Zero, Weather);
+                rate *= _concealment[target];
                 _gauge[p] = Fix.Min(Fix.One, _gauge[p] + (rate * dt));
                 if (_gauge[p] == Fix.One)
                 {

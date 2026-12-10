@@ -166,11 +166,7 @@ namespace Game.Presentation.Infantry
             setup.Spawn(_sim, _map.Width / 2, _map.Height / 2, setup.SideGap);
             setup.Entrench(_sim, _cover);
             setup.DeployMedics(_sim); // après Entrench : pas de pli pour les médecins
-            for (int i = 0; i < _sim.Soldiers.Count; i++)
-            {
-                _sim.Visibility.SetSide(i, setup.SideOf(_sim.Soldiers.SquadOf(i))); // mise en place, comme Spawn
-                _sim.Fire.SetWeapon(i, weapons.IndexOf(setup.WeaponForRole(_sim.Soldiers.RoleOf(i))));
-            }
+            setup.Arm(_sim, weapons); // camps, armes par rôle, grenades des fusiliers, un tireur d'élite par camp (T-S4-07)
             setup.SetEvacuationPoints(_sim);
             _runner = new SimRunner(_sim, new CommandQueue(), SoldierMovement.TicksPerSecond);
             int n = _sim.Soldiers.Count;
@@ -605,6 +601,7 @@ namespace Game.Presentation.Infantry
             DrawTracers(alpha);
             DrawSuppression(alpha);
             DrawWounds(alpha);
+            DrawGrenades(alpha);
             DrawCover();
             if (_previewCount > 0)
             {

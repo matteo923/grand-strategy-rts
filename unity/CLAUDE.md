@@ -58,7 +58,7 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
   `SoldierDemoView`) et l'ouvre ; ouverte seule au premier lancement si la scène active est sans titre.
 - Play : caméra WASD/flèches, Q/E, molette, bord d'écran ; F1 à F8 ; clic gauche glissé = cadre, clic = escouade, double clic =
   même rôle à l'écran, Maj = ajout ; Ctrl+1 à 9 = groupe, 1 à 9 = rappel (T-S3-06) ; clic droit = marche (double = course,
-  Ctrl = Sneak, Alt = Face, Maj = en file) ; Alt+1 à 5 = formation, Alt+0 = aucune ; H Hold, G Garrison, R Retreat, F Follow ; J/K/L/O = mode de tir (T-S4-03) ; blessés (tache rose, rouge, verte), médecins (croix blanche), évacuation (carré vert) (T-S4-06).
+  Ctrl = Sneak, Alt = Face, Maj = en file) ; Alt+1 à 5 = formation, Alt+0 = aucune ; H Hold, G Garrison, R Retreat, F Follow ; J/K/L/O = mode de tir (T-S4-03) ; blessés (tache rose, rouge, verte), médecins (croix blanche), évacuation (carré vert) (T-S4-06) ; grenades en vol (cube sombre en arc), explosion (carré orange) (T-S4-07).
 - `Infantry/Core/` (sans Unity, testé par `tests/unit`) : `UnitSelection` ; `TickClock`, `TickInterpolator`, `SoldierAnimator`
   (T-S3-07, `soldier_animation.json`). Aperçu du trajet : `InfantrySimulation.PreviewPath` (lecture seule, `soldier_style.json`).
 - `Infantry/SoldierDemoView` : `InfantrySimulation` à 20 ticks/s, ordres en `Command` au tick suivant, capsules animées et

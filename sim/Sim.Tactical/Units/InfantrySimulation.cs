@@ -39,7 +39,7 @@ namespace Sim.Tactical.Units
     public sealed class InfantrySimulation : ISimulation
     {
         /// <summary>Version du snapshot de cette simulation (distincte de <see cref="SnapshotWriter.FormatVersion"/>).</summary>
-        public const int SnapshotVersion = 9;
+        public const int SnapshotVersion = 10;
 
         /// <summary>Camps de la visibilité : deux adversaires (structure, pas une valeur de jeu).</summary>
         public const int SideCount = 2;

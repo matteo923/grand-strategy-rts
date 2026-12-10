@@ -13,7 +13,7 @@ namespace Sim.Tactical.Units
     /// Le premier soldat d'une escouade est le chef, le deuxième le rôle lourd, les autres des fusiliers.
     /// Armes par rôle et écart entre les deux camps (T-S4-03) : identifiants d'armes et <see cref="SideGap"/>.
     /// Retranchement du second camp (T-S4-04) : <see cref="Entrench"/>. Médecins et évacuation (T-S4-06) : <see cref="DeployMedics"/>,
-    /// <see cref="SetEvacuationPoints"/>.
+    /// <see cref="SetEvacuationPoints"/>. Grenades et tireurs d'élite (T-S4-07) : <see cref="Arm"/>.
     /// </summary>
     public sealed class InfantryDemoSetup
     {
@@ -52,6 +52,14 @@ namespace Sim.Tactical.Units
                 throw offset.Error("entrenchment_offset_m : entier ≥ 0 attendu");
             }
             EvacuationOffset = Positive(root, "evacuation_offset_m");
+            GrenadeWeapon = root.Get("grenade_weapon").AsString();
+            JsonValue grenades = root.Get("grenades_per_rifleman");
+            GrenadesPerRifleman = grenades.AsInt();
+            if (GrenadesPerRifleman < 0)
+            {
+                throw grenades.Error("grenades_per_rifleman : entier ≥ 0 attendu");
+            }
+            SniperWeapon = root.Get("sniper_weapon").AsString();
         }
 
         public int Squads { get; }
@@ -83,6 +91,13 @@ namespace Sim.Tactical.Units
         public string HeavyWeapon { get; }
 
         public string RiflemanWeapon { get; }
+
+        /// <summary>Grenade des fusiliers et nombre par fusilier ; arme du tireur d'élite de chaque camp (T-S4-07, <see cref="Arm"/>).</summary>
+        public string GrenadeWeapon { get; }
+
+        public int GrenadesPerRifleman { get; }
+
+        public string SniperWeapon { get; }
 
         /// <summary>Écart vers l'est entre la première moitié des escouades et la seconde, en m (passé à <see cref="Spawn"/>).</summary>
         public int SideGap { get; }
@@ -190,6 +205,30 @@ namespace Sim.Tactical.Units
             }
         }
 
+        /// <summary>
+        /// Arme tous les soldats posés (T-S4-07) : camp (<see cref="SideOf"/>), arme du rôle, <see cref="GrenadesPerRifleman"/> grenades
+        /// par fusilier, et fusil de précision (<see cref="SniperWeapon"/>, sans grenade) au dernier fusilier de la première escouade de
+        /// chaque camp. Après <see cref="Spawn"/> et <see cref="DeployMedics"/> ; exige visibilité et tir.
+        /// </summary>
+        public void Arm(InfantrySimulation simulation, DataRegistry<WeaponDefinition> weapons)
+        {
+            if (simulation?.Fire == null || simulation.Visibility == null || weapons == null)
+            {
+                throw new ArgumentException("visibilité, tir et armes attendus", nameof(simulation));
+            }
+            Soldiers soldiers = simulation.Soldiers;
+            int grenade = weapons.IndexOf(GrenadeWeapon);
+            for (int i = 0; i < soldiers.Count; i++)
+            {
+                int squad = soldiers.SquadOf(i), role = soldiers.RoleOf(i);
+                simulation.Visibility.SetSide(i, SideOf(squad));
+                bool sniper = role == RiflemanRole && (squad == 0 || squad == Squads / 2) && IsLastRifleman(soldiers, i);
+                simulation.Fire.SetWeapon(i, weapons.IndexOf(sniper ? SniperWeapon : WeaponForRole(role)));
+                simulation.Fire.SetGrenades(i, role == RiflemanRole && !sniper && GrenadesPerRifleman > 0 ? grenade : -1,
+                    role == RiflemanRole && !sniper ? GrenadesPerRifleman : 0);
+            }
+        }
+
         /// <summary>Identifiant de l'arme d'un soldat de rôle <paramref name="role"/> (rôle inconnu : celle des fusiliers).</summary>
 
         public string WeaponForRole(int role) => role == LeaderRole ? LeaderWeapon : role == HeavyRole ? HeavyWeapon : RiflemanWeapon;
@@ -239,6 +278,18 @@ namespace Sim.Tactical.Units
                 }
             }
             return placed;
+        }
+
+        private bool IsLastRifleman(Soldiers soldiers, int i)
+        {
+            for (int j = i + 1; j < soldiers.Count; j++)
+            {
+                if (soldiers.SquadOf(j) == soldiers.SquadOf(i) && soldiers.RoleOf(j) == RiflemanRole)
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private static bool FindFreeCell(InfantrySimulation simulation, int x0, int y0, out int x, out int y)

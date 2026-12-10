@@ -31,6 +31,12 @@ namespace Game.Presentation.Infantry
         private static readonly Vector3 WoundMarker = new Vector3(0.9f, 0.08f, 0.9f); // tache au sol
         private static readonly Vector3 MedicArm = new Vector3(0.5f, 0.15f, 0.15f); // croix au-dessus de la tête
         private static readonly Vector3 EvacuationMarker = new Vector3(3f, 0.1f, 3f);
+        private static readonly Color GrenadeColor = new Color(0.15f, 0.2f, 0.1f, 1f); // présentation : grenades (T-S4-07)
+        private static readonly Color BlastColor = new Color(1f, 0.45f, 0.05f, 1f);
+        private static readonly Vector3 GrenadeSize = new Vector3(0.3f, 0.3f, 0.3f);
+        private const int BlastTicks = 6; // présentation : durée de l'éclair
+        private const float BlastHeight = 0.4f;
+        private const float HandHeight = 1.5f;
 
         private CoverPoints _cover;
 
@@ -155,6 +161,33 @@ namespace Game.Presentation.Infantry
                 {
                     _view.Sample(patient, alpha, out float px, out float py, out float pz, out _);
                     DrawPath(new Vector3(x, y, z), new Vector3(px, py, pz), StabilizedColor);
+                }
+            }
+        }
+
+        // T-S4-07 : grenade en vol (cube sombre sur son arc, de la main au sol), puis éclair orange au sol de la taille du souffle.
+        private void DrawGrenades(float alpha)
+        {
+            Grenades grenades = _sim.Fire.Grenades;
+            long now = _sim.CurrentTick - 1;
+            for (int i = 0; i < _current.Length; i++)
+            {
+                if (grenades.InFlight(i))
+                {
+                    long launch = grenades.LaunchTickOf(i), land = grenades.LandingTickOf(i);
+                    FVec2 a = grenades.OriginOf(i), b = grenades.LandingPointOf(i);
+                    float t = Mathf.Clamp01((now - launch + alpha) / Mathf.Max(1f, land - launch));
+                    Vector3 p = Vector3.Lerp(Ground(ToFloat(a.X), ToFloat(a.Y)), Ground(ToFloat(b.X), ToFloat(b.Y)), t);
+                    float d = ToFloat((b - a).Length);
+                    p.y += (HandHeight * (1f - t)) + (d * t * (1f - t));
+                    DrawBox(Matrix4x4.TRS(p, Quaternion.identity, GrenadeSize), GrenadeColor);
+                }
+                long blast = grenades.LastExplosionTickOf(i);
+                if (blast >= 0 && now - blast < BlastTicks)
+                {
+                    FVec2 c = grenades.LastExplosionPointOf(i);
+                    float size = 2f * ToFloat(grenades.BlastRadiusOf(i));
+                    DrawBox(Matrix4x4.TRS(Ground(ToFloat(c.X), ToFloat(c.Y)), Quaternion.identity, new Vector3(size, BlastHeight, size)), BlastColor);
                 }
             }
         }
