@@ -132,7 +132,6 @@ namespace Tests.Unit
         }
 
         [Test]
-        [Explicit("écart du sprint accepté le 2026-12-09 (Dette connue, T-S4-05) : mesuré par le banc, recalibrage des MG à décider par l'humain")]
         public void Sprint_LightMachineGun_PinsRiflemenInOpenAt100m_In5To8s()
         {
             int n = Duels();
