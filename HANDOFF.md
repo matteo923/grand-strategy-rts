@@ -764,6 +764,8 @@
   `claude/*` sont dépassées et peuvent être supprimées.
 
 ## Décisions prises (utilisateur, 2026-12-02)
+- (2026-12-10) T-S4-06 validé tel quel : réserve de 90 PV, médecin qui ne soigne que les blessés graves et ne se déplace pas seul,
+  stabilisé qui rampe, évacuation sur ordre (point par camp, rayon 10 m), PR 39 non découpée malgré sa taille.
 - (2026-12-09) Calibrage de T-S4-05 : la posture de la cible entre dans P_touche (choix de l'utilisateur parmi posture de la
   cible, létalité plus basse, suppression plus forte, moral plus fragile).
 - (2026-12-09) Calibrage de T-S4-05, suite : balayage des mitrailleuses (choix de l'utilisateur parmi balayage, suppression des
@@ -1246,7 +1248,7 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
-- (T-S4-06) **Blessure grave** : points de vie ramenés à 90 (= 90 s × 1 PV/s) au plus au moment de la blessure, pour « meurt en
+- (T-S4-06) Validé le 2026-12-10 (voir « Décisions prises »). **Blessure grave** : points de vie ramenés à 90 (= 90 s × 1 PV/s) au plus au moment de la blessure, pour « meurt en
   90 s » quels que soient les PV de départ (100 dans la démo) ; état `Wounded`, couché, immobile (garde sa destination), ni tireur
   ni cible. Une blessure légère n'enlève aucun PV et ne se cumule pas. **Médecin** : soldat du rôle `role.medic`, vivant et sans
   blessure grave ; soigne seulement les blessés graves de son camp (pas les légers), le plus proche à 5 m, garde le sien tant qu'il
@@ -1659,4 +1661,3 @@ T-S4-07 Grenades, mitrailleuses, tireurs d'élite (jet en arc à 25 m, mise en b
 menu « GSR > Démo jouable », Play : taches rouges sous les blessés graves, croix blanches des médecins qui les soignent (trait
 vert), carrés verts d'évacuation à l'arrière ; un blessé soigné (tache verte) peut être sélectionné et envoyé ramper vers le carré
 (escouade sans formation, Alt+0 : sinon l'ordre va au chef et toute l'escouade part).
-À valider : choix de T-S4-06 (« Décisions à valider »).
