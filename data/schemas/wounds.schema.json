@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "wounds.schema.json",
+  "title": "Blessures et soins (T-S4-06)",
+  "description": "Blessure légère : le soldat continue, précision × light.hit_factor. Blessure grave : au sol, immobile, points de vie ramenés à bleed_out_s × bleed_hp_per_s au plus, puis bleed_hp_per_s perdus par seconde : mort en bleed_out_s sans soin. Un médecin (soldat du rôle medic.role) soigne un blessé grave de son camp à moins de medic.range_m en medic.treat_s : le saignement s'arrête, le blessé reste hors de combat et peut ramper. Un blessé à moins de evacuation_radius_m du point d'évacuation de son camp est évacué : il quitte la bataille et devient récupérable (rapport de bataille, S15). Valeurs : certainty incertain (ADR-004).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["light", "severe", "medic", "evacuation_radius_m", "certainty", "sources"],
+  "properties": {
+    "light": {
+      "type": "object", "additionalProperties": false, "required": ["hit_factor"],
+      "properties": {"hit_factor": {"type": "number", "minimum": 0, "maximum": 1, "description": "Multiplicateur de la précision d'un blessé léger."}}
+    },
+    "severe": {
+      "type": "object", "additionalProperties": false, "required": ["bleed_hp_per_s", "bleed_out_s"],
+      "properties": {
+        "bleed_hp_per_s": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "Points de vie perdus par seconde par un blessé grave non soigné."},
+        "bleed_out_s": {"type": "integer", "minimum": 1, "maximum": 3600, "description": "Délai de la mort d'un blessé grave non soigné, en s."}
+      }
+    },
+    "medic": {
+      "type": "object", "additionalProperties": false, "required": ["role", "treat_s", "range_m"],
+      "properties": {
+        "role": {"type": "string", "x-ref": "role", "description": "Rôle des médecins."},
+        "treat_s": {"type": "number", "minimum": 0.05, "maximum": 600, "description": "Durée d'un soin, en s."},
+        "range_m": {"type": "number", "minimum": 0.1, "maximum": 100, "description": "Distance maximale entre le médecin et le blessé, en m."}
+      }
+    },
+    "evacuation_radius_m": {"type": "number", "minimum": 0.1, "maximum": 1000, "description": "Rayon autour du point d'évacuation d'un camp, en m."},
+    "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+    "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
+  }
+}

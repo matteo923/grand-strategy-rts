@@ -34,11 +34,12 @@ namespace Sim.Tactical.Units
     /// l'identique), leur état (niveaux après destruction) dans le hash.
     /// Avec des règles de moral (T-S4-05, combat requis) : <see cref="FireControl.Morale"/> (suppression, moral, replis par
     /// <see cref="SoldierOrders"/> s'il y en a) ; un ordre refusé par le moral (<see cref="Combat.Morale.Refuses"/>) est ignoré.
+    /// Avec des règles de blessures (T-S4-06, combat requis) : <see cref="FireControl.Casualties"/> (saignement, soins, évacuation).
     /// </summary>
     public sealed class InfantrySimulation : ISimulation
     {
         /// <summary>Version du snapshot de cette simulation (distincte de <see cref="SnapshotWriter.FormatVersion"/>).</summary>
-        public const int SnapshotVersion = 8;
+        public const int SnapshotVersion = 9;
 
         /// <summary>Camps de la visibilité : deux adversaires (structure, pas une valeur de jeu).</summary>
         public const int SideCount = 2;
@@ -62,6 +63,7 @@ namespace Sim.Tactical.Units
         private readonly DataRegistry<WeaponDefinition> _weapons;
         private readonly CoverPoints _cover;
         private readonly MoraleRules _moraleRules;
+        private readonly WoundRules _woundRules;
         private readonly ulong _seed;
         private PathFinder _preview; // aperçu du trajet (T-S3-06) : hors état, ni hash ni snapshot
 
@@ -70,7 +72,8 @@ namespace Sim.Tactical.Units
         public InfantrySimulation(TacticalMap map, DerivedLayers layers, ReadOnlySpan<byte> denseWoods, MovementRules rules,
             int capacity, NavigationRules navigation = null, FormationRules formations = null, OrderRules orders = null,
             ReadOnlySpan<int> houses = default, VisibilityRules visibility = null, CombatRules combat = null,
-            DataRegistry<WeaponDefinition> weapons = null, ulong seed = 0, CoverPoints cover = null, MoraleRules morale = null)
+            DataRegistry<WeaponDefinition> weapons = null, ulong seed = 0, CoverPoints cover = null, MoraleRules morale = null,
+            WoundRules wounds = null)
         {
             _map = map ?? throw new ArgumentNullException(nameof(map));
             _layers = layers ?? throw new ArgumentNullException(nameof(layers));
@@ -112,6 +115,11 @@ namespace Sim.Tactical.Units
             {
                 throw new ArgumentException("le moral exige des règles de combat", nameof(morale));
             }
+            _woundRules = wounds;
+            if (wounds != null && combat == null)
+            {
+                throw new ArgumentException("les blessures exigent des règles de combat", nameof(wounds));
+            }
             _seed = seed;
             if (combat != null)
             {
@@ -119,7 +127,7 @@ namespace Sim.Tactical.Units
                 {
                     throw new ArgumentException("le combat exige des règles de visibilité et des armes", nameof(combat));
                 }
-                Fire = new FireControl(Soldiers, Movement, Visibility, combat, weapons, seed, cover, morale, Orders);
+                Fire = new FireControl(Soldiers, Movement, Visibility, combat, weapons, seed, cover, morale, Orders, wounds);
             }
         }
 
@@ -312,7 +320,8 @@ namespace Sim.Tactical.Units
             FireControl fire = null;
             if (Fire != null)
             {
-                fire = new FireControl(soldiers, movement, visibility, _combatRules, _weapons, _seed, _cover, _moraleRules, orders);
+                fire = new FireControl(soldiers, movement, visibility, _combatRules, _weapons, _seed, _cover, _moraleRules, orders,
+                    _woundRules);
                 fire.Load(reader);
             }
             reader.ReadEnd();

@@ -6,7 +6,8 @@ using UnityEngine;
 namespace Game.Presentation.Infantry
 {
     /// <summary>
-    /// Démo jouable, partie tir (T-S4-03) : modes de tir au clavier et traceurs ; repère de suppression au-dessus des têtes (T-S4-05) ; plis de terrain de la couverture directionnelle
+    /// Démo jouable, partie tir (T-S4-03) : modes de tir au clavier et traceurs ; repère de suppression au-dessus des têtes (T-S4-05) ; blessés, médecins et
+    /// point d'évacuation (T-S4-06) ; plis de terrain de la couverture directionnelle
     /// (T-S4-04) en talus bas, perpendiculaires à leur normale (voir <see cref="SoldierDemoView"/>).
     /// </summary>
     public sealed partial class SoldierDemoView
@@ -23,6 +24,13 @@ namespace Game.Presentation.Infantry
         private static readonly Color PanicColor = new Color(0.9f, 0.1f, 0.1f, 1f);
         private static readonly Vector3 SuppressionMarker = new Vector3(0.35f, 0.35f, 0.35f);
         private const float MarkerHeight = 2.2f;
+        private static readonly Color LightWoundColor = new Color(1f, 0.6f, 0.7f, 1f); // présentation : blessures (T-S4-06)
+        private static readonly Color SevereWoundColor = new Color(0.8f, 0f, 0f, 1f);
+        private static readonly Color StabilizedColor = new Color(0.2f, 0.8f, 0.3f, 1f);
+        private static readonly Color MedicColor = Color.white;
+        private static readonly Vector3 WoundMarker = new Vector3(0.9f, 0.08f, 0.9f); // tache au sol
+        private static readonly Vector3 MedicArm = new Vector3(0.5f, 0.15f, 0.15f); // croix au-dessus de la tête
+        private static readonly Vector3 EvacuationMarker = new Vector3(3f, 0.1f, 3f);
 
         private CoverPoints _cover;
 
@@ -102,6 +110,52 @@ namespace Game.Presentation.Infantry
                 _view.Sample(i, alpha, out float x, out float y, out float z, out _);
                 Color color = level == SuppressionLevel.Tense ? TenseColor : level == SuppressionLevel.Pinned ? PinnedColor : PanicColor;
                 DrawBox(Matrix4x4.TRS(new Vector3(x, y + MarkerHeight, z), Quaternion.identity, SuppressionMarker), color);
+            }
+        }
+
+        // T-S4-06 : tache au sol sous les blessés (rose léger, rouge grave, vert soigné), croix blanche au-dessus des médecins
+        // (un trait vert vers le blessé soigné), carré vert à chaque point d'évacuation ; les évacués ne sont plus dessinés à part.
+        private void DrawWounds(float alpha)
+        {
+            Casualties casualties = _sim.Fire.Casualties;
+            if (casualties == null)
+            {
+                return;
+            }
+            for (int side = 0; side < 2; side++)
+            {
+                if (casualties.HasEvacuationPoint(side))
+                {
+                    FVec2 e = casualties.EvacuationPointOf(side);
+                    DrawBox(Matrix4x4.TRS(Ground(ToFloat(e.X), ToFloat(e.Y)), Quaternion.identity, EvacuationMarker), StabilizedColor);
+                }
+            }
+            for (int i = 0; i < _current.Length; i++)
+            {
+                if (_sim.Soldiers.IsDead(i))
+                {
+                    continue;
+                }
+                _view.Sample(i, alpha, out float x, out float y, out float z, out _);
+                WoundStatus wound = casualties.WoundOf(i);
+                if (wound != WoundStatus.None && wound != WoundStatus.Evacuated)
+                {
+                    Color color = wound == WoundStatus.Light ? LightWoundColor : wound == WoundStatus.Severe ? SevereWoundColor : StabilizedColor;
+                    DrawBox(Matrix4x4.TRS(new Vector3(x, y + 0.05f, z), Quaternion.identity, WoundMarker), color);
+                }
+                if (!casualties.IsMedic(i))
+                {
+                    continue;
+                }
+                var head = new Vector3(x, y + MarkerHeight, z);
+                DrawBox(Matrix4x4.TRS(head, Quaternion.identity, MedicArm), MedicColor);
+                DrawBox(Matrix4x4.TRS(head, Quaternion.Euler(0f, 90f, 0f), MedicArm), MedicColor);
+                int patient = casualties.PatientOf(i);
+                if (patient >= 0)
+                {
+                    _view.Sample(patient, alpha, out float px, out float py, out float pz, out _);
+                    DrawPath(new Vector3(x, y, z), new Vector3(px, py, pz), StabilizedColor);
+                }
             }
         }
 

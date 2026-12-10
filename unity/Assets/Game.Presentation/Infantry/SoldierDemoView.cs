@@ -154,20 +154,24 @@ namespace Game.Presentation.Infantry
             Core.Data.DataRegistry<WeaponDefinition> weapons = WeaponDefinition.Load(reader, File.ReadAllText(weaponsPath), weaponsPath);
             string moralePath = Path.Combine(data, "base", "units", "morale.json"); // T-S4-05 : cloués couchés, replis, rupture
             MoraleRules morale = MoraleRules.Load(reader, File.ReadAllText(moralePath), moralePath);
+            string woundsPath = Path.Combine(data, "base", "units", "wounds.json"); // T-S4-06 : blessés, médecins, évacuation
+            WoundRules wounds = WoundRules.Load(reader, File.ReadAllText(woundsPath), woundsPath, rules);
             _houses = terrain.Generated.Houses.ToArray();
             _retreat = new FVec2((Fix)(_map.Width / 2), (Fix)(_map.Height / 2));
             // T-S4-04 : un point de couverture par arbre de la scène, puis un pli devant chaque soldat du camp 1 (retranché).
             _cover = new CoverPoints(combat, _map.Width, _map.Height, scene.Props.Count + setup.Total, scene.Props);
             _cover.AddProps();
-            _sim = new InfantrySimulation(_map, scene.Layers, terrain.Generated.Woods, rules, setup.Total, navigation, formations,
-                orders, _houses, visibility, combat, weapons, CombatSeed, _cover, morale);
+            _sim = new InfantrySimulation(_map, scene.Layers, terrain.Generated.Woods, rules, setup.Total + setup.Squads, navigation,
+                formations, orders, _houses, visibility, combat, weapons, CombatSeed, _cover, morale, wounds);
             setup.Spawn(_sim, _map.Width / 2, _map.Height / 2, setup.SideGap);
             setup.Entrench(_sim, _cover);
+            setup.DeployMedics(_sim); // après Entrench : pas de pli pour les médecins
             for (int i = 0; i < _sim.Soldiers.Count; i++)
             {
-                _sim.Visibility.SetSide(i, _sim.Soldiers.SquadOf(i) < setup.Squads / 2 ? 0 : 1); // mise en place, comme Spawn
+                _sim.Visibility.SetSide(i, setup.SideOf(_sim.Soldiers.SquadOf(i))); // mise en place, comme Spawn
                 _sim.Fire.SetWeapon(i, weapons.IndexOf(setup.WeaponForRole(_sim.Soldiers.RoleOf(i))));
             }
+            setup.SetEvacuationPoints(_sim);
             _runner = new SimRunner(_sim, new CommandQueue(), SoldierMovement.TicksPerSecond);
             int n = _sim.Soldiers.Count;
             _current = new Vector3[n];
@@ -600,6 +604,7 @@ namespace Game.Presentation.Infantry
             }
             DrawTracers(alpha);
             DrawSuppression(alpha);
+            DrawWounds(alpha);
             DrawCover();
             if (_previewCount > 0)
             {
