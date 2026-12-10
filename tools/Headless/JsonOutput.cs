@@ -37,6 +37,27 @@ namespace Tools.Headless
 
         public JsonOutput AddHash(string key, ulong value) => Add(key, value.ToString("x16", CultureInfo.InvariantCulture));
 
+        /// <summary>
+        /// Nombre décimal <paramref name="numerator"/> / <paramref name="denominator"/> (entiers positifs) à
+        /// <paramref name="decimals"/> chiffres après la virgule, arrondi par défaut, calculé en entiers (T-S4-09).
+        /// </summary>
+        public JsonOutput AddRatio(string key, long numerator, long denominator, int decimals)
+        {
+            long scale = 1;
+            for (int i = 0; i < decimals; i++)
+            {
+                scale *= 10;
+            }
+            long scaled = numerator * scale / denominator;
+            Key(key);
+            _text.Append((scaled / scale).ToString(CultureInfo.InvariantCulture));
+            if (decimals > 0)
+            {
+                _text.Append('.').Append((scaled % scale).ToString(new string('0', decimals), CultureInfo.InvariantCulture));
+            }
+            return this;
+        }
+
         public JsonOutput Add(string key, IReadOnlyList<string> values)
         {
             Key(key);

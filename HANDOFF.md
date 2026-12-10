@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-10, sprint S4 en cours (T-S4-01 à T-S4-07 fusionnés, T-S4-08 en PR)
+# HANDOFF : état au 2026-12-10, sprint S4 en cours (T-S4-01 à T-S4-08 fusionnés, T-S4-09 en PR)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -772,8 +772,24 @@
     jaune, rouge, gris) dont la longueur suit la part de combattants, cube de suppression de la majorité à gauche, bouclier de
     couverture à droite (le camp retranché l'affiche) ; barre du rapport de force en haut de l'écran (bleu camp 0, rouge camp 1).
     Compilé hors Unity contre `UnityEngine.Modules` ; à essayer dans l'éditeur.
+- T-S4-09 Banc de duel (branche `claude/t-s4-09-banc-duel`, depuis `main` à `2c66d44`) :
+  - Données `data/base/units/duels.json` (schéma `duels.schema.json`, `incertain`) : quatre scénarios des critères du sprint
+    (`duel.open_vs_heavy_cover`, `duel.lmg_vs_riflemen`, `duel.equal_riflemen`, `duel.equal_with_lmg`) : distance, écart, bord,
+    plafond de durée, points de vie, et par camp armes (groupes `weapon` × `count`), couverture devant chaque soldat, mode de tir.
+  - Code `Sim.Tactical.Combat` : `DuelScenario`, `DuelSide` (chargeur), `DuelBench` (herbe plate, mouvement, visibilité, tir,
+    couverture, moral, blessures ; un duel par graine ; fin quand un camp n'a plus de combattant, nul au plafond), `DuelResult`
+    (vainqueur, durée, morts et blessés graves par camp, délai de clouage du défenseur, plus long gel), `DuelSummary` (cumul entier
+    et hash des résultats). `Tools.Headless` : verbe `simulate duel <scénario> [--runs N] [--seed N] [--threads N] [--data dossier]`
+    (`SimulateDuel` ; une ligne JSON : victoires, taux, durées moyenne / min / max, pertes moyennes, clouage, gel, hash ; `--threads`
+    ne change que la vitesse) ; `JsonOutput.AddRatio` (décimal calculé en entiers).
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/DuelBenchTests.cs` (12 + 1 `[Explicit]` : données et
+    erreurs, arme inconnue, déterminisme par graine, cumul et hash, et les quatre critères du sprint sur `DUELS` duels, 5 par défaut) ;
+    `tools/test-headless.sh` (section 4b et cinq lignes d'usage). Sabotage (couverture du scénario ignorée) : 1 rouge.
+  - Sur 1 000 duels (Release, 16 fils) : attaquant à découvert battu 97,1 % ; duel égal 71,2 s (15 à 303 s) ; plus long gel 19,95 s
+    (avec MG) ; **MG : escouade clouée en 14,9 s** au lieu de 5 à 8 s (test `[Explicit]`, voir « Dette connue »).
+  - Rien de visible en Play (banc en ligne de commande, règle 10) : la démo n'a pas changé.
 ## En cours
-- Sprint S4 : T-S4-01 à T-S4-04 dans `main` (PR 31 à 34) ; T-S4-05 dans `main` (PR 35) ; calibrage, balayage et critère d'escouade dans `main` (PR 36 à 38) ; T-S4-06 et T-S4-07 dans `main` (PR 39 et 40) ; T-S4-08 sur `claude/t-s4-08-lisibilite` (PR à fusionner).
+- Sprint S4 : T-S4-01 à T-S4-04 dans `main` (PR 31 à 34) ; T-S4-05 dans `main` (PR 35) ; calibrage, balayage et critère d'escouade dans `main` (PR 36 à 38) ; T-S4-06 et T-S4-07 dans `main` (PR 39 et 40) ; T-S4-08 dans `main` (PR 41) ; T-S4-09 sur `claude/t-s4-09-banc-duel` (PR à fusionner). Reste la clôture du sprint (`tools/test-sprint-s4.sh`).
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
@@ -1281,6 +1297,16 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S4-09) **Banc** : duel sur herbe plate sans ordres, navigation ni médecin (aucune commande) ; escouade 0 attaquante à l'ouest,
+  escouade 1 défenseure à l'est, en lignes nord-sud ; couverture = pli de terrain à 1 m devant chaque soldat, face à l'ennemi (comme
+  `InfantryDemoSetup.Entrench`). **Fin** : un camp sans combattant (définition des tests de T-S4-05 : vivant, pas blessé grave, ni
+  paniqué ni rendu, escouade pas en rupture) ; nul si les deux le deviennent au même tick ou au plafond `max_duration_s`.
+  **Pertes** = morts et blessés graves à la fin. **Clouage** = du premier coup de l'attaquant au premier tick où l'escouade du
+  défenseur est clouée (`IsSquadPinned`, hors de combat compris). **Gel** = soldat vivant cloué ou en panique sans interruption.
+  Graines `--seed + i` ; moyennes arrondies par défaut. Code du banc dans `Sim.Tactical` (pas dans `Tools.Headless`) pour que les
+  tests NUnit mesurent exactement ce que sort la commande.
+  **Taille** : ~880 lignes neuves hors documentation (code ~630, tests ~190, données ~60) et 7 fichiers existants modifiés (dont 4
+  de documentation) : deux commits de moins de 800 lignes dans la même PR, comme T-S4-02, T-S4-03 et T-S4-07.
 - (T-S4-08) **« Comprendre qui perd en 2 secondes »** : traduit en test par le relevé d'escouade (`SquadReadout`) : le camp qu'il
   désigne perdant (force = combattants × moral / 100 la plus basse) est le vrai perdant (≥ 70 % des duels, 20 s après le début
   contre des retranchés, à mi-combat entre égaux) ; la vue le montre par la plaque de chaque escouade et la barre de rapport de
@@ -1495,6 +1521,11 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
+- (T-S4-09) Critère MG du sprint mesuré par le banc sur 1 000 duels : 14,9 s (toujours `[Explicit]` :
+  `DuelBenchTests.Sprint_LightMachineGun_…`). Le clouage vient surtout des pertes (critère d'escouade : hors de combat compris) ;
+  un fusilier seul atteint rarement le seuil « cloué » (gel nul dans les duels de fusiliers, 6,3 s au plus contre la MG).
+  Recalibrage des MG à décider (données : bande, rechargement, suppression, rayon de balayage ; ou seuil d'escouade). Le banc
+  le mesure : `simulate duel duel.lmg_vs_riflemen --runs 1000 --threads 16` (~10 s). Pas encore de scène « duel » dans Unity.
 - (T-S4-05) Critère du sprint non atteint (test `[Explicit]` `LightMachineGun_PinsRifleSquadInOpen_In5To8sAt100m`) :
   avec le calibrage par la posture de la cible, la MG cloue la moitié des 8 fusiliers en 12,4 s (20 tirages) à 15,5 s (40), au lieu de 5 à 8 s.
   Le critère des duels égaux (40 à 120 s) est atteint depuis le calibrage. Écart accepté par l'utilisateur (2026-12-09)
@@ -1604,6 +1635,10 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
 
 ## Mesures
+- T-S4-09 : 800 NUnit + 23 FsCheck verts (Debug, 241 s) ; formatage, build `-warnaserror`, analyseurs et arborescence verts ;
+  `test-headless.sh` non lancé en entier (Python absent : section 4b vérifiée à la main, JSON et codes 0 / 1 / 2). 1 000 duels par
+  scénario en Release sur 16 fils : 34 s (retranchés), 10 s (MG), 32 s (égaux), 28 s (égaux avec MG) ; ~0,3 s par duel sur un fil,
+  ~1,5 s en Debug. Sabotage : couverture ignorée → 1 rouge.
 - T-S4-08 : 788 NUnit + 23 FsCheck verts (Debug, 201 s) ; formatage, build `-warnaserror` et déterminisme verts ; `depot` et `perf`
   non lancés (Python absent) ; `test-validate-data` rouge sous Windows (chemins `C:/…` : message sans `fichier:ligne`, sans lien
   avec le ticket). Code Unity compilé contre `UnityEngine.Modules`. Sabotages (camp perdant inversé : 3 rouges ; impact posé sur la
@@ -1723,6 +1758,7 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S4-09 Banc de duel (`simulate duel`, puis recalibrage des MG, voir « Dette connue »). À l'utilisateur : menu « GSR > Démo
+Clôture du sprint S4 (`tools/test-sprint-s4.sh` : critères sur 1 000 duels par `simulate duel --threads`), après décision sur le
+recalibrage des MG (voir « Dette connue », T-S4-09). À l'utilisateur : menu « GSR > Démo
 jouable », Play : regarder les plaques au-dessus des escouades (vert ferme, jaune ébranlée, rouge rupture ; plus courte à chaque
 perte), le cube de suppression et le bouclier du camp retranché, et la barre bleu-rouge en haut de l'écran.

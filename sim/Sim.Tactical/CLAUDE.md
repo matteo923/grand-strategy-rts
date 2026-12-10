@@ -43,7 +43,8 @@ Règles générales : [CLAUDE.md racine](../../CLAUDE.md) ; architecture : chapi
 - Armes et tir (`Combat/`) : `WeaponDefinition` (T-S4-01 ; T-S4-07 : `deploy_s`, `aim_factor`, `concealment` = `Visibility.SetConcealment`) ; `CombatRules` (`units/combat.json`) ; `FireControl` (T-S4-03 : menace, visée, cadence,
   flux `tir`, effets après les tirs, commande 8) ; `CoverPoints` (T-S4-04) ; `Morale` (T-S4-05, `units/morale.json` : suppression, cloué = couché,
   panique et rupture = `Retreat`, reddition) ; `Casualties` (T-S4-06, `units/wounds.json` : légère × 0,7, grave immobile (`Wounded`) qui saigne,
-  `role.medic` soigne, stabilisé qui rampe hors de combat, évacué au point de son camp = récupérable) ; `Grenades` (T-S4-07 : arc, souffle 1 − d/R aux deux camps, sans couverture) ; `SquadReadout` (T-S4-08, vue : majorité, force, camp perdant ; ni hash ni snapshot, comme `FireControl.LastImpactOf`).
+  `role.medic` soigne, stabilisé qui rampe hors de combat, évacué au point de son camp = récupérable) ; `Grenades` (T-S4-07 : arc, souffle 1 − d/R aux deux camps, sans couverture) ; `SquadReadout` (T-S4-08, vue : majorité, force, camp perdant ; ni hash ni snapshot, comme `FireControl.LastImpactOf`) ;
+  banc de duel (T-S4-09) : `DuelScenario` / `DuelSide` (`units/duels.json`), `DuelBench` (un duel par graine, sans commande), `DuelResult`, `DuelSummary`.
 - Vision (`Vision/`, T-S4-02) : `Visibility` (jauge par paire de camps opposés, ligne de vue œil à œil en entiers par
   `GridTraversal`, maintien), `FogOfWar` (grille grossière, un camp par mise à jour), `data/base/units/visibility.json`.
 - Format de carte (`MapGen/TacticalMapFile`, T-S2-08) : `.tmap` = `TMAP`, longueur, en-tête JSON, bloc binaire

@@ -20,6 +20,7 @@ namespace Tools.Headless
     /// invalides, replay divergent ou illisible), 2 (ligne de commande incorrecte, message sur la sortie d'erreur).
     /// <c>export-overlay &lt;calque&gt; &lt;fichier.png&gt;</c> (T-S2-07, <see cref="ExportOverlay"/>) ;
     /// <c>bake-map &lt;fichier.tmap&gt;</c> (T-S2-08, <see cref="BakeMap"/>).
+    /// <c>simulate duel &lt;scénario&gt;</c> (T-S4-09, <see cref="SimulateDuel"/>).
     /// Seul <c>bench</c> lit une horloge, pour mesurer : jamais pour simuler.
     /// </summary>
     public static class Program
@@ -38,7 +39,8 @@ namespace Tools.Headless
             + "       Tools.Headless replay record <fichier> [--seed N] [--ticks N] [--entities N] [--threads N]\n"
             + "       Tools.Headless replay verify <fichier> [--entities N] [--threads N]\n"
             + ExportOverlay.Usage + "\n"
-            + BakeMap.Usage;
+            + BakeMap.Usage + "\n"
+            + SimulateDuel.Usage;
 
         private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
 
@@ -84,6 +86,8 @@ namespace Tools.Headless
                     return ExportOverlay.Run(args, 1);
                 case "bake-map":
                     return BakeMap.Run(args, 1);
+                case "simulate":
+                    return SimulateDuel.Run(args, 1);
                 default:
                     throw new UsageException($"verbe inconnu « {verb} »");
             }

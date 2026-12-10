@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# T-S1-11, T-S2-07, T-S2-08 : test d'acceptation de Tools.Headless : verbes validate-data, replay, hash, bench, export-overlay et bake-map,
+# T-S1-11, T-S2-07, T-S2-08, T-S4-09 : test d'acceptation de Tools.Headless : verbes validate-data, replay, hash, bench, export-overlay, bake-map
+# et simulate duel,
 # sortie JSON (un document par exécution, sur stdout), option --seed, codes de sortie 0 (succès), 1 (échec), 2 (usage).
 # Usage : tools/test-headless.sh   (code 0 = vert, ~10 s)
 set -u -o pipefail
@@ -161,6 +162,27 @@ v=$(th bake-map "$tmp/x.tmap" --profile region_profile.lune)
 v=$(th bake-map "$tmp/absent/x.tmap")
 [ $? -eq 1 ] && json_ok "$v" || ko "bake-map : dossier de sortie absent sans erreur JSON ($v)"
 
+# 4b. simulate duel (T-S4-09) : JSON, champs du banc, cohérence des comptes, déterminisme, --threads sans effet sur la sortie,
+#     scénario inconnu : code 1 en JSON.
+z=$(th simulate duel duel.lmg_vs_riflemen --runs 2 --seed 5) || ko "simulate duel : code non nul ($z)"
+json_ok "$z" || ko "simulate duel : sortie non JSON ($z)"
+python3 -c '
+import json,sys; d = json.loads(sys.argv[1])
+assert d["verb"] == "simulate" and d["mode"] == "duel" and d["scenario"] == "duel.lmg_vs_riflemen" and d["runs"] == 2 and d["seed"] == 5, d
+assert d["attacker_wins"] + d["defender_wins"] + d["draws"] == 2, d
+assert abs(d["attacker_win_rate"] - d["attacker_wins"] / 2) < 0.001, d
+assert 0 < d["duration_min_s"] <= d["duration_mean_s"] <= d["duration_max_s"] <= 120, d
+for k in ("attacker_dead_mean", "attacker_wounded_mean", "defender_dead_mean", "defender_wounded_mean", "defender_pinned_mean_s", "frozen_max_s"):
+    assert isinstance(d[k], (int, float)) and d[k] >= 0, k
+assert d["defender_dead_mean"] + d["defender_wounded_mean"] <= 8 and 0 <= d["defender_pinned_runs"] <= 2, d
+' "$z" 2>/dev/null || ko "simulate duel : champs ($z)"
+[[ "$(champ "$z" hash)" =~ ^[0-9a-f]{16}$ ]] || ko "simulate duel : hash ($z)"
+[ "$(th simulate duel duel.lmg_vs_riflemen --runs 2 --seed 5 --threads 2)" = "$z" ] || ko "simulate duel : --threads change la sortie"
+[ "$(champ "$(th simulate duel duel.lmg_vs_riflemen --runs 2 --seed 6)" hash)" != "$(champ "$z" hash)" ] \
+  || ko "simulate duel : autre graine, même hash"
+v=$(th simulate duel duel.inconnu --runs 1)
+[ $? -eq 1 ] && json_ok "$v" && [ -n "$(champ "$v" error)" ] || ko "simulate duel : scénario inconnu sans erreur JSON ($v)"
+
 # 5. Lignes de commande incorrectes : code 2.
 usage "sans verbe"
 usage "verbe inconnu" simulate-tout
@@ -184,5 +206,10 @@ usage "export-overlay option inconnue" export-overlay height "$tmp/x.png" --tick
 usage "bake-map sans fichier" bake-map
 usage "bake-map deux fichiers" bake-map "$tmp/x.tmap" "$tmp/y.tmap"
 usage "bake-map option inconnue" bake-map "$tmp/x.tmap" --at 1,1
+usage "simulate sans mode" simulate
+usage "simulate mode inconnu" simulate bataille duel.equal_riflemen
+usage "simulate duel sans scénario" simulate duel
+usage "simulate duel zéro tirage" simulate duel duel.equal_riflemen --runs 0
+usage "simulate duel option inconnue" simulate duel duel.equal_riflemen --ticks 3
 
 [ $echecs -eq 0 ] && echo "test-headless : OK" || { echo "test-headless : $echecs échec(s)"; exit 1; }
