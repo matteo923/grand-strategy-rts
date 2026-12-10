@@ -740,7 +740,7 @@
     blessé qu'il soigne) ; tache au sol sous les blessés (rose léger, rouge grave, vert soigné) ; carré vert au point d'évacuation
     de chaque camp, à 30 m derrière lui. Compilé hors Unity contre `UnityEngine.Modules` ; à essayer dans l'éditeur.
 ## En cours
-- Sprint S4 : T-S4-01 à T-S4-04 dans `main` (PR 31 à 34) ; T-S4-05 dans `main` (PR 35) ; calibrage, balayage et critère d'escouade dans `main` (PR 36 à 38) ; T-S4-06 sur `claude/t-s4-06-blessures-soins` (PR à fusionner).
+- Sprint S4 : T-S4-01 à T-S4-04 dans `main` (PR 31 à 34) ; T-S4-05 dans `main` (PR 35) ; calibrage, balayage et critère d'escouade dans `main` (PR 36 à 38) ; T-S4-06 sur `claude/t-s4-06-blessures-soins` (PR 39, à fusionner).
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
