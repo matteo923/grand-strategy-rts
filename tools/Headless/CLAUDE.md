@@ -12,6 +12,9 @@ Ligne de commande hors Unity (T-S1-08, T-S1-11). Règles générales :
   `PngWriter` en C# pur, sans compression, nord en haut ; `--profile`, `--seed`, `--at X,Y`, `--dirty X,Y`, `--data`).
   T-S2-08 : `bake-map <fichier.tmap>` (`BakeMap` : génère, écrit, relit et vérifie le hash de carte ; `--profile`,
   `--seed`, `--data`).
+  T-S4-09 : `simulate duel <scénario>` (`SimulateDuel` sur `Sim.Tactical.Combat.DuelBench`, scénarios de
+  `data/base/units/duels.json` ; `--runs` (défaut 100), `--seed`, `--threads` (duels répartis, cumul dans l'ordre des graines :
+  même sortie), `--data`).
   Les autres verbes arrivent avec
   leurs systèmes.
 

@@ -349,7 +349,6 @@ namespace Tests.Unit
         }
 
         [Test]
-        [Explicit("écart accepté le 2026-12-09 jusqu'au banc de duel T-S4-09 (Dette connue) : critère d'escouade (moitié clouée ou hors de combat), posture de la cible et balayage : 12,4 s sur 20 tirages, 15,5 s sur 40 ; à 3 soldats sur 8, 4,3 à 9,9 s selon le nombre de tirages (clouée dans la première bande ou après le rechargement)")]
         public void LightMachineGun_PinsRifleSquadInOpen_In5To8sAt100m()
         {
             // Test du sprint : une MG 34 à 100 m d'une escouade de 8 fusiliers debout en ligne (2,5 m), à découvert, qui ne

@@ -1,0 +1,24 @@
+{
+  "entries": [
+    {"id": "duel.open_vs_heavy_cover", "distance_m": 100, "spacing_m": 3, "margin_m": 50, "max_duration_s": 600, "hit_points": 100,
+     "attacker": {"soldiers": [{"weapon": "weapon.ger.kar98k", "count": 8}], "cover": "none", "fire_mode": "fire_at_will"},
+     "defender": {"soldiers": [{"weapon": "weapon.ger.kar98k", "count": 8}], "cover": "heavy", "fire_mode": "fire_at_will"},
+     "certainty": "incertain",
+     "sources": ["docs/design/roadmap.md (S4, tests d'acceptation : 8 fusiliers à découvert attaquant 8 fusiliers en couverture lourde à 100 m)", "valeurs de conception sans source (T-S4-09) : spacing_m, margin_m, max_duration_s, hit_points (comme les duels des tests de T-S4-04 et T-S4-05)"]},
+    {"id": "duel.lmg_vs_riflemen", "distance_m": 100, "spacing_m": 2.5, "margin_m": 50, "max_duration_s": 120, "hit_points": 100,
+     "attacker": {"soldiers": [{"weapon": "weapon.ger.mg34", "count": 1}], "cover": "none", "fire_mode": "fire_at_will"},
+     "defender": {"soldiers": [{"weapon": "weapon.ger.kar98k", "count": 8}], "cover": "none", "fire_mode": "hold_fire"},
+     "certainty": "incertain",
+     "sources": ["docs/design/roadmap.md (S4, tests d'acceptation : une mitrailleuse légère cloue une escouade de fusiliers en terrain découvert à 100 m)", "valeurs de conception sans source (T-S4-09) : escouade de 8 en ligne à 2,5 m qui ne riposte pas, comme le test de T-S4-05 ; max_duration_s, margin_m, hit_points"]},
+    {"id": "duel.equal_riflemen", "distance_m": 100, "spacing_m": 3, "margin_m": 50, "max_duration_s": 600, "hit_points": 100,
+     "attacker": {"soldiers": [{"weapon": "weapon.ger.kar98k", "count": 8}], "cover": "none", "fire_mode": "fire_at_will"},
+     "defender": {"soldiers": [{"weapon": "weapon.ger.kar98k", "count": 8}], "cover": "none", "fire_mode": "fire_at_will"},
+     "certainty": "incertain",
+     "sources": ["docs/design/roadmap.md (S4, tests d'acceptation : combat entre escouades égales)", "valeurs de conception sans source (T-S4-09) : deux escouades de 8 fusiliers à 100 m, à découvert ; spacing_m, margin_m, max_duration_s, hit_points"]},
+    {"id": "duel.equal_with_lmg", "distance_m": 100, "spacing_m": 3, "margin_m": 50, "max_duration_s": 600, "hit_points": 100,
+     "attacker": {"soldiers": [{"weapon": "weapon.ger.kar98k", "count": 1}, {"weapon": "weapon.ger.mg34", "count": 1}, {"weapon": "weapon.ger.kar98k", "count": 6}], "cover": "none", "fire_mode": "fire_at_will"},
+     "defender": {"soldiers": [{"weapon": "weapon.ger.kar98k", "count": 1}, {"weapon": "weapon.ger.mg34", "count": 1}, {"weapon": "weapon.ger.kar98k", "count": 6}], "cover": "none", "fire_mode": "fire_at_will"},
+     "certainty": "incertain",
+     "sources": ["docs/design/roadmap.md (S4, tests d'acceptation : aucun soldat ne reste gelé plus de 60 s sans ordre)", "valeurs de conception sans source (T-S4-09) : deux escouades égales de 8 dont une MG 34, comme le test de T-S4-05 ; spacing_m, margin_m, max_duration_s, hit_points"]}
+  ]
+}
