@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-10, sprint S4 en cours (T-S4-01 à T-S4-08 fusionnés, T-S4-09 en PR)
+# HANDOFF : état au 2026-12-11, sprint S4 clos (T-S4-01 à T-S4-09 fusionnés, clôture en PR)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -793,8 +793,19 @@
     gel max 37,9 s, duels égaux avec MG 53,8 s ; scénarios sans MG inchangés. **Tests modifiés (règle 8, signalé dans la PR)** :
     `[Explicit]` retiré de `DuelBenchTests.Sprint_LightMachineGun_…` et de `MoraleTests.LightMachineGun_…` (6,4 s sur 20 tirages).
     Visible en Play : la MG de la démo tire en continu bien plus longtemps avant de recharger.
+- Clôture du sprint S4 (branche `claude/cloture-s4`, depuis `main` à `483c7bd`) :
+  - Bilan : T-S4-01 à T-S4-09 dans `origin/main` (PR 31 à 42, calibrages PR 36 à 38) ; CI de `main` verte (run 48678876043,
+    capture de la démo comprise). Aucun ticket ouvert.
+  - Tests manquants écrits depuis la spécification : `tests/unit/SprintS4Tests.cs` (8) : duel par duel sur `DUELS` duels joués en
+    parallèle (20 par défaut) : nuls comptés comme défaites (critère 1), moyenne et médiane du clouage (2) et de la durée (3), gel
+    sur les quatre scénarios (4) ; objectif de démo de bout en bout (mise en place de `SoldierDemoView` sur herbe : retranchement,
+    médecins, armes, grenades, tireurs d'élite, évacuation, moral, blessures, visibilité ; 120 s) : brouillard au premier tick,
+    suppression, moral entamé, blessés, camp retranché qui perd moins, relevé qui désigne le perdant, même hash sur deux exécutions.
+  - `tools/test-sprint-s4.sh` : les quatre critères sur 1 000 duels, par `simulate duel --threads` (moyennes de la commande livrée)
+    et par `SprintS4Tests` (`DUELS=1000`), plus l'objectif et la capture CI. **Vert** (5 min 45 sur 16 fils). Sans Python.
+  - Démo (< 3 min) : voir « Prochain ticket recommandé ».
 ## En cours
-- Sprint S4 : T-S4-01 à T-S4-04 dans `main` (PR 31 à 34) ; T-S4-05 dans `main` (PR 35) ; calibrage, balayage et critère d'escouade dans `main` (PR 36 à 38) ; T-S4-06 et T-S4-07 dans `main` (PR 39 et 40) ; T-S4-08 dans `main` (PR 41) ; T-S4-09 sur `claude/t-s4-09-banc-duel` (PR à fusionner). Reste la clôture du sprint (`tools/test-sprint-s4.sh`).
+- Sprint S4 clos : T-S4-01 à T-S4-09 dans `main` (PR 31 à 42) ; clôture sur `claude/cloture-s4` (PR à fusionner). Suivant : brief S5.
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
 - Sprint S2 clos. PR 15 (T-S2-01 à T-S2-07) fusionnée dans `main` (`ccf5eda`, commit de fusion, voir « Décisions à
@@ -1304,6 +1315,12 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (Clôture S4) **Lecture des critères** : « dure entre 40 et 120 s » et « cloue en 5 à 8 s » vérifiés sur la **moyenne et la
+  médiane** de 1 000 duels, pas duel par duel : 72 % des duels égaux durent 40 à 120 s (10e-90e centile 35-123 s, extrêmes 15 et
+  303 s) et 44 % des clouages tombent entre 5 et 8 s (10e-90e centile 3,7-10,1 s). Lecture stricte (chaque duel) : rouge.
+  « Perd » = ne gagne pas (nuls comptés comme défaites ; aucun nul mesuré). « Gelé » = cloué ou en panique sans interruption.
+- (Clôture S4) **Démo de bout en bout sur herbe** (pas sur la carte générée de la démo Unity) : la mise en place est la même
+  (`InfantryDemoSetup`), mais arbres, maisons et relief n'y sont pas ; la carte générée attend la scène « duel » (dette T-S4-09).
 - (T-S4-09) **Banc** : duel sur herbe plate sans ordres, navigation ni médecin (aucune commande) ; escouade 0 attaquante à l'ouest,
   escouade 1 défenseure à l'est, en lignes nord-sud ; couverture = pli de terrain à 1 m devant chaque soldat, face à l'ennemi (comme
   `InfantryDemoSetup.Entrench`). **Fin** : un camp sans combattant (définition des tests de T-S4-05 : vivant, pas blessé grave, ni
@@ -1519,6 +1536,10 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   reste vert en silence ; `[Property]` est ambigu avec `NUnit.Framework.PropertyAttribute`.
 
 ## Règles proposées pour CLAUDE.md (à valider, non appliquées)
+- (Clôture S4) Piège : « Critère statistique d'un sprint (« dure entre 40 et 120 s ») : dire si c'est la moyenne, la médiane ou chaque
+  tirage, et publier la dispersion (centiles) avec la moyenne. »
+- (Clôture S4) Piège : « Banc à N tirages indépendants : jouer les tirages en parallèle dans les tests (`Parallel.For` par graine) ;
+  le résultat ne dépend que de la graine. »
 - Les règles proposées jusqu'au 2026-12-08 sont appliquées (méthode 8 et 9, pièges S0 et S2).
 - (Clôture S3) Piège : « Les budgets de temps se mesurent en Release ; `tools/check` compile en Debug, où `Fix` est ~5 fois
   plus lent. »
@@ -1528,6 +1549,9 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
+- (Clôture S4) Dispersion large des duels (voir « Décisions à valider ») : à resserrer si la lecture stricte est retenue.
+  Tests Debug à 4 min 32 (810 NUnit) : `tools/check` dépasse son budget de 180 s sur ce PC (241 s avant la clôture ; PR 19
+  ouverte sur le sujet). `tools/check` s'arrête toujours à l'étape `depot` sans Python : déterminisme et `perf.py` laissés à la CI.
 - (T-S4-09) Pas encore de scène « duel » dans Unity (banc en ligne de commande). Dans les duels de fusiliers, aucun soldat n'atteint
   le seuil « cloué » : le clouage d'escouade vient surtout des pertes (critère d'escouade, hors de combat compris).
 - (T-S4-07) Ordre de jet de grenade sans commande ni touche dans la démo (API `FireControl.Throw`) ; grenade sans rebond, sans
@@ -1634,6 +1658,13 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
 
 ## Mesures
+- Clôture S4 (PC de l'utilisateur, 16 fils, Release) : `tools/test-sprint-s4.sh` **vert**, 5 min 45. Sur 1 000 duels
+  (`simulate duel`, graines 0-999 / `SprintS4Tests`, autres graines) : 1) attaquant à découvert battu 97,1 % / 97,4 %, 0 nul ;
+  2) MG 34 : clouée 1 000 fois sur 1 000, 6,87 s / 6,83 s en moyenne, médiane 6,85 s ; 3) duels égaux 71,2 s / 71,7 s, médiane
+  63 s ; 4) gel max 37,9 s (MG dans les deux camps), 21,9 s (MG seule), 0 s sans MG. Démo 120 s : 22 ennemis repérés, 768 coups,
+  morts 15 / 1, blessés 14 / 2, perdant désigné = camp à découvert, hash `1b40b2d97b053cd9`. Suite : 810 NUnit + 23 FsCheck verts
+  (Debug, 4 min 32) ; formatage, build `-warnaserror`, données, `check-tree`, `check-claude-md` verts ; `tools/check` arrêté à
+  `depot` (Python absent).
 - Recalibrage MG (T-S4-09) : 802 NUnit + 23 FsCheck verts (Debug, 241 s), formatage et données verts. Variantes au banc
   (200 duels, clouage moyen) : tambour de 50 et rechargement 6 s : 15,3 s ; rechargement 3 s : 11,0 s ; bande de 250 : 7,0 s.
 - T-S4-09 : 800 NUnit + 23 FsCheck verts (Debug, 241 s) ; formatage, build `-warnaserror`, analyseurs et arborescence verts ;
@@ -1751,6 +1782,7 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
 - `tools/perf.py [--update]` (bancs d'essai, ~5 s, après build) ; `tools/test-perf.sh` (~10 s). `bench --repeat N`.
 - `tools/test-sprint-s2.sh` (critères du sprint S2, ~100 s ; `MAP_SEEDS=N` pour `MapGeneratorTests`).
 - `tools/test-sprint-s3.sh` (critères du sprint S3, ~90 s ; chrono en Release ; `S3_TICKS=N`, `NAV_PAIRS=N`).
+- `tools/test-sprint-s4.sh` (critères du sprint S4, ~6 min sur 16 fils ; `S4_DUELS=N`) ; `simulate duel <scénario> --runs N --threads N`.
 - `tools/test-sprint-s3.sh` (critères du sprint S3, ~90 s ; Release pour le chrono ; `S3_TICKS=N`, `NAV_PAIRS=N`).
 - `tools/test-sprint-s1.sh` (critères du sprint S1, ~3 min) ; `hash --reload-at K` (snapshot rechargé au tick K).
 - `dotnet run --project tools/Headless -- export-overlay <grid|height|slope|navigation|cover|blockers|view|dirty> <png>
@@ -1759,7 +1791,10 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-Clôture du sprint S4 (`tools/test-sprint-s4.sh` : les quatre critères sur 1 000 duels par `simulate duel --threads`, tous verts
-au banc depuis la bande de 250 de la MG 34). À l'utilisateur : menu « GSR > Démo
-jouable », Play : regarder les plaques au-dessus des escouades (vert ferme, jaune ébranlée, rouge rupture ; plus courte à chaque
-perte), le cube de suppression et le bouclier du camp retranché, et la barre bleu-rouge en haut de l'écran.
+Brief du sprint S5 (Véhicules et blindage, `docs/sprints/S5.md`) après fusion de la clôture S4 et décisions de clôture tranchées.
+Démo S4 (< 3 min) : 1) `dotnet run --project tools/Headless -c Release -- simulate duel duel.open_vs_heavy_cover --runs 1000
+--threads 16` (attaquant battu ~97 %), puis `duel.lmg_vs_riflemen` (clouée en ~6,9 s) et `duel.equal_riflemen` (~71 s) ;
+2) Unity, menu « GSR > Démo jouable », Play : le camp ouest (bleu, à découvert) et le camp est (rouge, retranché) se tirent dessus ;
+3) regarder les traceurs, les plaques de moral au-dessus des escouades (vert, jaune, rouge, gris ; plus courtes à chaque perte),
+le cube de suppression et le bouclier de couverture ; 4) la barre bleu-rouge en haut de l'écran dit qui perd en 2 s ;
+5) blessés (taches), médecins (croix blanche), J/K/L/O pour changer le mode de tir d'une escouade sélectionnée.
