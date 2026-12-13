@@ -1,0 +1,14 @@
+{
+  "vehicle": {
+    "ger": {
+      "panzer_iv_f2": {"name": "Pz.Kpfw. IV Ausf. F2"},
+      "opel_blitz": {"name": "Opel Blitz 3-ton truck"},
+      "sdkfz_251_1_c": {"name": "Sd.Kfz. 251/1 Ausf. C half-track"},
+      "sdkfz_222": {"name": "Sd.Kfz. 222 armoured car"}
+    },
+    "sov": {
+      "t_70": {"name": "T-70"},
+      "m42_45mm": {"name": "45 mm M-42 anti-tank gun"}
+    }
+  }
+}

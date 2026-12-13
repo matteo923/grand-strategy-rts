@@ -1,0 +1,14 @@
+{
+  "vehicle": {
+    "ger": {
+      "panzer_iv_f2": {"name": "Pz.Kpfw. IV Ausf. F2"},
+      "opel_blitz": {"name": "Camion Opel Blitz 3 t"},
+      "sdkfz_251_1_c": {"name": "Semi-chenillé Sd.Kfz. 251/1 Ausf. C"},
+      "sdkfz_222": {"name": "Automitrailleuse Sd.Kfz. 222"}
+    },
+    "sov": {
+      "t_70": {"name": "T-70"},
+      "m42_45mm": {"name": "Canon antichar de 45 mm M-42"}
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "shells.schema.json",
+  "title": "Obus (T-S5-01)",
+  "description": "Obus des canons de véhicules et des pièces antichars : type, calibre et pénétration à 0° (plaque normale à la trajectoire) aux distances 100, 500, 1 000, 1 500 et 2 000 m de la roadmap (S5), interpolée par T-S5-03. Perforant : table décroissante ; charge creuse : table constante ; explosif : pas de table (pénétration tirée du calibre, T-S5-03). Contrôles hors schéma dans ShellDefinition. Chiffres renvoyés à docs/historical/vehicules.md (ADR-004).",
+  "type": "object",
+  "required": ["entries"],
+  "additionalProperties": false,
+  "properties": {
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "designation", "kind", "caliber_mm", "certainty", "sources"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "description": "Identifiant stable, forme shell.<pays>.<obus>_<canon> (la pénétration dépend du canon qui tire)."},
+          "designation": {"type": "string", "minLength": 1, "description": "Désignation d'époque (texte, sans effet de jeu)."},
+          "kind": {"enum": ["armor_piercing", "hollow_charge", "high_explosive"], "description": "Perforant, charge creuse ou explosif (ShellKind)."},
+          "caliber_mm": {"type": "number", "minimum": 1, "maximum": 500, "description": "Calibre, en mm (surcalibre et explosif, T-S5-03)."},
+          "penetration": {"type": "array", "minItems": 1, "description": "Pénétration à 0° : distances strictement croissantes ; obligatoire sauf pour un explosif, où elle est interdite.", "items": {"type": "object", "additionalProperties": false, "required": ["range_m", "mm"], "description": "Point de la table.", "properties": {"range_m": {"type": "number", "minimum": 0, "description": "Distance, en m."}, "mm": {"type": "number", "minimum": 0, "maximum": 1000, "description": "Épaisseur d'acier homogène percée à 0°, en mm."}}}},
+          "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des chiffres (ADR-004)."},
+          "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers docs/historical/."}
+        }
+      }
+    }
+  }
+}
