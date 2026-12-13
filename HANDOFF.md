@@ -829,6 +829,9 @@
   `claude/*` sont dépassées et peuvent être supprimées.
 
 ## Décisions prises (utilisateur, 2026-12-02)
+- (2026-12-13) Critères S4 « cloue en 5 à 8 s » et « dure entre 40 et 120 s » lus sur la **moyenne** de 1 000 duels (choix de
+  l'utilisateur parmi moyenne et chaque duel) : médiane et centiles seulement affichés (72 % des duels égaux entre 40 et 120 s,
+  44 % des clouages entre 5 et 8 s). « Perd » = ne gagne pas (nuls comptés) ; « gelé » = cloué ou en panique sans interruption.
 - (2026-12-11) Recalibrage des MG par leurs données (choix de l'utilisateur parmi données de la MG et seuil d'escouade) :
   MG 34 à bande de 250 ; critère MG du sprint atteint (6,87 s sur 1 000 duels).
 - (2026-12-10) T-S4-06 validé tel quel : réserve de 90 PV, médecin qui ne soigne que les blessés graves et ne se déplace pas seul,
@@ -1315,10 +1318,6 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
-- (Clôture S4) **Lecture des critères** : « dure entre 40 et 120 s » et « cloue en 5 à 8 s » vérifiés sur la **moyenne et la
-  médiane** de 1 000 duels, pas duel par duel : 72 % des duels égaux durent 40 à 120 s (10e-90e centile 35-123 s, extrêmes 15 et
-  303 s) et 44 % des clouages tombent entre 5 et 8 s (10e-90e centile 3,7-10,1 s). Lecture stricte (chaque duel) : rouge.
-  « Perd » = ne gagne pas (nuls comptés comme défaites ; aucun nul mesuré). « Gelé » = cloué ou en panique sans interruption.
 - (Clôture S4) **Démo de bout en bout sur herbe** (pas sur la carte générée de la démo Unity) : la mise en place est la même
   (`InfantryDemoSetup`), mais arbres, maisons et relief n'y sont pas ; la carte générée attend la scène « duel » (dette T-S4-09).
 - (T-S4-09) **Banc** : duel sur herbe plate sans ordres, navigation ni médecin (aucune commande) ; escouade 0 attaquante à l'ouest,
@@ -1549,7 +1548,7 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
-- (Clôture S4) Dispersion large des duels (voir « Décisions à valider ») : à resserrer si la lecture stricte est retenue.
+- (Clôture S4) Dispersion large des duels, acceptée (critères lus sur la moyenne, décision du 2026-12-13).
   Tests Debug à 4 min 32 (810 NUnit) : `tools/check` dépasse son budget de 180 s sur ce PC (241 s avant la clôture ; PR 19
   ouverte sur le sujet). `tools/check` s'arrête toujours à l'étape `depot` sans Python : déterminisme et `perf.py` laissés à la CI.
 - (T-S4-09) Pas encore de scène « duel » dans Unity (banc en ligne de commande). Dans les duels de fusiliers, aucun soldat n'atteint
