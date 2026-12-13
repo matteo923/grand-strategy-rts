@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-11, sprint S4 clos (T-S4-01 à T-S4-09 fusionnés, clôture en PR)
+# HANDOFF : état au 2026-12-13, sprint S5 ouvert (brief et T-S5-01 en PR)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -804,7 +804,31 @@
   - `tools/test-sprint-s4.sh` : les quatre critères sur 1 000 duels, par `simulate duel --threads` (moyennes de la commande livrée)
     et par `SprintS4Tests` (`DUELS=1000`), plus l'objectif et la capture CI. **Vert** (5 min 45 sur 16 fils). Sans Python.
   - Démo (< 3 min) : voir « Prochain ticket recommandé ».
+- Brief du sprint S5 (`docs/sprints/S5.md`, premier commit de la branche du ticket) : copie conforme de la roadmap, héritage de S4,
+  choix par défaut (ensemble germano-soviétique de 1942, chiffres `incertain`, rien de visible en T-S5-01).
+- T-S5-01 Données de véhicules (branche `claude/t-s5-01-donnees-vehicules`, depuis `main` à `7f873d0`) :
+  - Schéma `vehicle` = `data/schemas/vehicles.schema.json` (classe, mobilité, masse, moteur, vitesses route / tout terrain,
+    blindage par face : coque avant, flancs, arrière, toit, plancher ; tourelle sans plancher ; épaisseur, pente, acier ;
+    composants ; postes d'équipage à fonctions combinables ; armes de bord) et `data/base/vehicles/vehicles.json` (six
+    véhicules : Pz.Kpfw. IV F2 char moyen à canon long, T-70 char léger, canon antichar M-42 de 45 mm tracté, camion Opel Blitz,
+    semi-chenillé Sd.Kfz. 251/1 C, automitrailleuse Sd.Kfz. 222). Noms dans `data/loc/{fr,en}/vehicles.json`.
+  - Munitions : catalogue d'obus `data/base/weapons/shells.json` (schéma `shells.schema.json`, 7 obus : perforant, explosif ;
+    charge creuse prévue) avec la pénétration à 0° aux distances de la roadmap (100 à 2 000 m) ; les véhicules y renvoient
+    (`x-ref` `shell`) avec un nombre de coups par obus, et renvoient aux armes d'infanterie pour leurs mitrailleuses
+    (`x-ref` `weapon`). Ajout de `weapon.sov.dt` (mitrailleuse du T-70) dans `weapons.json`, valeurs de jeu reprises du Bren.
+  - Table historique `docs/historical/vehicules.md` (première de `docs/historical/`) : chaque chiffre de blindage, de pénétration
+    et de masse avec sa référence présumée et sa certitude ; **tout `incertain`** (aucun ouvrage consultable, relecture demandée).
+  - Code : `sim/Sim.Tactical/Vehicles/` : `VehicleDefinition` et `ShellDefinition` (chargeurs `Load`/`Parse`, sur le modèle de
+    `WeaponDefinition`), `VehicleWeapon`, `ArmorFace`, `VehicleComponent`, `CrewStation`, énumérations, `VehicleJson` (interne).
+    Contrôles hors schéma : faces complètes, plancher réservé à la coque, moteur absent si et seulement si tracté, tout terrain au
+    plus la route, rien en tourelle sans tourelle, arme de bord soit montée soit canon, explosif sans table, perforant
+    décroissant, charge creuse constante, distances croissantes.
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/VehicleDataTests.cs` (16) : six classes, masse,
+    moteur et vitesses, toutes les faces, équipage et composants selon la classe, renvois vers obus et armes, tables aux
+    distances de la roadmap, renvoi de chaque entrée vers `docs/historical/` avec certitude, refus des documents mal formés.
+  - Rien de visible en Play (données seulement, règle 10) : la démo n'a pas changé.
 ## En cours
+- T-S5-01 Données de véhicules sur `claude/t-s5-01-donnees-vehicules` (avec le brief S5), PR à fusionner. Suivant : T-S5-02 Géométrie.
 - Sprint S4 clos : T-S4-01 à T-S4-09 dans `main` (PR 31 à 42) ; clôture sur `claude/cloture-s4` (PR à fusionner). Suivant : brief S5.
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
@@ -1318,6 +1342,18 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S5-01) **Chiffres historiques** : tous `incertain`, cités de mémoire avec une référence présumée **non consultée**
+  (`docs/historical/vehicules.md`) ; à vérifier ligne à ligne (passer à `probable`/`certain` avec la page). Tables allemandes à
+  30° ramenées à 0° par le modèle du jeu (÷ cos 30°) ; points à 100, 1 500 et 2 000 m des tables soviétiques extrapolés.
+  Répartition des coups entre obus, vitesses tout terrain et vitesse à bras du M-42 : valeurs de conception.
+- (T-S5-01) **Schéma** : nommé `vehicles.schema.json` (fichier `vehicles.json`, comme `weapons`) ; une entrée = une définition
+  `vehicle`. **Obus à part** (`shells.json`, identifiant `shell.<pays>.<obus>_<canon>`, car la pénétration dépend du canon) pour
+  que les armes antichars d'infanterie de T-S5-07 les partagent ; canon sans catalogue propre (désignation + dotation).
+  **Faces** : une seule plaque par face (avant = plaque du pilote, pas le nez), acier `rolled` partout faute de source ;
+  pente mesurée depuis la position de référence (verticale ou horizontale). Points de vie des composants, rangement des
+  munitions, passagers : laissés à T-S5-04 et suivants.
+- (T-S5-01) **Taille** : ~1 060 lignes neuves hors documentation (code 558, tests 306, données ~190) et 4 fichiers existants
+  modifiés : deux commits de moins de 800 lignes dans la même PR (données et code ; tests et documentation), comme T-S4-09.
 - (Clôture S4) **Démo de bout en bout sur herbe** (pas sur la carte générée de la démo Unity) : la mise en place est la même
   (`InfantryDemoSetup`), mais arbres, maisons et relief n'y sont pas ; la carte générée attend la scène « duel » (dette T-S4-09).
 - (T-S4-09) **Banc** : duel sur herbe plate sans ordres, navigation ni médecin (aucune commande) ; escouade 0 attaquante à l'ouest,
@@ -1548,6 +1584,7 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
+- (T-S5-01) `docs/historical/vehicules.md` entièrement `incertain` (relecture humaine) ; armes de bord des véhicules sans tir (T-S5-06) ; `weapon.sov.dt` garde la mise en batterie de 2 s d'une arme d'infanterie (inutile en caisse).
 - (Clôture S4) Dispersion large des duels, acceptée (critères lus sur la moyenne, décision du 2026-12-13).
   Tests Debug à 4 min 32 (810 NUnit) : `tools/check` dépasse son budget de 180 s sur ce PC (241 s avant la clôture ; PR 19
   ouverte sur le sujet). `tools/check` s'arrête toujours à l'étape `depot` sans Python : déterminisme et `perf.py` laissés à la CI.
@@ -1790,7 +1827,8 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-Brief du sprint S5 (Véhicules et blindage, `docs/sprints/S5.md`) après fusion de la clôture S4 et décisions de clôture tranchées.
+T-S5-02 Géométrie (boîtes orientées de coque et de tourelle, boîtes de composants, lancer de rayon avec grille de présélection),
+après fusion de la PR de T-S5-01 et relecture de `docs/historical/vehicules.md`. Démo S5 : aucune encore (T-S5-01 sans rien de visible).
 Démo S4 (< 3 min) : 1) `dotnet run --project tools/Headless -c Release -- simulate duel duel.open_vs_heavy_cover --runs 1000
 --threads 16` (attaquant battu ~97 %), puis `duel.lmg_vs_riflemen` (clouée en ~6,9 s) et `duel.equal_riflemen` (~71 s) ;
 2) Unity, menu « GSR > Démo jouable », Play : le camp ouest (bleu, à découvert) et le camp est (rouge, retranché) se tirent dessus ;
