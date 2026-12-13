@@ -42,6 +42,7 @@ Toutes depuis la racine du dépôt. Celles marquées (à venir) arrivent avec le
 - Critères du sprint S1 (clôture) : `tools/test-sprint-s1.sh` (~3 min, hors `tools/check`).
 - Critères du sprint S2 (clôture) : `tools/test-sprint-s2.sh` (~100 s, hors `tools/check` ; `MAP_SEEDS=N` élargit les graines).
 - Critères du sprint S3 (clôture) : `tools/test-sprint-s3.sh` (~90 s, hors `tools/check` ; budget de temps en Release, `S3_TICKS=N`).
+- Critères du sprint S4 (clôture) : `tools/test-sprint-s4.sh` (~6 min, hors `tools/check` ; 1 000 duels par `simulate duel` et `SprintS4Tests`, `S4_DUELS=N`).
 - Briefs de sprint : `tools/check-sprints.sh` (copie conforme de la roadmap, sections, tableau de statut).
 
 ## Architecture
