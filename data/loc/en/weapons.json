@@ -15,6 +15,7 @@
     "sov": {
       "ppsh41": {"name": "PPSh-41"},
       "maxim_1910": {"name": "Maxim 1910 machine gun"},
+      "dt": {"name": "DT tank machine gun"},
       "mosin_pu": {"name": "Mosin-Nagant with PU scope"}
     },
     "gbr": {

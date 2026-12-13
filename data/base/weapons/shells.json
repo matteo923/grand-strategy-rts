@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {"id": "shell.ger.pzgr39_kwk40_l43", "designation": "7,5 cm Pzgr. 39 (KwK 40 L/43)", "kind": "armor_piercing", "caliber_mm": 75,
+     "penetration": [{"range_m": 100, "mm": 113}, {"range_m": 500, "mm": 105}, {"range_m": 1000, "mm": 95}, {"range_m": 1500, "mm": 83}, {"range_m": 2000, "mm": 73}],
+     "certainty": "incertain", "sources": ["docs/historical/vehicules.md (Obus : table allemande à 30° ramenée à 0°)"]},
+    {"id": "shell.ger.sprgr34_75", "designation": "7,5 cm Sprgr. 34", "kind": "high_explosive", "caliber_mm": 75,
+     "certainty": "incertain", "sources": ["docs/historical/vehicules.md (Obus)"]},
+    {"id": "shell.ger.pzgr_kwk30", "designation": "2 cm Pzgr. (KwK 30)", "kind": "armor_piercing", "caliber_mm": 20,
+     "penetration": [{"range_m": 100, "mm": 23}, {"range_m": 500, "mm": 16}, {"range_m": 1000, "mm": 10}, {"range_m": 1500, "mm": 7}, {"range_m": 2000, "mm": 5}],
+     "certainty": "incertain", "sources": ["docs/historical/vehicules.md (Obus : table allemande à 30° ramenée à 0°, 1 000 m et au-delà extrapolés)"]},
+    {"id": "shell.ger.sprgr_kwk30", "designation": "2 cm Sprgr.", "kind": "high_explosive", "caliber_mm": 20,
+     "certainty": "incertain", "sources": ["docs/historical/vehicules.md (Obus)"]},
+    {"id": "shell.sov.br240_20k", "designation": "45 mm BR-240 (20-K)", "kind": "armor_piercing", "caliber_mm": 45,
+     "penetration": [{"range_m": 100, "mm": 50}, {"range_m": 500, "mm": 43}, {"range_m": 1000, "mm": 35}, {"range_m": 1500, "mm": 29}, {"range_m": 2000, "mm": 24}],
+     "certainty": "incertain", "sources": ["docs/historical/vehicules.md (Obus : 100, 1 500 et 2 000 m extrapolés)"]},
+    {"id": "shell.sov.br240_m42", "designation": "45 mm BR-240 (M-42)", "kind": "armor_piercing", "caliber_mm": 45,
+     "penetration": [{"range_m": 100, "mm": 68}, {"range_m": 500, "mm": 61}, {"range_m": 1000, "mm": 51}, {"range_m": 1500, "mm": 43}, {"range_m": 2000, "mm": 36}],
+     "certainty": "incertain", "sources": ["docs/historical/vehicules.md (Obus : 100, 1 500 et 2 000 m extrapolés)"]},
+    {"id": "shell.sov.o240_45", "designation": "45 mm O-240", "kind": "high_explosive", "caliber_mm": 45,
+     "certainty": "incertain", "sources": ["docs/historical/vehicules.md (Obus)"]}
+  ]
+}
