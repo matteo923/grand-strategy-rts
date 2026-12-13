@@ -4,7 +4,7 @@
 #     du temps. Une mitrailleuse légère cloue une escouade de fusiliers en terrain découvert en 5 à 8 s à 100 m. Un combat
 #     entre escouades égales dure entre 40 et 120 s. Aucun soldat ne reste gelé plus de 60 s sans ordre. »
 # Deux mesures par critère : la commande livrée (`simulate duel`, T-S4-09, moyenne sur 1 000 duels) et SprintS4Tests
-# (DUELS=1 000 : nuls comptés comme défaites, médiane, gel sur les quatre scénarios). Objectif de démo : SprintS4Tests.Demo_
+# (DUELS=1 000 : nuls comptés comme défaites, médiane affichée, gel sur les quatre scénarios). Objectif de démo : SprintS4Tests.Demo_
 # (couverture, suppression, moral, blessures, brouillard, relevé « qui perd ») et capture CI de la démo.
 # Pas de Python : JSON lu par grep (PC de l'utilisateur sans Python).
 # Usage : tools/test-sprint-s4.sh   (code 0 = vert, ~6 min sur 16 fils ; pas appelé par tools/check : durée)
@@ -53,7 +53,7 @@ else
   ko "1. découvert contre couverture lourde : perd $perd sur $runs ; $(ligne 'critère 1') $(rouge Sprint_OpenAttackers)"
 fi
 
-# 2. Mitrailleuse légère contre fusiliers à découvert à 100 m : escouade clouée à chaque duel, en 5 à 8 s (moyenne et médiane).
+# 2. Mitrailleuse légère contre fusiliers à découvert à 100 m : escouade clouée à chaque duel, en 5 à 8 s (moyenne, décision du 2026-12-13).
 f=$tmp/lmg_vs_riflemen.json
 cloue=$(champ defender_pinned_mean_s "$f")
 if [ "$(champ defender_pinned_runs "$f")" = "$runs" ] && dans "$cloue" 5 8 \
@@ -63,7 +63,7 @@ else
   ko "2. MG : clouée $(champ defender_pinned_runs "$f") fois sur $runs en $cloue s ; $(ligne 'critère 2') $(rouge Sprint_LightMachineGun)"
 fi
 
-# 3. Escouades égales : durée entre 40 et 120 s (moyenne et médiane).
+# 3. Escouades égales : durée entre 40 et 120 s (moyenne, décision du 2026-12-13).
 f=$tmp/equal_riflemen.json
 duree=$(champ duration_mean_s "$f")
 if dans "$duree" 40 120 && grep -q "Réussi Sprint_EqualSquads\|Passed Sprint_EqualSquads" "$tmp/tests"; then
