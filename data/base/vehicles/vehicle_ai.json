@@ -1,0 +1,17 @@
+{
+  "threat_range_m": 1500,
+  "shell_choice": {"high_explosive_above": 1.25, "armor_piercing_below": 0.9, "min_hold_s": 5},
+  "facing": {"angle_deg": 25, "tolerance_deg": 5},
+  "back_limit_deg": 100,
+  "reverse_speed_fraction": 0.35,
+  "recoil_m": 12,
+  "retreat": {"distance_m": 150, "crew_out": 2, "components_destroyed": 2},
+  "defilade": {"search_m": 30, "step_m": 2, "crest_m": {"min": 3, "max": 10}, "rise_m": {"min": 1.0, "max": 2.0}},
+  "unstick": {"blocked_s": 1.5, "reverse_m": 6, "offset_m": 10},
+  "certainty": "incertain",
+  "sources": [
+    "docs/design/roadmap.md (S5, T-S5-08 : choix d'obus selon la cible avec hystérésis, blindage frontal vers la menace incliné de 20 à 30°, jamais de dos à l'ennemi, positions défilées sur les pentes, dégagement des obstacles, recul sous le feu, repli quand le véhicule est endommagé)",
+    "valeur de conception sans source (T-S5-08) : facing.angle_deg = 25, milieu de la plage 20 à 30° de la roadmap ; tolerance_deg (écart toléré avant de réorienter, contre la rotation sans fin)",
+    "valeur de conception sans source (T-S5-08) : shell_choice (rapport pénétration de l'explosif / épaisseur effective de la face présentée : explosif au-dessus de 1,25, perforant au-dessous de 0,9, entre les deux l'obus reste ; tenue minimale 5 s), threat_range_m, back_limit_deg, reverse_speed_fraction, recoil_m, retreat, defilade (crête cherchée de 3 à 10 m devant, vers la menace, dominant le sol de 1 à 2 m : coque masquée, tourelle dégagée), unstick"
+  ]
+}

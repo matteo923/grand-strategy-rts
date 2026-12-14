@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-14, sprint S5 ouvert (T-S5-01 à T-S5-06 fusionnés, T-S5-07 en PR)
+# HANDOFF : état au 2026-12-14, sprint S5 ouvert (T-S5-01 à T-S5-07 fusionnés, T-S5-08 en PR)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -924,9 +924,28 @@
     s'arrête sur sa face, portée, visée puis rechargement puis munitions épuisées, mine sous le char (plancher percé, train
     touché, mine voisine intacte), une seule explosion, même résultat qu'un `ResolveShot` direct, zéro allocation, snapshot.
   - Rien de visible en Play (règle 10) : pas de scène véhicules dans Unity (taille de la PR) ; voir « Dette connue ».
+- T-S5-08 IA subordonnée des véhicules (branche `claude/t-s5-08-ia-vehicules`, depuis `main` à `d316b8f`, T-S5-07 fusionné en PR 51) :
+  - Données `data/base/vehicles/vehicle_ai.json` + schéma `vehicle_ai.schema.json` (`VehicleAIRules`, tout `incertain`) : portée de la
+    menace, seuils d'obus à hystérésis et tenue minimale, angle de 25° (borné à 20-30° par le schéma et le code) et tolérance, limite
+    « jamais de dos », vitesse de marche arrière, recul, repli, défilement, dégagement.
+  - `VehicleMovement` : marche arrière (`SetReverse`, l'arrière mène, vitesse plafonnée, sondes à l'arrière, pas de dégagement en
+    ligne droite) et orientation sur place (`Face`, chenillés seulement) ; `IsReversing`, `HasFacing` ; hash et snapshot étendus.
+  - `VehicleAI` (`Step` avant `VehicleMovement.Step`, sans tirage ni allocation) : ordres `MoveTo`/`Halt`, menace = ennemi équipé à
+    canon le plus proche, cible auto du canon sans cible valide ; obus selon r = pénétration de l'explosif / épaisseur effective de la
+    face de coque présentée (explosif si r ≥ 1,25 ou face non blindée, perforant si r ≤ 0,9, sinon rien ; tenue 5 s ; explosif contre
+    l'infanterie par `EngageInfantry`) ; manœuvres `VehicleManeuver` : repli unique du véhicule endommagé, recul sous le feu (touché au
+    tick précédent), dégagement (marche arrière puis détour de côté alterné), position défilée une fois par ordre, sinon coque à 25°
+    de la menace (réorientée au-delà de 5°) ; tout trajet à plus de 100° de la menace en marche arrière. Hash, snapshot.
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/VehicleAITests.cs` (11) : règles et refus, perforant
+    contre le T-70 et explosif contre le camion, explosif contre l'infanterie, hystérésis (≤ 7 changements en 30 s de cibles
+    alternées, obus gardé dans la bande), coque à 20-30° puis plus aucune rotation pendant 30 s, trajet vers l'arrière en marche
+    arrière sans jamais montrer le dos (et en marche avant sans menace), position derrière une crête de 1,5 m, détour d'une mare
+    profonde, recul face au tireur après un coup reçu, repli de 150 m une seule fois après la perte du canon, zéro allocation,
+    snapshot et déterminisme. Tests de `VehicleMovement` inchangés et verts.
+  - Rien de visible en Play (règle 10) : pas de scène véhicules dans Unity (taille de la PR) ; voir « Dette connue ».
 ## En cours
-- T-S5-07 Antichar d'infanterie et mines sur `claude/t-s5-07-antichar-mines`, PR à fusionner (T-S5-01 à T-S5-06 fusionnés : PR 45 à 50).
-  Suivant : T-S5-08 IA subordonnée des véhicules.
+- T-S5-08 IA subordonnée des véhicules sur `claude/t-s5-08-ia-vehicules`, PR à fusionner (T-S5-01 à T-S5-07 fusionnés : PR 45 à 51).
+  Suivant : T-S5-09 Aide visuelle.
 - Sprint S4 clos : T-S4-01 à T-S4-09 dans `main` (PR 31 à 42) ; clôture sur `claude/cloture-s4` (PR à fusionner). Suivant : brief S5.
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
@@ -1440,6 +1459,20 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S5-08) **Valeurs de conception sans source** (`vehicle_ai.json`, `incertain`) : angle 25° (milieu de la plage 20-30° de la
+  roadmap) et tolérance 5°, seuils d'obus 1,25 et 0,9 avec tenue de 5 s, menace à 1 500 m, marche arrière au-delà de 100° de la
+  menace à 0,35 × la vitesse tout terrain, recul 12 m, repli 150 m (canon hors d'usage, 2 équipiers hors de combat ou 2 composants
+  détruits), défilement (carré de 30 m au pas de 2 m, crête de 3 à 10 m devant qui domine de 1 à 2 m), dégagement (1,5 s bloqué,
+  6 m de recul, détour de 10 m, puis 15, 20 m…).
+- (T-S5-08) **Lecture de la spec** : « véhicule léger » = face de coque présentée que l'explosif perce avec de la marge (rapport
+  pénétration de l'explosif / épaisseur effective), pas une classe de véhicule ; « sous le feu » = touché par un canon ennemi (coups
+  manqués, fusils antichars et mines ignorés) ; « endommagé » = canon hors d'usage ou seuils ci-dessus ; la menace est l'ennemi à
+  canon le plus proche (sans ligne de vue : `Visibility` ne connaît pas encore les véhicules) ; position défilée = hauteur du sol
+  seule (ni décors ni bâtiments), cherchée une fois par ordre ; l'IA donne une cible au canon qui n'en a pas (ajout, simple).
+- (T-S5-08) **Simplifications** : roues et semi-chenillés ne s'orientent pas à l'arrêt (aucune rotation sur place) ; le dégagement
+  ne cherche pas de chemin (détour latéral) ; repli et recul en ligne droite ; l'ordre courant est oublié au repli.
+- (T-S5-08) **Taille** : ~1 420 lignes neuves (code ~780, tests ~490, données et schéma ~60) et 4 fichiers existants modifiés,
+  au-delà des 800 ; découpage possible (mouvement et règles ; IA et tests).
 - (T-S5-07) **Chiffres sans source** (`anti_tank.json`, obus ajoutés, `incertain`) : pénétration du B-32 (40 mm à 100 m, au-delà
   extrapolé) et de la roquette de 88 mm (160 mm), portées (500 et 150 m), cadence du PTRD (6 s) de mémoire ; de conception : visée
   (4 s), rechargement du RPzB (10 s), coups portés (20 et 5), dispersion (1 et 5 mrad), hauteur de bouche, profondeur de la mine,
@@ -1761,6 +1794,9 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
+- (T-S5-08) Rien de visible en Play ; `VehicleAI` sans appelant dans une simulation complète (ni commande d'ordre de véhicule, ni
+  ordre des systèmes du tick tactique) ; `tools/perf.py` non lancé en local (Python absent), banc de 40 véhicules en mouvement
+  pas encore mesuré avec l'IA (T-S5-10).
 - (T-S5-07) Rien de visible en Play ; équipes antichars non reliées aux escouades (`Soldiers`, `FireControl`) ni à une commande ;
   mines non posables par ordre ; `tools/check` local : voir « Mesures » de la note de session.
 - (T-S5-06) Rien de visible en Play : pas de scène véhicules dans Unity (le premier duel de chars visible est à faire, avec T-S5-07 ou
@@ -2017,10 +2053,10 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S5-08 IA subordonnée des véhicules (choix d'obus avec hystérésis, blindage face à la menace, repli), après fusion de la PR de
-T-S5-07 ; y ajouter si possible la première scène véhicules visible dans Unity (règle 10) : `VehicleMovement`, `VehicleGunnery`,
-`InfantryAntiTank` et `Minefield` (poses par `VehicleGunnery.PoseOf`, traceurs de `LastShotOf`, mines par `PositionOf`).
-Démo S5 : aucune encore (T-S5-01 à T-S5-07 sans rien de visible).
+T-S5-09 Aide visuelle (`EstimatePenetrationChance` pure, mode d'affichage des épaisseurs), après fusion de la PR de T-S5-08 ; y
+ajouter enfin la première scène véhicules visible dans Unity (règle 10) : `VehicleAI` (ordres `MoveTo`), `VehicleMovement`,
+`VehicleGunnery`, `InfantryAntiTank` et `Minefield` (poses par `VehicleGunnery.PoseOf`, traceurs de `LastShotOf`).
+Démo S5 : aucune encore (T-S5-01 à T-S5-08 sans rien de visible).
 Démo S4 (< 3 min) : 1) `dotnet run --project tools/Headless -c Release -- simulate duel duel.open_vs_heavy_cover --runs 1000
 --threads 16` (attaquant battu ~97 %), puis `duel.lmg_vs_riflemen` (clouée en ~6,9 s) et `duel.equal_riflemen` (~71 s) ;
 2) Unity, menu « GSR > Démo jouable », Play : le camp ouest (bleu, à découvert) et le camp est (rouge, retranché) se tirent dessus ;
