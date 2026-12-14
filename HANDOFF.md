@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-14, sprint S5 ouvert (T-S5-01 à T-S5-04 fusionnés, T-S5-05 en PR)
+# HANDOFF : état au 2026-12-14, sprint S5 ouvert (T-S5-01 à T-S5-05 fusionnés, T-S5-06 en PR)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -891,9 +891,26 @@
     panne sèche, fréquence d'embourbement et durée, clôture écrasée, mur qui arrête, seuil de masse, chenilles détruites,
     pièce à bras, remorquage, 40 véhicules en mouvement (0,25 ms par tick en Debug), zéro allocation, snapshot et déterminisme.
   - Rien de visible en Play (règle 10) : pas encore de scène véhicules dans Unity (proposée avec T-S5-06, tir).
+- T-S5-06 Tourelle et tir (branche `claude/t-s5-06-tourelle-tir`, depuis `main` à `d3e56e2`, T-S5-05 fusionné en PR 49) :
+  - `Sim.Tactical.Vehicles.VehicleGunnery` (indices de `VehicleDamage`, `Arm(v, entraînement)` après `Place`) : cible = centre de la
+    coque d'un véhicule ; tourelle (ou canon sur son affût) tournée au plus à sa vitesse, bornée à son arc (M-42 : ±30°) ;
+    élévation dans ses limites, sans chute de l'obus ; visée comptée tant que le canon est pointé (0,5°), remise à zéro sinon ou au
+    changement de cible ; tir à la fin de la visée (2 à 6 s selon l'entraînement 100 à 0), canon chargé et aucun changement d'obus
+    en cours ; rechargement compté au départ du coup, plus long sans chargeur dédié valide (T-70 toujours, Panzer IV au chargeur
+    blessé ou tué) ; changement d'obus en 2 s, en parallèle du rechargement. Coup : dispersion angulaire uniforme ± 0,8 à 2,5 mrad
+    (azimut puis site, flux `tir`), tracé prolongé de 300 m, grille de présélection, `ResolveShot` puis `ApplyShot`. Pas de tir sur
+    une cible détruite, sans tireur ni canon, ni sans obus. `PoseOf` (tourelle tournée), `DispersedEnd` (pur), `LastShotOf`
+    (`GunShot`, vue), hash, snapshot, zéro allocation. `GunneryRules` (`data/base/vehicles/gunnery.json` + schéma).
+  - Table `docs/historical/vehicules.md` (Tourelle et tir) : rotation, arc, élévation, cadence des quatre canons, tout `incertain`.
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/VehicleGunneryTests.cs` (15) : données et refus,
+    rotation à 14 °/s puis tir, visée 6, 4 et 2 s selon l'entraînement, cadence 6 s avec chargeur et 12 s sans (chargeur touché),
+    9 s pour le T-70, changement d'obus en 2 s, élévation et dépression hors limites, arc du M-42, dispersion ×5 de 200 à 1 000 m
+    (et moins au but de loin : 100 % à 150 m, 90 % à 490 m), Panzer IV qui met le T-70 hors de combat à 500 m sur 10 graines sans
+    être percé, munitions épuisées, bataille de 20 véhicules : zéro allocation, snapshot et déterminisme.
+  - Rien de visible en Play (règle 10) : la scène véhicules dans Unity n'est pas faite (taille de la PR) ; voir « Dette connue ».
 ## En cours
-- T-S5-05 Mouvement sur `claude/t-s5-05-mouvement`, PR à fusionner (T-S5-01 à T-S5-04 fusionnés : PR 45 à 48).
-  Suivant : T-S5-06 Tourelle et tir.
+- T-S5-06 Tourelle et tir sur `claude/t-s5-06-tourelle-tir`, PR à fusionner (T-S5-01 à T-S5-05 fusionnés : PR 45 à 49).
+  Suivant : T-S5-07 Antichar d'infanterie et mines.
 - Sprint S4 clos : T-S4-01 à T-S4-09 dans `main` (PR 31 à 42) ; clôture sur `claude/cloture-s4` (PR à fusionner). Suivant : brief S5.
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
@@ -1407,6 +1424,20 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S5-06) **Chiffres sans source** (`gunnery.json`, `incertain`) : élévations de mémoire ; rotation (14 °/s Panzer IV, 10 °/s T-70
+  et M-42, 20 °/s Sd.Kfz. 222), arc du M-42 (60°) et cadences (6, 6, 4, 0,5 s avec chargeur) en ordres de grandeur ; de conception :
+  rechargement sans chargeur (12, 9, 8, 0,5 s), visée 6 s (entraînement 0) à 2 s (100), dispersion 2,5 à 0,8 mrad, tolérance de
+  pointage 0,5°, tracé prolongé de 300 m, bouche du canon.
+- (T-S5-06) **Lecture de la spec** : « adresse du tireur » = entraînement 0 à 100 donné à `Arm` (comme l'infanterie) ; « cadence selon
+  le chargeur » = rechargement court seulement avec un chargeur valide qui n'est pas aussi tireur (tourelle monoplace du T-70 : toujours
+  lent) ; changement d'obus = 2 s comptées en parallèle du rechargement, le coup déchargé retourne au râtelier ; dispersion = écart
+  angulaire uniforme constant (carré ± d en azimut et en site), d'où un écart en mètres proportionnel à la distance.
+- (T-S5-06) **Simplifications** : cible = véhicule seulement (point au sol ou infanterie : T-S5-07/08), visée au centre de la coque ;
+  élévation immédiate (seul l'azimut a une vitesse) ; trajectoire droite, sans chute ni sol (un coup trop bas passe sous la coque) ;
+  aucune pénalité de visée en mouvement ; mitrailleuses de bord et coaxiale sans tir ; tir sur un véhicule abandonné tant qu'il n'est
+  pas détruit (choix de cible : IA de T-S5-08) ; aucun changement d'obus automatique ; chargeurs de 10 coups de la KwK 30 ignorés.
+- (T-S5-06) **Taille** : ~1 310 lignes neuves (code 742, tests 517, données et schéma 52) et 4 fichiers existants modifiés, au-delà des
+  800 ; gardé en une PR comme T-S5-01 à T-S5-05 (découpage possible : code et données ; tests).
 - (T-S5-05) **Chiffres de conception sans source** (`mobility.json`, `incertain`) : multiplicateurs de sol par train (boue 0,6
   chenilles, 0,35 roues), accélération 0,08 m/s² par ch/t plafonnée à 1,5, pente franchissable 4 % par ch/t (60 % au plus,
   facteur au plus bas 0,25), freinage 3 à 4 m/s², rotation 15 à 30 °/s, rayon de braquage 6 m (roues), 7 m (semi-chenillé),
@@ -1703,6 +1734,9 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
+- (T-S5-06) Rien de visible en Play : pas de scène véhicules dans Unity (le premier duel de chars visible est à faire, avec T-S5-07 ou
+  T-S5-09) ; `VehicleGunnery` sans appelant dans une simulation complète (ni commande d'ordre de tir, ni ordre des systèmes avec
+  l'infanterie) ; équipage sorti pas encore converti en soldats ; `tools/check` local incomplet (Python absent : étapes à la CI).
 - (T-S5-05) `VehicleMovement` sans appelant dans la simulation ni commande d'ordre (déplacement des véhicules : avec la scène
   de T-S5-06 ou l'IA de T-S5-08) ; pas de chemin (ligne droite vers la destination, aucun contournement) ; rien de visible ;
   `tools/check` local incomplet (Python absent).
@@ -1954,10 +1988,10 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S5-06 Tourelle et tir (rotation, élévation, visée, cadence, dispersion), qui branchera `ResolveShot` puis `ApplyShot`
-sur des véhicules qui roulent (`VehicleMovement.PoseOf`), après fusion de la PR de T-S5-05 ; y ajouter la première scène
-véhicules visible dans Unity (règle 10).
-Démo S5 : aucune encore (T-S5-01 à T-S5-05 sans rien de visible).
+T-S5-07 Antichar d'infanterie et mines (canons antichars, mines, fusils antichars, lance-roquettes : tout par `ResolveShot`), après
+fusion de la PR de T-S5-06 ; y ajouter si possible la première scène véhicules visible dans Unity (règle 10), en branchant
+`VehicleMovement` puis `VehicleGunnery` (poses par `VehicleGunnery.PoseOf`, traceur de `LastShotOf`).
+Démo S5 : aucune encore (T-S5-01 à T-S5-06 sans rien de visible).
 Démo S4 (< 3 min) : 1) `dotnet run --project tools/Headless -c Release -- simulate duel duel.open_vs_heavy_cover --runs 1000
 --threads 16` (attaquant battu ~97 %), puis `duel.lmg_vs_riflemen` (clouée en ~6,9 s) et `duel.equal_riflemen` (~71 s) ;
 2) Unity, menu « GSR > Démo jouable », Play : le camp ouest (bleu, à découvert) et le camp est (rouge, retranché) se tirent dessus ;

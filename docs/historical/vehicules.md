@@ -150,3 +150,20 @@ une **valeur de conception**, jamais historique.
 | `vehicle.ger.opel_blitz` | 82 L | 300 / 180 km (tout terrain : conception) | 0,27 / 0,45 L/km | [FT] | incertain |
 | `vehicle.ger.sdkfz_251_1_c` | 160 L | 300 / 150 km | 0,53 / 1,07 L/km | [JD] | incertain |
 | `vehicle.ger.sdkfz_222` | 110 L | 300 / 180 km | 0,37 / 0,61 L/km | [JD] | incertain |
+
+## Tourelle et tir (T-S5-06)
+
+Chiffres de `data/base/vehicles/gunnery.json` (`guns`). Les limites d'élévation sont des valeurs usuelles des fiches
+techniques, citées de mémoire (**non vérifiées**, donc `incertain`). La vitesse de rotation, l'arc d'une pièce tractée et
+la cadence pratique sont des **ordres de grandeur** de mémoire (rotation électrique du Pz.Kpfw. IV, manuelle du T-70 ;
+cadence pratique de l'ordre de 10 coups par minute pour le 75 mm) ou des valeurs de conception (marquées) : `incertain`.
+Sont des **valeurs de conception**, jamais historiques : le rechargement sans chargeur dédié, la position de la bouche du
+canon, le temps de visée et la dispersion selon l'entraînement, le changement d'obus (2 s, roadmap), la tolérance de
+pointage et le prolongement du tir.
+
+| Canon (véhicule) | Rotation | Arc | Élévation | Rechargement avec / sans chargeur | Référence présumée | Certitude |
+|---|---|---|---|---|---|---|
+| 7,5 cm KwK 40 L/43 (`vehicle.ger.panzer_iv_f2`) | 14 °/s (électrique) | 360° | −8° / +20° | 6 / 12 s (sans : conception) | [JD] | incertain |
+| 45 mm 20-K (`vehicle.sov.t_70`) | 10 °/s (manuelle, conception) | 360° | −6° / +20° | 6 / 9 s (tourelle monoplace : toujours sans chargeur dédié) | [Z] | incertain |
+| 45 mm M-42 (`vehicle.sov.m42_45mm`) | 10 °/s (conception) | 60° | −8° / +25° | 4 / 8 s (sans : conception) | [Z] | incertain |
+| 2 cm KwK 30 (`vehicle.ger.sdkfz_222`) | 20 °/s (conception) | 360° | −7° / +80° | 0,5 / 0,5 s (chargeurs de 10 coups ignorés) | [JD] | incertain |
