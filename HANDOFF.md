@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-14, sprint S5 ouvert (T-S5-01 à T-S5-03 fusionnés, T-S5-04 en PR)
+# HANDOFF : état au 2026-12-14, sprint S5 ouvert (T-S5-01 à T-S5-04 fusionnés, T-S5-05 en PR)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -873,9 +873,27 @@
     refus sans équipe valide, attelage selon état et distance, capture par présence ennemie exclusive, de bout en bout
     `ResolveShot` puis `ApplyShot` sur le T-70, snapshot, zéro allocation.
   - Rien de visible en Play (règle 10) : pas encore de véhicule dans la boucle de simulation (mouvement T-S5-05, tir T-S5-06).
+- T-S5-05 Mouvement (branche `claude/t-s5-05-mouvement`, depuis `main` à `16384b6`, T-S5-04 fusionné en PR 48) :
+  - `Sim.Tactical.Vehicles.VehicleMovement` (indices de `VehicleDamage`, `Place` après `Add`) : cinématique sans moteur physique.
+    Vitesse cible = vitesse route ou tout terrain × sol par train × pente (pente franchissable selon puissance/masse) × cos(écart),
+    bornée pour s'arrêter sur place ; accélération selon puissance/masse (masse remorquée comprise, plafonnée), freinage par train.
+    Braquage : chenilles pivotent sur place (arrêt au-delà de 30° d'écart) ; roues et semi-chenillé : lacet ≤ v / rayon, jamais
+    à l'arrêt, ralenti en virage serré, « dégagement » en ligne droite à hystérésis quand la cible est dans le cercle de braquage
+    (piège du sprint : orbite sans fin observée puis corrigée). Carburant au mètre (route ou tout terrain selon le sol), arrêt
+    réservoir vide ; embourbement en boue (risque par 100 m, flux `mouvement`, immobilisé 30 s) ; trois sondes avant : hors carte,
+    sol infranchissable ou obstacle arrêtent, décors écrasables (clôture, buisson, meule) écrasés par un véhicule d'au moins 3 t,
+    zones marquées puis `RecomputeDirty` ; immobilisé selon `VehicleDamage.IsImmobilized` ; pièce tractée poussée à bras par son
+    équipage, ou attelée (`TowerOf`) au bout de la barre derrière le tracteur. `PoseOf` pour la géométrie. Hash, snapshot, zéro allocation.
+  - `MobilityRules` (`data/base/vehicles/mobility.json` + schéma) ; carburant des cinq véhicules à moteur dans `docs/historical/vehicules.md`.
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/VehicleMovementTests.cs` (21) : données et refus,
+    accélération selon puissance/masse, vitesse par terrain et train, pente, pivot à la vitesse de rotation, rayon minimal du
+    camion, 160 destinations atteintes sans rotation sans fin (4 trains, cibles dans le cercle de braquage), carburant au km et
+    panne sèche, fréquence d'embourbement et durée, clôture écrasée, mur qui arrête, seuil de masse, chenilles détruites,
+    pièce à bras, remorquage, 40 véhicules en mouvement (0,25 ms par tick en Debug), zéro allocation, snapshot et déterminisme.
+  - Rien de visible en Play (règle 10) : pas encore de scène véhicules dans Unity (proposée avec T-S5-06, tir).
 ## En cours
-- T-S5-04 Dégâts sur `claude/t-s5-04-degats`, PR à fusionner (T-S5-01 à T-S5-03 fusionnés : PR 45 à 47).
-  Suivant : T-S5-05 Mouvement.
+- T-S5-05 Mouvement sur `claude/t-s5-05-mouvement`, PR à fusionner (T-S5-01 à T-S5-04 fusionnés : PR 45 à 48).
+  Suivant : T-S5-06 Tourelle et tir.
 - Sprint S4 clos : T-S4-01 à T-S4-09 dans `main` (PR 31 à 42) ; clôture sur `claude/cloture-s4` (PR à fusionner). Suivant : brief S5.
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
@@ -1389,6 +1407,18 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S5-05) **Chiffres de conception sans source** (`mobility.json`, `incertain`) : multiplicateurs de sol par train (boue 0,6
+  chenilles, 0,35 roues), accélération 0,08 m/s² par ch/t plafonnée à 1,5, pente franchissable 4 % par ch/t (60 % au plus,
+  facteur au plus bas 0,25), freinage 3 à 4 m/s², rotation 15 à 30 °/s, rayon de braquage 6 m (roues), 7 m (semi-chenillé),
+  embourbement 0,02 à 0,15 pour 100 m de boue, 30 s d'immobilisation, écrasement dès 3 t des décors de 60 points de vie et
+  2,60 m au plus, barre d'attelage 1 m. Consommation déduite de l'autonomie (`docs/historical/vehicules.md`, `incertain`).
+- (T-S5-05) **Simplifications** : pas de marche arrière (recul sous le feu : T-S5-08) ; pente en valeur absolue (descente comme
+  montée) ; seul le sol `mud` embourbe (humidité de la carte ignorée) ; embourbé = 30 s puis repart seul (pas de dépannage) ;
+  sondes à l'avant seulement (un véhicule à plus de 20 m/s peut sauter un obstacle d'une cellule ; pivot sans contrôle des
+  coins) ; pas de collision entre véhicules ni avec les soldats ; bâtiments = obstacle (pas d'écrasement de murs) ; pièce
+  attelée sans sondes ni carburant ; aucune consommation à l'arrêt. Pièce tractée poussée à bras si son équipage est en place.
+- (T-S5-05) **Taille** : ~1 480 lignes neuves (code 775, tests 610, données et schéma 90) et 4 fichiers existants modifiés, au-delà des 800 ; gardé en une PR
+  comme T-S5-01 à T-S5-04 (découpage possible : code et données ; tests).
 - (T-S5-04) **Chiffres de conception sans source** (`damage.json`, `incertain`) : points de vie par composant (30 à 100),
   dégâts par impact 40 à 100, équipier touché tué une fois sur deux (blessé sinon ; un blessé touché meurt), feu → épave en 60 s,
   réparation 30 s (chenilles, roues, radio) à 90 s (moteur, transmission), 2 valides pour réparer seul, attelage à 10 m,
@@ -1673,6 +1703,9 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
+- (T-S5-05) `VehicleMovement` sans appelant dans la simulation ni commande d'ordre (déplacement des véhicules : avec la scène
+  de T-S5-06 ou l'IA de T-S5-08) ; pas de chemin (ligne droite vers la destination, aucun contournement) ; rien de visible ;
+  `tools/check` local incomplet (Python absent).
 - (T-S5-04) `VehicleDamage` sans appelant dans la simulation ; équipage sorti pas encore converti en soldats ; rien de visible ;
   `tools/check` local incomplet (Python absent : `depot`, `test-determinisme.sh`, `perf.py` laissés à la CI).
 - (T-S5-03) `ResolveShot` sans appelant dans la simulation (tir des véhicules : T-S5-06) ; rien de visible ; `tools/check`
@@ -1921,9 +1954,10 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S5-05 Mouvement (cinématique, braquage, carburant, embourbement), qui lira `VehicleDamage.IsImmobilized` et `TowerOf`,
-après fusion de la PR de T-S5-04.
-Démo S5 : aucune encore (T-S5-01 à T-S5-04 sans rien de visible).
+T-S5-06 Tourelle et tir (rotation, élévation, visée, cadence, dispersion), qui branchera `ResolveShot` puis `ApplyShot`
+sur des véhicules qui roulent (`VehicleMovement.PoseOf`), après fusion de la PR de T-S5-05 ; y ajouter la première scène
+véhicules visible dans Unity (règle 10).
+Démo S5 : aucune encore (T-S5-01 à T-S5-05 sans rien de visible).
 Démo S4 (< 3 min) : 1) `dotnet run --project tools/Headless -c Release -- simulate duel duel.open_vs_heavy_cover --runs 1000
 --threads 16` (attaquant battu ~97 %), puis `duel.lmg_vs_riflemen` (clouée en ~6,9 s) et `duel.equal_riflemen` (~71 s) ;
 2) Unity, menu « GSR > Démo jouable », Play : le camp ouest (bleu, à découvert) et le camp est (rouge, retranché) se tirent dessus ;

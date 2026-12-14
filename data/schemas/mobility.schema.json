@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "mobility.schema.json",
+  "title": "Mouvement des véhicules (T-S5-05)",
+  "description": "Règles de VehicleMovement, modèle cinématique sans moteur physique. Vitesse maximale = vitesse de route ou de tout terrain du véhicule (vehicles.json, selon grounds[].speed) × multiplicateur du sol pour son train de roulement × facteur de pente ; facteur de pente = max(min_slope_factor, 1 − pente / pente franchissable), pente franchissable = min(max_climb_percent, climb_percent_per_hp_t × puissance / masse) ; accélération = min(max_acceleration_mps2, acceleration_mps2_per_hp_t × puissance / masse), masse remorquée comprise ; pièce tractée poussée à bras : hand_acceleration_mps2. Braquage : turn_rate_deg_s au plus ; turn_radius_m > 0 : vitesse de lacet au plus v / rayon (pas de rotation à l'arrêt), 0 : pivot sur place. Carburant par kilomètre selon la classe de vitesse du sol. Embourbement : risque bog_chance_per_100m dans un sol bog, immobilisé bog_stuck_s. Écrasement des décors de crush.max_hit_points et crush.max_height_cm au plus par un véhicule d'au moins crush.min_mass_t. Valeurs : certainty incertain (ADR-004).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["grounds", "power_to_weight", "hand_acceleration_mps2", "mobilities", "driving", "bog_stuck_s", "crush", "tow_bar_m", "fuel", "certainty", "sources"],
+  "properties": {
+    "grounds": {"type": "array", "minItems": 1, "description": "Un élément par type de sol de GroundType (les 9, chacun une fois, vérifié au chargement).", "items": {"type": "object", "additionalProperties": false, "required": ["ground", "speed", "bog", "multipliers"], "description": "Sol.", "properties": {
+      "ground": {"enum": ["grass", "road", "mud", "snow", "sand", "rock", "shallow_water", "deep_water", "cobblestone"], "description": "Type de sol."},
+      "speed": {"enum": ["road", "offroad"], "description": "Vitesse et consommation de référence : route ou tout terrain."},
+      "bog": {"type": "boolean", "description": "Sol embourbant."},
+      "multipliers": {"type": "object", "additionalProperties": false, "required": ["tracked", "half_tracked", "wheeled", "towed"], "description": "Multiplicateur de vitesse par train de roulement ; 0 = infranchissable.", "properties": {
+        "tracked": {"type": "number", "minimum": 0, "maximum": 1, "description": "Chenilles."},
+        "half_tracked": {"type": "number", "minimum": 0, "maximum": 1, "description": "Semi-chenillé."},
+        "wheeled": {"type": "number", "minimum": 0, "maximum": 1, "description": "Roues."},
+        "towed": {"type": "number", "minimum": 0, "maximum": 1, "description": "Pièce tractée poussée à bras."}}}}}},
+    "power_to_weight": {"type": "object", "additionalProperties": false, "required": ["acceleration_mps2_per_hp_t", "max_acceleration_mps2", "climb_percent_per_hp_t", "max_climb_percent", "min_slope_factor"], "description": "Effets du rapport puissance-masse (ch/t).", "properties": {
+      "acceleration_mps2_per_hp_t": {"type": "number", "minimum": 0, "maximum": 10, "description": "Accélération par ch/t, en m/s²."},
+      "max_acceleration_mps2": {"type": "number", "minimum": 0.01, "maximum": 20, "description": "Plafond de l'accélération, en m/s²."},
+      "climb_percent_per_hp_t": {"type": "number", "minimum": 0, "maximum": 100, "description": "Pente franchissable par ch/t, en %."},
+      "max_climb_percent": {"type": "number", "minimum": 1, "maximum": 200, "description": "Plafond de la pente franchissable, en %."},
+      "min_slope_factor": {"type": "number", "minimum": 0.01, "maximum": 1, "description": "Facteur de pente au plus bas (jamais d'arrêt sur une pente)."}}},
+    "hand_acceleration_mps2": {"type": "number", "minimum": 0.01, "maximum": 10, "description": "Accélération d'une pièce tractée poussée à bras, en m/s²."},
+    "mobilities": {"type": "object", "additionalProperties": false, "required": ["tracked", "half_tracked", "wheeled", "towed"], "description": "Règles par train de roulement.", "properties": {
+      "tracked": {"type": "object", "additionalProperties": false, "required": ["braking_mps2", "turn_rate_deg_s", "turn_radius_m", "bog_chance_per_100m"], "description": "Chenilles.", "properties": {"braking_mps2": {"type": "number", "minimum": 0.01, "maximum": 20, "description": "Freinage, en m/s²."}, "turn_rate_deg_s": {"type": "number", "minimum": 1, "maximum": 360, "description": "Vitesse de rotation au plus, en °/s."}, "turn_radius_m": {"type": "number", "minimum": 0, "maximum": 100, "description": "Rayon de braquage minimal, en m ; 0 : pivot sur place."}, "bog_chance_per_100m": {"type": "number", "minimum": 0, "maximum": 1, "description": "Risque d'embourbement pour 100 m en sol embourbant."}}},
+      "half_tracked": {"type": "object", "additionalProperties": false, "required": ["braking_mps2", "turn_rate_deg_s", "turn_radius_m", "bog_chance_per_100m"], "description": "Semi-chenillé.", "properties": {"braking_mps2": {"type": "number", "minimum": 0.01, "maximum": 20, "description": "Freinage, en m/s²."}, "turn_rate_deg_s": {"type": "number", "minimum": 1, "maximum": 360, "description": "Vitesse de rotation au plus, en °/s."}, "turn_radius_m": {"type": "number", "minimum": 0, "maximum": 100, "description": "Rayon de braquage minimal, en m ; 0 : pivot sur place."}, "bog_chance_per_100m": {"type": "number", "minimum": 0, "maximum": 1, "description": "Risque d'embourbement pour 100 m en sol embourbant."}}},
+      "wheeled": {"type": "object", "additionalProperties": false, "required": ["braking_mps2", "turn_rate_deg_s", "turn_radius_m", "bog_chance_per_100m"], "description": "Roues.", "properties": {"braking_mps2": {"type": "number", "minimum": 0.01, "maximum": 20, "description": "Freinage, en m/s²."}, "turn_rate_deg_s": {"type": "number", "minimum": 1, "maximum": 360, "description": "Vitesse de rotation au plus, en °/s."}, "turn_radius_m": {"type": "number", "minimum": 0, "maximum": 100, "description": "Rayon de braquage minimal, en m ; 0 : pivot sur place."}, "bog_chance_per_100m": {"type": "number", "minimum": 0, "maximum": 1, "description": "Risque d'embourbement pour 100 m en sol embourbant."}}},
+      "towed": {"type": "object", "additionalProperties": false, "required": ["braking_mps2", "turn_rate_deg_s", "turn_radius_m", "bog_chance_per_100m"], "description": "Pièce tractée poussée à bras.", "properties": {"braking_mps2": {"type": "number", "minimum": 0.01, "maximum": 20, "description": "Freinage, en m/s²."}, "turn_rate_deg_s": {"type": "number", "minimum": 1, "maximum": 360, "description": "Vitesse de rotation au plus, en °/s."}, "turn_radius_m": {"type": "number", "minimum": 0, "maximum": 100, "description": "Rayon de braquage minimal, en m ; 0 : pivot sur place."}, "bog_chance_per_100m": {"type": "number", "minimum": 0, "maximum": 1, "description": "Risque d'embourbement pour 100 m en sol embourbant."}}}}},
+    "driving": {"type": "object", "additionalProperties": false, "required": ["arrival_m", "pivot_above_deg", "crawl_fraction", "turn_circle_margin"], "description": "Pilotage vers la destination.", "properties": {
+      "arrival_m": {"type": "number", "minimum": 0.1, "maximum": 50, "description": "Destination atteinte à cette distance, en m."},
+      "pivot_above_deg": {"type": "number", "minimum": 1, "maximum": 180, "description": "Écart de cap au-delà duquel un véhicule qui pivote s'arrête pour tourner sur place, en degrés."},
+      "crawl_fraction": {"type": "number", "minimum": 0.01, "maximum": 1, "description": "Part de la vitesse maximale en virage serré (écart au-delà de pivot_above_deg), et au plus bas, pour un véhicule à rayon de braquage."},
+      "turn_circle_margin": {"type": "number", "minimum": 1, "maximum": 4, "description": "Hystérésis contre la rotation sans fin : une destination à moins de ce multiple du rayon de virage effectif (rayon de braquage, ou vitesse / vitesse de rotation s'il est plus grand) du centre du cercle de braquage fait rouler droit."}}},
+    "bog_stuck_s": {"type": "integer", "minimum": 1, "maximum": 3600, "description": "Durée d'immobilisation d'un véhicule embourbé, en s."},
+    "crush": {"type": "object", "additionalProperties": false, "required": ["min_mass_t", "max_hit_points", "max_height_cm"], "description": "Écrasement des décors.", "properties": {
+      "min_mass_t": {"type": "number", "minimum": 0, "maximum": 200, "description": "Masse au moins pour écraser, en t."},
+      "max_hit_points": {"type": "integer", "minimum": 0, "maximum": 100000, "description": "Points de vie du type de décor au plus."},
+      "max_height_cm": {"type": "integer", "minimum": 0, "maximum": 10000, "description": "Hauteur du type de décor au plus, en cm."}}},
+    "tow_bar_m": {"type": "number", "minimum": 0, "maximum": 20, "description": "Longueur de la barre d'attelage entre l'arrière du tracteur et l'avant du remorqué, en m."},
+    "fuel": {"type": "array", "description": "Carburant de chaque véhicule à moteur (chacun une fois ; jamais une pièce tractée).", "items": {"type": "object", "additionalProperties": false, "required": ["vehicle", "capacity_l", "road_l_per_km", "offroad_l_per_km"], "description": "Carburant.", "properties": {
+      "vehicle": {"type": "string", "x-ref": "vehicle", "description": "Véhicule."},
+      "capacity_l": {"type": "number", "minimum": 1, "maximum": 10000, "description": "Contenance des réservoirs, en litres."},
+      "road_l_per_km": {"type": "number", "minimum": 0, "maximum": 100, "description": "Consommation sur route, en L/km."},
+      "offroad_l_per_km": {"type": "number", "minimum": 0, "maximum": 100, "description": "Consommation en tout terrain, en L/km."}}}},
+    "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+    "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
+  }
+}

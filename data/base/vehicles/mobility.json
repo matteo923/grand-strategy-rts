@@ -1,0 +1,40 @@
+{
+  "grounds": [
+    {"ground": "grass", "speed": "offroad", "bog": false, "multipliers": {"tracked": 1.0, "half_tracked": 1.0, "wheeled": 1.0, "towed": 1.0}},
+    {"ground": "road", "speed": "road", "bog": false, "multipliers": {"tracked": 1.0, "half_tracked": 1.0, "wheeled": 1.0, "towed": 1.0}},
+    {"ground": "mud", "speed": "offroad", "bog": true, "multipliers": {"tracked": 0.6, "half_tracked": 0.5, "wheeled": 0.35, "towed": 0.5}},
+    {"ground": "snow", "speed": "offroad", "bog": false, "multipliers": {"tracked": 0.7, "half_tracked": 0.6, "wheeled": 0.5, "towed": 0.6}},
+    {"ground": "sand", "speed": "offroad", "bog": false, "multipliers": {"tracked": 0.8, "half_tracked": 0.7, "wheeled": 0.6, "towed": 0.6}},
+    {"ground": "rock", "speed": "offroad", "bog": false, "multipliers": {"tracked": 0.8, "half_tracked": 0.8, "wheeled": 0.7, "towed": 0.7}},
+    {"ground": "shallow_water", "speed": "offroad", "bog": false, "multipliers": {"tracked": 0.4, "half_tracked": 0.35, "wheeled": 0.3, "towed": 0.3}},
+    {"ground": "deep_water", "speed": "offroad", "bog": false, "multipliers": {"tracked": 0, "half_tracked": 0, "wheeled": 0, "towed": 0}},
+    {"ground": "cobblestone", "speed": "road", "bog": false, "multipliers": {"tracked": 1.0, "half_tracked": 1.0, "wheeled": 1.0, "towed": 1.0}}
+  ],
+  "power_to_weight": {"acceleration_mps2_per_hp_t": 0.08, "max_acceleration_mps2": 1.5, "climb_percent_per_hp_t": 4, "max_climb_percent": 60, "min_slope_factor": 0.25},
+  "hand_acceleration_mps2": 0.3,
+  "mobilities": {
+    "tracked": {"braking_mps2": 3.0, "turn_rate_deg_s": 30, "turn_radius_m": 0, "bog_chance_per_100m": 0.02},
+    "half_tracked": {"braking_mps2": 3.5, "turn_rate_deg_s": 25, "turn_radius_m": 7, "bog_chance_per_100m": 0.05},
+    "wheeled": {"braking_mps2": 4.0, "turn_rate_deg_s": 30, "turn_radius_m": 6, "bog_chance_per_100m": 0.15},
+    "towed": {"braking_mps2": 1.0, "turn_rate_deg_s": 15, "turn_radius_m": 0, "bog_chance_per_100m": 0.05}
+  },
+  "driving": {"arrival_m": 1.5, "pivot_above_deg": 30, "crawl_fraction": 0.25, "turn_circle_margin": 1.25},
+  "bog_stuck_s": 30,
+  "crush": {"min_mass_t": 3, "max_hit_points": 60, "max_height_cm": 260},
+  "tow_bar_m": 1.0,
+  "fuel": [
+    {"vehicle": "vehicle.ger.panzer_iv_f2", "capacity_l": 470, "road_l_per_km": 2.35, "offroad_l_per_km": 3.6},
+    {"vehicle": "vehicle.sov.t_70", "capacity_l": 440, "road_l_per_km": 1.22, "offroad_l_per_km": 2.0},
+    {"vehicle": "vehicle.ger.opel_blitz", "capacity_l": 82, "road_l_per_km": 0.27, "offroad_l_per_km": 0.45},
+    {"vehicle": "vehicle.ger.sdkfz_251_1_c", "capacity_l": 160, "road_l_per_km": 0.53, "offroad_l_per_km": 1.07},
+    {"vehicle": "vehicle.ger.sdkfz_222", "capacity_l": 110, "road_l_per_km": 0.37, "offroad_l_per_km": 0.61}
+  ],
+  "certainty": "incertain",
+  "sources": [
+    "docs/design/roadmap.md (S5, T-S5-05 : modèle cinématique avec limites d'accélération et de braquage, vitesse par rapport puissance-masse et terrain, consommation de carburant par kilomètre, risque d'embourbement en terrain boueux, écrasement des clôtures et petits obstacles)",
+    "docs/historical/vehicules.md (Mouvement, T-S5-05 : capacité des réservoirs et consommation au kilomètre, tirées de l'autonomie sur route et en tout terrain ; tout incertain)",
+    "valeur de conception sans source (T-S5-05) : grounds (multiplicateurs de la vitesse de route ou de tout terrain par sol et par train de roulement ; sol embourbant), power_to_weight (accélération et pente franchissable proportionnelles au rapport puissance-masse en ch/t, plafonnées), hand_acceleration_mps2 (pièce poussée à bras)",
+    "valeur de conception sans source (T-S5-05) : mobilities (freinage, vitesse de rotation, rayon de braquage minimal : 0 = pivot sur place, risque d'embourbement pour 100 m en sol embourbant), driving (rayon d'arrivée, écart de cap au-delà duquel un véhicule qui pivote s'arrête pour tourner ou qu'un véhicule à rayon de braquage ralentit au plus, vitesse minimale d'un véhicule à rayon de braquage en virage, marge du cercle de braquage contre la rotation sans fin)",
+    "valeur de conception sans source (T-S5-05) : bog_stuck_s (durée d'immobilisation d'un véhicule embourbé), crush (masse minimale pour écraser ; décors écrasables : points de vie et hauteur au plus), tow_bar_m (longueur de la barre d'attelage)"
+  ]
+}
