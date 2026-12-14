@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "anti_tank.schema.json",
+  "title": "Antichar d'infanterie et mines (T-S5-07)",
+  "description": "Armes antichars portées par l'infanterie (fusil antichar, lance-roquettes) et mines antichars. Chaque entrée renvoie à un obus de shells.json : le tir ou l'explosion est résolu par ResolveShot (T-S5-03), comme un coup de canon. Arme : portée, visée, rechargement, coups, dispersion angulaire uniforme (±dispersion_mrad en azimut et en site), hauteur de la bouche au-dessus du sol. Mine : profondeur d'enfouissement ; elle frappe le plancher du premier véhicule qui la couvre, une seule fois. Les champs d'arme sont obligatoires pour une arme et interdits pour une mine, et inversement (vérifié par AntiTankDefinition). Valeurs : certainty incertain (ADR-004).",
+  "type": "object",
+  "required": ["entries"],
+  "additionalProperties": false,
+  "properties": {
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "designation", "kind", "shell", "certainty", "sources"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "description": "Identifiant stable, forme antitank.<pays>.<nom>."},
+          "designation": {"type": "string", "minLength": 1, "description": "Désignation d'époque (texte, sans effet de jeu)."},
+          "kind": {"enum": ["anti_tank_rifle", "rocket_launcher", "mine"], "description": "Fusil antichar, lance-roquettes ou mine (AntiTankKind)."},
+          "shell": {"type": "string", "x-ref": "shell", "description": "Obus, balle, roquette ou charge résolu par ResolveShot."},
+          "range_m": {"type": "number", "minimum": 1, "maximum": 2000, "description": "Arme : portée de tir, en m (distance horizontale au centre de la cible)."},
+          "aim_s": {"type": "number", "minimum": 0, "maximum": 60, "description": "Arme : temps de visée avant le premier coup, en s."},
+          "reload_s": {"type": "number", "minimum": 0.05, "maximum": 120, "description": "Arme : rechargement entre deux coups, en s."},
+          "rounds": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "Arme : coups portés par l'équipe."},
+          "dispersion_mrad": {"type": "number", "minimum": 0, "maximum": 100, "description": "Arme : demi-largeur de l'écart angulaire, en milliradians."},
+          "muzzle_height_m": {"type": "number", "minimum": 0, "maximum": 5, "description": "Arme : hauteur de la bouche au-dessus du sol, en m."},
+          "depth_m": {"type": "number", "minimum": 0.01, "maximum": 2, "description": "Mine : profondeur de la charge sous le sol, en m."},
+          "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+          "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers docs/historical/."}
+        }
+      }
+    }
+  }
+}

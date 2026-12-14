@@ -167,3 +167,17 @@ pointage et le prolongement du tir.
 | 45 mm 20-K (`vehicle.sov.t_70`) | 10 °/s (manuelle, conception) | 360° | −6° / +20° | 6 / 9 s (tourelle monoplace : toujours sans chargeur dédié) | [Z] | incertain |
 | 45 mm M-42 (`vehicle.sov.m42_45mm`) | 10 °/s (conception) | 60° | −8° / +25° | 4 / 8 s (sans : conception) | [Z] | incertain |
 | 2 cm KwK 30 (`vehicle.ger.sdkfz_222`) | 20 °/s (conception) | 360° | −7° / +80° | 0,5 / 0,5 s (chargeurs de 10 coups ignorés) | [JD] | incertain |
+
+## Antichar d'infanterie et mines (T-S5-07)
+
+Chiffres de `data/base/weapons/anti_tank.json` et des obus `shell.sov.b32_ptrd`, `shell.ger.rpzb_54` et `shell.sov.tm_41`
+de `shells.json`. Les pénétrations sont des valeurs usuelles citées de mémoire (**non vérifiées**, donc `incertain`).
+Sont des **valeurs de conception**, jamais historiques : le temps de visée, les coups portés par l'équipe, la dispersion,
+la hauteur de la bouche, la profondeur de la mine et le **calibre équivalent** de la charge de mine (le modèle explosif
+de T-S5-03 tire la pénétration du calibre : 100 mm × 0,2 = 20 mm, de quoi percer un plancher de 6 à 10 mm).
+
+| Arme ou mine | Obus | Pénétration à 0° retenue | Portée | Cadence | Référence présumée | Certitude |
+|---|---|---|---|---|---|---|
+| Fusil antichar PTRD-41 (`antitank.sov.ptrd_41`) | B-32, 14,5 mm, perforant | 40 / 25 / 15 / 9 / 5 (100 m usuel ; au-delà extrapolé) | 500 m | 6 s | [Z] | incertain |
+| Raketenpanzerbüchse 54 (`antitank.ger.rpzb_54`) | roquette de 88 mm, charge creuse | 160 constant | 150 m | 10 s (conception) | [FT] | incertain |
+| Mine TM-41 (`antitank.sov.tm_41`) | charge explosive, calibre équivalent 100 mm (conception) | 20 (calibre × 0,2) | sous le véhicule | une fois | [FT] (4 kg d'explosif, non utilisé par le modèle) | incertain |

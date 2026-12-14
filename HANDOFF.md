@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-14, sprint S5 ouvert (T-S5-01 à T-S5-05 fusionnés, T-S5-06 en PR)
+# HANDOFF : état au 2026-12-14, sprint S5 ouvert (T-S5-01 à T-S5-06 fusionnés, T-S5-07 en PR)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -908,9 +908,25 @@
     (et moins au but de loin : 100 % à 150 m, 90 % à 490 m), Panzer IV qui met le T-70 hors de combat à 500 m sur 10 graines sans
     être percé, munitions épuisées, bataille de 20 véhicules : zéro allocation, snapshot et déterminisme.
   - Rien de visible en Play (règle 10) : la scène véhicules dans Unity n'est pas faite (taille de la PR) ; voir « Dette connue ».
+- T-S5-07 Antichar d'infanterie et mines (`claude/t-s5-07-antichar-mines`) :
+  - Données `data/base/weapons/anti_tank.json` + schéma `anti_tank.schema.json` : fusil antichar PTRD-41, lance-roquettes
+    RPzB 54, mine TM-41 ; chaque entrée renvoie à un obus de `shells.json` (3 obus ajoutés : B-32 perforant, roquette de 88 mm
+    à charge creuse, charge de mine explosive). `AntiTankDefinition` refuse un champ d'arme sur une mine et inversement.
+  - `InfantryAntiTank` : équipes posées (`Add`, `MoveTo` tenu par l'appelant), cible = centre de la coque, visée comptée à portée,
+    rechargement, coups ; coup comme un canon : `VehicleGunnery.DispersedEnd`, grille de présélection, `ResolveShot`, `ApplyShot`.
+  - `Minefield` : mine posée (`Lay`), segment vertical depuis la charge contre la grille ; elle frappe une fois le plancher du
+    premier véhicule qui la couvre (plus petit indice, tous camps) : `ResolveShot` puis `ApplyShot`. Hash, snapshot, zéro allocation.
+  - Canons antichars : le M-42 est un véhicule armé (T-S5-06), déjà résolu par `ResolveShot` ; rien à ajouter.
+  - Correctif T-S5-06 : `VehicleGunnery` initialise les cibles à -1 ; un véhicule non armé d'indice 0 « se visait lui-même » et
+    son snapshot était refusé au chargement (les tests de T-S5-06 armaient tous les véhicules).
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/AntiTankTests.cs` (12) : données et refus, obus
+    inconnu, roquette qui perce l'avant du T-70 à 100 m (10 graines), PTRD qui perce le flanc du Panzer IV à chaque fois et
+    s'arrête sur sa face, portée, visée puis rechargement puis munitions épuisées, mine sous le char (plancher percé, train
+    touché, mine voisine intacte), une seule explosion, même résultat qu'un `ResolveShot` direct, zéro allocation, snapshot.
+  - Rien de visible en Play (règle 10) : pas de scène véhicules dans Unity (taille de la PR) ; voir « Dette connue ».
 ## En cours
-- T-S5-06 Tourelle et tir sur `claude/t-s5-06-tourelle-tir`, PR à fusionner (T-S5-01 à T-S5-05 fusionnés : PR 45 à 49).
-  Suivant : T-S5-07 Antichar d'infanterie et mines.
+- T-S5-07 Antichar d'infanterie et mines sur `claude/t-s5-07-antichar-mines`, PR à fusionner (T-S5-01 à T-S5-06 fusionnés : PR 45 à 50).
+  Suivant : T-S5-08 IA subordonnée des véhicules.
 - Sprint S4 clos : T-S4-01 à T-S4-09 dans `main` (PR 31 à 42) ; clôture sur `claude/cloture-s4` (PR à fusionner). Suivant : brief S5.
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
@@ -1424,6 +1440,17 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S5-07) **Chiffres sans source** (`anti_tank.json`, obus ajoutés, `incertain`) : pénétration du B-32 (40 mm à 100 m, au-delà
+  extrapolé) et de la roquette de 88 mm (160 mm), portées (500 et 150 m), cadence du PTRD (6 s) de mémoire ; de conception : visée
+  (4 s), rechargement du RPzB (10 s), coups portés (20 et 5), dispersion (1 et 5 mrad), hauteur de bouche, profondeur de la mine,
+  et **calibre équivalent de la mine** (100 mm, soit 20 mm de pénétration par le modèle explosif de T-S5-03).
+- (T-S5-07) **Lecture de la spec** : la mine est un « coup » explosif tiré de sous le sol vers le plancher (aucun dégât si le
+  plancher tient, aucune règle de chenille à part) ; déclenchée par tout véhicule (amis compris), jamais par l'infanterie ;
+  équipes antichars sans entraînement (visée et dispersion par arme), sans camp ni choix de cible (donnée par l'appelant) ;
+  identifiants `antitank.<pays>.<nom>` pour les armes et les mines (un seul registre).
+- (T-S5-07) **Hors périmètre** : correctif d'une ligne dans `VehicleGunnery` (cibles à -1), signalé ici et dans la PR.
+- (T-S5-07) **Taille** : ~1 200 lignes neuves (code ~700, tests ~420), au-delà des 800 ; découpage possible en deux PR (équipes antichars,
+  puis mines) si l'humain le préfère. 6 fichiers existants modifiés.
 - (T-S5-06) **Chiffres sans source** (`gunnery.json`, `incertain`) : élévations de mémoire ; rotation (14 °/s Panzer IV, 10 °/s T-70
   et M-42, 20 °/s Sd.Kfz. 222), arc du M-42 (60°) et cadences (6, 6, 4, 0,5 s avec chargeur) en ordres de grandeur ; de conception :
   rechargement sans chargeur (12, 9, 8, 0,5 s), visée 6 s (entraînement 0) à 2 s (100), dispersion 2,5 à 0,8 mrad, tolérance de
@@ -1734,6 +1761,8 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
+- (T-S5-07) Rien de visible en Play ; équipes antichars non reliées aux escouades (`Soldiers`, `FireControl`) ni à une commande ;
+  mines non posables par ordre ; `tools/check` local : voir « Mesures » de la note de session.
 - (T-S5-06) Rien de visible en Play : pas de scène véhicules dans Unity (le premier duel de chars visible est à faire, avec T-S5-07 ou
   T-S5-09) ; `VehicleGunnery` sans appelant dans une simulation complète (ni commande d'ordre de tir, ni ordre des systèmes avec
   l'infanterie) ; équipage sorti pas encore converti en soldats ; `tools/check` local incomplet (Python absent : étapes à la CI).
@@ -1988,10 +2017,10 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S5-07 Antichar d'infanterie et mines (canons antichars, mines, fusils antichars, lance-roquettes : tout par `ResolveShot`), après
-fusion de la PR de T-S5-06 ; y ajouter si possible la première scène véhicules visible dans Unity (règle 10), en branchant
-`VehicleMovement` puis `VehicleGunnery` (poses par `VehicleGunnery.PoseOf`, traceur de `LastShotOf`).
-Démo S5 : aucune encore (T-S5-01 à T-S5-06 sans rien de visible).
+T-S5-08 IA subordonnée des véhicules (choix d'obus avec hystérésis, blindage face à la menace, repli), après fusion de la PR de
+T-S5-07 ; y ajouter si possible la première scène véhicules visible dans Unity (règle 10) : `VehicleMovement`, `VehicleGunnery`,
+`InfantryAntiTank` et `Minefield` (poses par `VehicleGunnery.PoseOf`, traceurs de `LastShotOf`, mines par `PositionOf`).
+Démo S5 : aucune encore (T-S5-01 à T-S5-07 sans rien de visible).
 Démo S4 (< 3 min) : 1) `dotnet run --project tools/Headless -c Release -- simulate duel duel.open_vs_heavy_cover --runs 1000
 --threads 16` (attaquant battu ~97 %), puis `duel.lmg_vs_riflemen` (clouée en ~6,9 s) et `duel.equal_riflemen` (~71 s) ;
 2) Unity, menu « GSR > Démo jouable », Play : le camp ouest (bleu, à découvert) et le camp est (rouge, retranché) se tirent dessus ;
