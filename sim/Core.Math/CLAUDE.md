@@ -19,6 +19,8 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
 - Vecteurs et géométrie (T-S1-02) : `FVec2`, `FVec3` (opérateurs, `Dot`, `Cross`, `Length`, `Normalized`),
   `FBounds2` (boîte alignée, bords inclus), `Geometry` (`SegmentSegment`, `SegmentCircle`, `PointInPolygon`, bord
   dedans), `GridTraversal` (DDA d'Amanatides-Woo, struct sans allocation, coin traversé : x avant y).
+- `OrientedBox` (T-S5-02) : boîte 3D à cap (rotation autour de z), `IntersectSegment` par plaques avec bornes en fractions
+  comparées par produits croisés (une seule division, à la fin) ; face d'entrée `BoxFace` (`Inside` si départ dedans).
 - `Pcg32` (T-S1-03) : classe (jamais de copie de flux), identique à pcg-c-basic ; `ForStream(graine, nom)` pour chaque
   système, `NextUInt(borne)` par rejet, `NextInt`, `NextFix` [0, 1), `Shuffle` (Fisher-Yates), `Save`/`Restore`
   (`Pcg32State`, incrément impair).

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "vehicle_geometry.schema.json",
+  "title": "Géométrie des véhicules (T-S5-02)",
+  "description": "Boîtes de lancer de rayon d'un véhicule de vehicles.json : coque posée au sol (longueur X devant, largeur Y, hauteur Z), tourelle posée sur le toit de la coque, une boîte interne par composant et par poste d'équipage, dans l'ordre de la définition du véhicule, centrée dans le repère de sa partie (origine au centre de la boîte de la partie). Dimensions hors tout renvoyées à docs/historical/vehicules.md ; partage coque/tourelle et disposition interne : valeurs de conception. Contrôles hors schéma dans VehicleGeometry (nombre de boîtes, tourelle si et seulement si le véhicule en a une, boîtes internes contenues dans leur partie, vecteurs de 3 composantes, 2 pour le décalage).",
+  "type": "object",
+  "required": ["entries"],
+  "additionalProperties": false,
+  "properties": {
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "vehicle", "hull", "components", "crew", "certainty", "sources"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "description": "Identifiant stable, forme geometry.<pays>.<nom> (même nom que le véhicule)."},
+          "vehicle": {"type": "string", "x-ref": "vehicle", "description": "Véhicule décrit (data/base/vehicles/vehicles.json)."},
+          "hull": {"type": "object", "additionalProperties": false, "required": ["size_m"], "description": "Coque.", "properties": {"size_m": {"type": "array", "minItems": 3, "description": "Longueur, largeur, hauteur, en m.", "items": {"type": "number", "minimum": 0.01, "maximum": 30, "description": "Dimension, en m."}}}},
+          "turret": {"type": "object", "additionalProperties": false, "required": ["size_m", "offset_m"], "description": "Tourelle ; obligatoire si et seulement si le véhicule en a une.", "properties": {"size_m": {"type": "array", "minItems": 3, "description": "Longueur, largeur, hauteur, en m.", "items": {"type": "number", "minimum": 0.01, "maximum": 30, "description": "Dimension, en m."}}, "offset_m": {"type": "array", "minItems": 2, "description": "Décalage horizontal (devant, gauche) du centre de la tourelle depuis celui de la coque, en m.", "items": {"type": "number", "minimum": -30, "maximum": 30, "description": "Décalage, en m."}}}},
+          "components": {"type": "array", "description": "Une boîte par composant de la définition, même ordre.", "items": {"type": "object", "additionalProperties": false, "required": ["at_m", "size_m"], "description": "Boîte interne.", "properties": {"at_m": {"type": "array", "minItems": 3, "description": "Centre dans le repère de la partie (devant, gauche, haut), en m.", "items": {"type": "number", "minimum": -30, "maximum": 30, "description": "Coordonnée, en m."}}, "size_m": {"type": "array", "minItems": 3, "description": "Longueur, largeur, hauteur, en m.", "items": {"type": "number", "minimum": 0.01, "maximum": 30, "description": "Dimension, en m."}}}}},
+          "crew": {"type": "array", "description": "Une boîte par poste d'équipage de la définition, même ordre.", "items": {"type": "object", "additionalProperties": false, "required": ["at_m", "size_m"], "description": "Boîte interne.", "properties": {"at_m": {"type": "array", "minItems": 3, "description": "Centre dans le repère de la partie (devant, gauche, haut), en m.", "items": {"type": "number", "minimum": -30, "maximum": 30, "description": "Coordonnée, en m."}}, "size_m": {"type": "array", "minItems": 3, "description": "Longueur, largeur, hauteur, en m.", "items": {"type": "number", "minimum": 0.01, "maximum": 30, "description": "Dimension, en m."}}}}},
+          "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des dimensions hors tout (ADR-004)."},
+          "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers docs/historical/."}
+        }
+      }
+    }
+  }
+}

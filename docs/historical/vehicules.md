@@ -116,3 +116,20 @@ Pénétration à 0° en mm aux distances de la roadmap (100 / 500 / 1 000 / 1 50
 | `shell.sov.o240_45` : O-240 (20-K et M-42) | explosif | 45 | aucune (calibre) | — | [Z] | incertain |
 | `shell.ger.pzgr_kwk30` : Pzgr. tiré par la 2 cm KwK 30 | perforant | 20 | 20 / 14 / 9 / 6 / 4 à 30° | 23 / 16 / 10 / 7 / 5 | [JD] (1 000 m et au-delà extrapolés) | incertain |
 | `shell.ger.sprgr_kwk30` : Sprgr. de 2 cm | explosif | 20 | aucune (calibre) | — | [JD] | incertain |
+
+## Géométrie (T-S5-02) : dimensions hors tout
+
+Chiffres de `data/base/vehicles/vehicle_geometry.json`. Seules la longueur de caisse (sans le canon), la largeur et la
+hauteur hors tout sont historiques (citées de mémoire, **non vérifiées**, donc `incertain`). Sont des **valeurs de
+conception**, jamais historiques : le partage de la hauteur entre coque et tourelle (hauteur de coque + hauteur de
+tourelle = hauteur hors tout), les dimensions et le décalage de la tourelle, et toute la disposition interne (boîtes
+des composants et des postes). La coque d'une pièce tractée est sa boîte hors tout (flèches ouvertes comprises).
+
+| Géométrie | Longueur × largeur × hauteur hors tout | Coque / tourelle (hauteur, conception) | Référence présumée | Certitude |
+|---|---|---|---|---|
+| `geometry.ger.panzer_iv_f2` | 5,92 × 2,88 × 2,68 m (caisse sans canon) | 1,75 / 0,93 m | [JD] | incertain |
+| `geometry.sov.t_70` | 4,29 × 2,35 × 2,04 m | 1,45 / 0,59 m | [Z] | incertain |
+| `geometry.sov.m42_45mm` | 4,88 × 1,63 × 1,20 m (en batterie) | 1,20 m, sans tourelle | [Z] | incertain |
+| `geometry.ger.opel_blitz` | 6,02 × 2,27 × 2,18 m (cabine, sans bâche) | 2,18 m, sans tourelle | [FT] | incertain |
+| `geometry.ger.sdkfz_251_1_c` | 5,80 × 2,10 × 1,75 m | 1,75 m, sans tourelle | [JD] | incertain |
+| `geometry.ger.sdkfz_222` | 4,80 × 1,95 × 2,00 m | 1,45 / 0,55 m | [JD] | incertain |
