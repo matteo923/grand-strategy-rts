@@ -1,0 +1,22 @@
+{
+  "open_color": [150, 150, 150],
+  "bands": [
+    {"below_mm": 16, "color": [215, 48, 39]},
+    {"below_mm": 31, "color": [244, 109, 67]},
+    {"below_mm": 46, "color": [254, 224, 139]},
+    {"below_mm": 61, "color": [166, 217, 106]}
+  ],
+  "thickest_color": [26, 152, 80],
+  "face_depth_m": 0.06,
+  "side_colors": [[70, 110, 200], [200, 70, 60]],
+  "gauge": {"low_color": [215, 48, 39], "high_color": [26, 152, 80], "empty_color": [40, 40, 40], "length_m": 6, "height_m": 0.5, "lift_m": 1.5},
+  "demo": [
+    {"vehicle": "vehicle.ger.panzer_iv_f2", "side": 0, "offset_m": [-150, 60], "yaw_deg": 0},
+    {"vehicle": "vehicle.sov.t_70", "side": 1, "offset_m": [150, 60], "yaw_deg": 150},
+    {"vehicle": "vehicle.sov.m42_45mm", "side": 1, "offset_m": [140, 85], "yaw_deg": 180}
+  ],
+  "certainty": "incertain",
+  "sources": [
+    "Réglage de conception de l'aide visuelle (T-S5-09) : bandes d'épaisseur, couleurs, tailles de la jauge et disposition de la démo jouable (lisibilité, pas une donnée historique)."
+  ]
+}

@@ -65,12 +65,69 @@ namespace Sim.Tactical.Vehicles
             }
             Fix cos = Fix.Max(cosAngle, Fix.Zero);
             Fix effective = cos < MinCos ? Fix.MaxValue : t / cos;
-            Fix margin = p * roll * cos / (t * rules.MaterialFactor(face.Material));
-            bool ricochet = rules.RicochetDeg(shell.Kind) < RightAngle && cosAngle < rules.RicochetCos(shell.Kind)
-                && shell.CaliberMm < rules.OvermatchRatio * t;
+            Fix margin = Margin(p, roll, cos, t, rules.MaterialFactor(face.Material));
+            bool ricochet = Ricochets(shell, cosAngle, t, rules);
             ShotOutcome outcome = ricochet ? ShotOutcome.Ricochet : margin >= Fix.One ? ShotOutcome.Penetrated : ShotOutcome.Stopped;
             return new ShotResult(outcome, rangeM, cosAngle, p, roll, effective, margin, 0, 0);
         }
+
+        /// <summary>
+        /// Chance de percer (T-S5-09), pure et sans tirage, pour la jauge au survol : probabilité que <see cref="Penetrate"/>
+        /// donne <see cref="ShotOutcome.Penetrated"/>, U étant uniforme sur [<see cref="BallisticsRules.RollMin"/>,
+        /// <see cref="BallisticsRules.RollMax"/>]. Face ouverte : 1 ; ricochet ou cos θ ≤ 0 : 0. Sinon la face est percée dès
+        /// que U ≥ U* = T_eff × K_mat / P(d) : chance = (U_max − U*) / (U_max − U_min), bornée à [0, 1] ; exactement 1 si le
+        /// tirage le plus bas perce et 0 si le plus haut ne perce pas (mêmes arrondis que <see cref="Penetrate"/>).
+        /// </summary>
+        public static Fix EstimatePenetrationChance(ShellDefinition shell, Fix rangeM, Fix cosAngle, ArmorFace face, BallisticsRules rules)
+        {
+            Fix t = face.ThicknessMm;
+            if (t == Fix.Zero)
+            {
+                return Fix.One;
+            }
+            if (cosAngle <= Fix.Zero || Ricochets(shell, cosAngle, t, rules))
+            {
+                return Fix.Zero;
+            }
+            Fix p = PenetrationAt(shell, rangeM, rules);
+            Fix k = rules.MaterialFactor(face.Material);
+            if (Margin(p, rules.RollMin, cosAngle, t, k) >= Fix.One)
+            {
+                return Fix.One;
+            }
+            if (Margin(p, rules.RollMax, cosAngle, t, k) < Fix.One)
+            {
+                return Fix.Zero;
+            }
+            // Ici P(d) × U_max × cos θ ≥ t × K_mat > 0 : U* est dans ]U_min, U_max], sans débordement.
+            Fix needed = t * k / (p * cosAngle);
+            Fix chance = (rules.RollMax - needed) / (rules.RollMax - rules.RollMin);
+            return Fix.Min(Fix.One, Fix.Max(Fix.Zero, chance));
+        }
+
+        /// <summary>
+        /// <see cref="EstimatePenetrationChance(ShellDefinition, Fix, Fix, ArmorFace, BallisticsRules)"/> pour le tir parti de
+        /// <paramref name="shooter"/> vers <paramref name="hitPoint"/> : distance et cos θ = -d·n calculés comme
+        /// <see cref="ResolveShot"/>.
+        /// </summary>
+        public static Fix EstimatePenetrationChance(ShellDefinition shell, FVec3 shooter, in ArmorHit hitPoint, BallisticsRules rules)
+        {
+            FVec3 delta = hitPoint.Point - shooter;
+            Fix range = delta.Length;
+            if (range == Fix.Zero)
+            {
+                throw new ArgumentException("EstimatePenetrationChance : tireur au point d'impact", nameof(shooter));
+            }
+            FVec3 d = delta / range;
+            return EstimatePenetrationChance(shell, range, -FVec3.Dot(d, hitPoint.Normal), hitPoint.Face, rules);
+        }
+
+        // m = P(d) × U × cos θ / (t × K_mat) : un seul calcul pour Penetrate et EstimatePenetrationChance (mêmes arrondis).
+        private static Fix Margin(Fix p, Fix roll, Fix cos, Fix t, Fix k) => p * roll * cos / (t * k);
+
+        // Ricochet : angle au-delà du seuil du type d'obus (90° : jamais), sauf surcalibre.
+        private static bool Ricochets(ShellDefinition shell, Fix cosAngle, Fix t, BallisticsRules rules) =>
+            rules.RicochetDeg(shell.Kind) < RightAngle && cosAngle < rules.RicochetCos(shell.Kind) && shell.CaliberMm < rules.OvermatchRatio * t;
 
         /// <summary>Équipiers touchés par les éclats pour la marge <paramref name="margin"/> : plancher(m × par marge), entre 1 et le maximum.</summary>
         public static int CrewHitCount(Fix margin, BallisticsRules rules)
