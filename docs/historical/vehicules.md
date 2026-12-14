@@ -133,3 +133,20 @@ des composants et des postes). La coque d'une pièce tractée est sa boîte hors
 | `geometry.ger.opel_blitz` | 6,02 × 2,27 × 2,18 m (cabine, sans bâche) | 2,18 m, sans tourelle | [FT] | incertain |
 | `geometry.ger.sdkfz_251_1_c` | 5,80 × 2,10 × 1,75 m | 1,75 m, sans tourelle | [JD] | incertain |
 | `geometry.ger.sdkfz_222` | 4,80 × 1,95 × 2,00 m | 1,45 / 0,55 m | [JD] | incertain |
+
+## Mouvement (T-S5-05) : carburant
+
+Chiffres de `data/base/vehicles/mobility.json` (`fuel`). Contenance et autonomie sur route et en tout terrain sont des
+valeurs usuelles des fiches techniques, citées de mémoire (**non vérifiées**, donc `incertain`) ; la consommation au
+kilomètre en est **déduite** (contenance ÷ autonomie), arrondie. Une autonomie tout terrain absente des fiches est une
+valeur de conception (marquée). Pas de consommation à l'arrêt ni selon la vitesse. Le reste de `mobility.json`
+(multiplicateurs de sol, accélération et pente selon le rapport puissance-masse, braquage, embourbement, écrasement) est
+une **valeur de conception**, jamais historique.
+
+| Véhicule | Contenance | Autonomie route / tout terrain | Consommation retenue route / tout terrain | Référence présumée | Certitude |
+|---|---|---|---|---|---|
+| `vehicle.ger.panzer_iv_f2` | 470 L | 200 / 130 km | 2,35 / 3,6 L/km | [JD] | incertain |
+| `vehicle.sov.t_70` | 440 L | 360 / 220 km (tout terrain : conception) | 1,22 / 2,0 L/km | [Z] | incertain |
+| `vehicle.ger.opel_blitz` | 82 L | 300 / 180 km (tout terrain : conception) | 0,27 / 0,45 L/km | [FT] | incertain |
+| `vehicle.ger.sdkfz_251_1_c` | 160 L | 300 / 150 km | 0,53 / 1,07 L/km | [JD] | incertain |
+| `vehicle.ger.sdkfz_222` | 110 L | 300 / 180 km | 0,37 / 0,61 L/km | [JD] | incertain |
