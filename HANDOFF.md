@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-13, sprint S5 ouvert (T-S5-01 fusionné, T-S5-02 en PR)
+# HANDOFF : état au 2026-12-14, sprint S5 ouvert (T-S5-01 et T-S5-02 fusionnés, T-S5-03 en PR)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -846,8 +846,21 @@
     boîtes internes triées (moteur d'abord par l'arrière), grille = force brute sur 3 000 tirs et 3 tailles de cellule,
     présélection limitée au trajet, zéro allocation.
   - Rien de visible en Play (règle 10) : la scène « char contre char » attend T-S5-03 (tir) ; la démo n'a pas changé.
+- T-S5-03 Balistique et pénétration (branche `claude/t-s5-03-balistique`, depuis `main` à `9097e6b`, T-S5-02 fusionné en PR 46) :
+  - `Sim.Tactical.Vehicles.Ballistics` (pur, sans allocation) : `PenetrationAt` (P(d) interpolée, bornée à la table ; explosif
+    = calibre × facteur), `Penetrate` (tirage U donné : ricochet, arrêt ou pénétration ; m = P × U × cos θ / (t × K_mat)),
+    `ResolveShot(shell, shooter, target, pose, hitPoint, rules, rng, components, crew)` (U puis nombre de composants sur le
+    flux `tir` ; composants le long du prolongement du tir, équipiers de la partie percée les plus proches de l'impact),
+    `CrewHitCount`, `CosOfDegrees`. `BallisticsRules` (`data/base/vehicles/ballistics.json` + schéma), `ShotResult`, `ShotOutcome`.
+  - Golden `tests/golden/penetration_cases.json` : 20 cas de référence (obus jouets, valeurs calculées hors C#, à 1e-3 près).
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/BallisticsTests.cs` (8) : golden, règles de la
+    roadmap, refus des incohérences, équipiers croissants avec m, tir de flanc (3 obus × 20 distances × 5 angles × 8 graines :
+    percée dès que P(d) × U_min dépasse T_eff × K, jamais sous P(d) × U_max), composants dans l'ordre de la trajectoire et
+    1 à 3, face avant non percée sans dégât, même flux même résultat, zéro allocation.
+  - Rien de visible en Play (règle 10) : fonction pure, pas encore appelée par la simulation (tir des véhicules : T-S5-06).
 ## En cours
-- T-S5-02 Géométrie sur `claude/t-s5-02-geometrie`, PR à fusionner (T-S5-01 fusionné : PR 45). Suivant : T-S5-03 Balistique et pénétration.
+- T-S5-03 Balistique et pénétration sur `claude/t-s5-03-balistique`, PR à fusionner (T-S5-01 et T-S5-02 fusionnés : PR 45 et 46).
+  Suivant : T-S5-04 Dégâts.
 - Sprint S4 clos : T-S4-01 à T-S4-09 dans `main` (PR 31 à 42) ; clôture sur `claude/cloture-s4` (PR à fusionner). Suivant : brief S5.
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
@@ -1361,6 +1374,18 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S5-03) **Tir de flanc** : le critère « perce à chaque fois que P(d) dépasse l'épaisseur effective » est impossible à la
+  lettre avec U ~ U(0,9 ; 1,1) ; lu comme « dès que P(d) × 0,9 dépasse T_eff × K_mat » (et jamais sous P(d) × 1,1).
+  Alternative : supprimer le tirage U pour les tirs de flanc, ou centrer U sur 1 vers le haut.
+- (T-S5-03) **Explosion de munitions et incendie** (0,2 à 0,5 « selon le rangement », 0,3) laissés à T-S5-04 : aucune donnée de
+  rangement par véhicule, et l'état (feu, explosion) relève des dégâts. `ResolveShot` ne rend que les composants et équipiers touchés.
+- (T-S5-03) **Éclats** : équipiers touchés = postes de la partie percée (coque ou tourelle) les plus proches du point d'impact,
+  au nombre de plancher(m × 1), entre 1 et 3 (`crew_hits`, valeur de conception) ; pas seulement ceux sur la trajectoire.
+- (T-S5-03) **Explosif** : jamais de ricochet (seuil 90°, la roadmap n'en fixe pas) ; pénétration = 0,2 × calibre (15 mm pour
+  75 mm), `incertain`. Le ricochet est jugé avant la marge (un perforant à 71° ricoche même si m ≥ 1 ; m reste rendue).
+- (T-S5-03) **Distance** : 3D, de la bouche du canon au point d'impact ; P(d) bornée au premier et au dernier point de la table
+  (100 et 2 000 m), pas extrapolée. Composants : tirage uniforme de 1 à 3, puis les premiers traversés (moins si la trajectoire
+  en traverse moins, aucun possible).
 - (T-S5-02) **Géométrie à part** : `vehicle_geometry.json` (identifiant `geometry.<pays>.<nom>`, renvoi `x-ref` au véhicule)
   plutôt qu'un bloc dans `vehicles.json`, pour ne toucher ni le schéma ni les tests de T-S5-01. Boîtes internes rattachées
   par rang (même ordre que `components` et `crew` de la définition), partie reprise de la définition.
@@ -1618,6 +1643,8 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
+- (T-S5-03) `ResolveShot` sans appelant dans la simulation (tir des véhicules : T-S5-06) ; rien de visible ; `tools/check`
+  local incomplet (Python absent de ce PC : étapes `depot`, `test-validate-data`, `perf.py` laissées à la CI).
 - (T-S5-02) Géométrie sans rendu (rien de visible) ; dimensions `incertain` et disposition interne de conception à relire ; grille non encore branchée dans la boucle de simulation (T-S5-06).
 - (T-S5-01) `docs/historical/vehicules.md` entièrement `incertain` (relecture humaine) ; armes de bord des véhicules sans tir (T-S5-06) ; `weapon.sov.dt` garde la mise en batterie de 2 s d'une arme d'infanterie (inutile en caisse).
 - (Clôture S4) Dispersion large des duels, acceptée (critères lus sur la moyenne, décision du 2026-12-13).
@@ -1862,8 +1889,9 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S5-03 Balistique et pénétration (`ResolveShot(shell, shooter, target, hitPoint)` pure, sur l'`ArmorHit` de T-S5-02 : face, normale,
-blindage ; cas de référence en golden), après fusion de la PR de T-S5-02. Démo S5 : aucune encore (T-S5-01 et T-S5-02 sans rien de visible).
+T-S5-04 Dégâts (points de vie des composants, équipage individualisé, incendie, explosion de munitions selon le rangement,
+abandon, réparation), sur les composants et équipiers rendus par `Ballistics.ResolveShot` (T-S5-03), après fusion de sa PR.
+Démo S5 : aucune encore (T-S5-01 à T-S5-03 sans rien de visible).
 Démo S4 (< 3 min) : 1) `dotnet run --project tools/Headless -c Release -- simulate duel duel.open_vs_heavy_cover --runs 1000
 --threads 16` (attaquant battu ~97 %), puis `duel.lmg_vs_riflemen` (clouée en ~6,9 s) et `duel.equal_riflemen` (~71 s) ;
 2) Unity, menu « GSR > Démo jouable », Play : le camp ouest (bleu, à découvert) et le camp est (rouge, retranché) se tirent dessus ;
