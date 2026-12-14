@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {"id": "antitank.ger.rpzb_54", "designation": "8,8 cm Raketenpanzerbüchse 54", "kind": "rocket_launcher", "shell": "shell.ger.rpzb_54",
+     "range_m": 150, "aim_s": 4, "reload_s": 10, "rounds": 5, "dispersion_mrad": 5, "muzzle_height_m": 1.0,
+     "certainty": "incertain", "sources": ["docs/historical/vehicules.md (Antichar d'infanterie et mines : portée [FT] ; visée, rechargement, coups, dispersion, hauteur : conception)"]},
+    {"id": "antitank.sov.ptrd_41", "designation": "Fusil antichar PTRD-41", "kind": "anti_tank_rifle", "shell": "shell.sov.b32_ptrd",
+     "range_m": 500, "aim_s": 4, "reload_s": 6, "rounds": 20, "dispersion_mrad": 1, "muzzle_height_m": 0.4,
+     "certainty": "incertain", "sources": ["docs/historical/vehicules.md (Antichar d'infanterie et mines : portée et cadence [Z] ; visée, coups, dispersion, hauteur : conception)"]},
+    {"id": "antitank.sov.tm_41", "designation": "Mine antichar TM-41", "kind": "mine", "shell": "shell.sov.tm_41",
+     "depth_m": 0.05,
+     "certainty": "incertain", "sources": ["docs/historical/vehicules.md (Antichar d'infanterie et mines : profondeur = conception)"]}
+  ]
+}

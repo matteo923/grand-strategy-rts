@@ -17,6 +17,14 @@
      "penetration": [{"range_m": 100, "mm": 68}, {"range_m": 500, "mm": 61}, {"range_m": 1000, "mm": 51}, {"range_m": 1500, "mm": 43}, {"range_m": 2000, "mm": 36}],
      "certainty": "incertain", "sources": ["docs/historical/vehicules.md (Obus : 100, 1 500 et 2 000 m extrapolés)"]},
     {"id": "shell.sov.o240_45", "designation": "45 mm O-240", "kind": "high_explosive", "caliber_mm": 45,
-     "certainty": "incertain", "sources": ["docs/historical/vehicules.md (Obus)"]}
+     "certainty": "incertain", "sources": ["docs/historical/vehicules.md (Obus)"]},
+    {"id": "shell.sov.b32_ptrd", "designation": "14,5 mm B-32 (PTRD-41)", "kind": "armor_piercing", "caliber_mm": 14.5,
+     "penetration": [{"range_m": 100, "mm": 40}, {"range_m": 500, "mm": 25}, {"range_m": 1000, "mm": 15}, {"range_m": 1500, "mm": 9}, {"range_m": 2000, "mm": 5}],
+     "certainty": "incertain", "sources": ["docs/historical/vehicules.md (Antichar d'infanterie et mines : 500 m et au-delà extrapolés)"]},
+    {"id": "shell.ger.rpzb_54", "designation": "8,8 cm RPzB. Gr. 4322 (RPzB 54)", "kind": "hollow_charge", "caliber_mm": 88,
+     "penetration": [{"range_m": 100, "mm": 160}, {"range_m": 500, "mm": 160}, {"range_m": 1000, "mm": 160}, {"range_m": 1500, "mm": 160}, {"range_m": 2000, "mm": 160}],
+     "certainty": "incertain", "sources": ["docs/historical/vehicules.md (Antichar d'infanterie et mines)"]},
+    {"id": "shell.sov.tm_41", "designation": "Charge de la mine TM-41 (calibre équivalent, conception)", "kind": "high_explosive", "caliber_mm": 100,
+     "certainty": "incertain", "sources": ["docs/historical/vehicules.md (Antichar d'infanterie et mines : calibre équivalent = valeur de conception)"]}
   ]
 }

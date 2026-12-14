@@ -129,6 +129,7 @@ namespace Sim.Tactical.Vehicles
             _armed = new bool[capacity];
             _training = new int[capacity];
             _target = new int[capacity];
+            Array.Fill(_target, -1);
             _gunYaw = new Fix[capacity];
             _elevation = new Fix[capacity];
             _aim = new int[capacity];
