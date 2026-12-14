@@ -31,6 +31,12 @@ namespace Sim.Tactical.Vehicles
     /// (<see cref="VehicleDamage.TowerOf"/>), elle suit au bout de la barre, derrière l'arrière du tracteur.
     /// </para>
     /// <para>
+    /// Marche arrière (T-S5-08, <see cref="SetReverse"/>) : l'arrière mène vers la destination, à la vitesse plafonnée
+    /// donnée, mêmes règles de rotation (sans dégagement en ligne droite) ; les sondes passent à l'arrière. Orientation sur
+    /// place (<see cref="Face"/>) : à l'arrêt et sans destination, un véhicule à rayon de braquage nul pivote vers le cap
+    /// demandé, puis l'oublie ; ignorée pour les roues et le semi-chenillé (pas de rotation à l'arrêt).
+    /// </para>
+    /// <para>
     /// Ordre d'un tick, fixe : 1) masses remorquées ; 2) chaque véhicule posé et non attelé, par indice croissant (tirages
     /// d'embourbement dans cet ordre) ; 3) chaque véhicule attelé, par indice croissant. Aucune allocation par tick.
     /// </para>
@@ -39,7 +45,7 @@ namespace Sim.Tactical.Vehicles
     {
         private const int BucketShift = 3;
         private const int MaxBlockedTicks = 65535;
-        private const int RecordSize = 1 + 16 + 8 + 8 + 1 + 16 + 8 + 4 + 4 + 1;
+        private const int RecordSize = 1 + 16 + 8 + 8 + 1 + 16 + 8 + 4 + 4 + 1 + 1 + 8 + 1 + 8;
 
         private static readonly Fix KmhToMps = Fix.FromRatio(10, 36);
         private static readonly Fix Thousand = (Fix)1000;
@@ -67,6 +73,10 @@ namespace Sim.Tactical.Vehicles
         private readonly int[] _bogTicks;
         private readonly int[] _blocked;
         private readonly bool[] _escaping;
+        private readonly bool[] _reverse;
+        private readonly Fix[] _reverseCap;
+        private readonly bool[] _hasFacing;
+        private readonly Fix[] _facing;
         private readonly Fix[] _towedMass;
 
         private readonly int _bucketsX;
@@ -123,6 +133,10 @@ namespace Sim.Tactical.Vehicles
             _bogTicks = new int[capacity];
             _blocked = new int[capacity];
             _escaping = new bool[capacity];
+            _reverse = new bool[capacity];
+            _reverseCap = new Fix[capacity];
+            _hasFacing = new bool[capacity];
+            _facing = new Fix[capacity];
             _towedMass = new Fix[capacity];
 
             _bucketsX = (map.Width + (1 << BucketShift) - 1) >> BucketShift;
@@ -162,6 +176,8 @@ namespace Sim.Tactical.Vehicles
             _bogTicks[vehicle] = 0;
             _blocked[vehicle] = 0;
             _escaping[vehicle] = false;
+            _reverse[vehicle] = false;
+            _hasFacing[vehicle] = false;
         }
 
         public void SetDestination(int vehicle, FVec2 destination)
@@ -170,10 +186,39 @@ namespace Sim.Tactical.Vehicles
             _hasDestination[vehicle] = true;
             _destination[vehicle] = destination;
             _escaping[vehicle] = false;
+            _reverse[vehicle] = false;
+            _hasFacing[vehicle] = false;
+        }
+
+        /// <summary>Destination en marche arrière, à <paramref name="maxSpeed"/> m/s au plus (T-S5-08).</summary>
+        public void SetReverse(int vehicle, FVec2 destination, Fix maxSpeed)
+        {
+            SetDestination(vehicle, destination);
+            _reverse[vehicle] = true;
+            _reverseCap[vehicle] = Fix.Max(Fix.Zero, maxSpeed);
+        }
+
+        /// <summary>Oublie la destination et pivote sur place vers le cap <paramref name="yaw"/> (rayon de braquage nul seulement, T-S5-08).</summary>
+        public void Face(int vehicle, Fix yaw)
+        {
+            CheckPlaced(vehicle);
+            _hasDestination[vehicle] = false;
+            _hasFacing[vehicle] = true;
+            _facing[vehicle] = Wrap(yaw);
         }
 
         /// <summary>Oublie la destination : le véhicule freine jusqu'à l'arrêt.</summary>
-        public void Stop(int vehicle) => _hasDestination[CheckPlaced(vehicle)] = false;
+        public void Stop(int vehicle)
+        {
+            _hasDestination[CheckPlaced(vehicle)] = false;
+            _hasFacing[vehicle] = false;
+        }
+
+        /// <summary>Vrai si la destination courante se gagne en marche arrière.</summary>
+        public bool IsReversing(int vehicle) => _reverse[CheckAdded(vehicle)] && _hasDestination[vehicle];
+
+        /// <summary>Vrai tant qu'une orientation sur place est en cours.</summary>
+        public bool HasFacing(int vehicle) => _hasFacing[CheckAdded(vehicle)];
 
         /// <summary>Fixe le carburant, borné à [0, contenance], en litres.</summary>
         public void SetFuel(int vehicle, Fix litres) =>
@@ -186,7 +231,7 @@ namespace Sim.Tactical.Vehicles
         /// <summary>Cap de la coque, en radians dans (−π, π] ; avant = (cos, sin).</summary>
         public Fix YawOf(int vehicle) => _yaw[CheckAdded(vehicle)];
 
-        /// <summary>Vitesse, en m/s (jamais négative : pas de marche arrière).</summary>
+        /// <summary>Vitesse, en m/s (jamais négative ; en marche arrière, le sens vient de <see cref="IsReversing"/>).</summary>
         public Fix SpeedOf(int vehicle) => _speed[CheckAdded(vehicle)];
 
         public bool HasDestination(int vehicle) => _hasDestination[CheckAdded(vehicle)];
@@ -283,6 +328,18 @@ namespace Sim.Tactical.Vehicles
             {
                 Steer(v, mobility, top, braking, ref target, ref yawStep);
             }
+            else if (_hasFacing[v])
+            {
+                Fix error = Wrap(_facing[v] - _yaw[v]);
+                if (!canMove || _rules.TurnRadius(mobility) != Fix.Zero || error == Fix.Zero)
+                {
+                    _hasFacing[v] = false;
+                }
+                else if (_speed[v] == Fix.Zero)
+                {
+                    yawStep = Clamp(error, _rules.TurnRate(mobility) / Tps);
+                }
+            }
             Fix speed = _speed[v];
             speed = speed < target ? Fix.Min(target, speed + (accel / Tps)) : Fix.Max(target, speed - (braking / Tps));
             Fix yaw = Wrap(_yaw[v] + yawStep);
@@ -295,6 +352,10 @@ namespace Sim.Tactical.Vehicles
 
             Fix step = speed / Tps;
             var forward = new FVec2(FixMath.Cos(yaw), FixMath.Sin(yaw));
+            if (_reverse[v])
+            {
+                forward = -forward;
+            }
             FVec2 next = pos + (forward * step);
             if (Obstructed(type, next, forward, !hand && def.MassTonnes >= _rules.CrushMinMassTonnes))
             {
@@ -330,14 +391,24 @@ namespace Sim.Tactical.Vehicles
             {
                 _hasDestination[v] = false;
                 _escaping[v] = false;
+                _reverse[v] = false;
                 return;
             }
             Fix yaw = _yaw[v];
-            Fix error = Wrap(FixMath.Atan2(toward.Y, toward.X) - yaw);
+            bool reverse = _reverse[v];
+            Fix error = Wrap(FixMath.Atan2(toward.Y, toward.X) - (reverse ? yaw + Fix.Pi : yaw));
             Fix radius = _rules.TurnRadius(mobility);
             Fix rate = _rules.TurnRate(mobility) / Tps;
             Fix cos = FixMath.Cos(error);
-            if (radius == Fix.Zero)
+            if (reverse)
+            {
+                // Marche arrière : l'arrière mène ; même lacet (tourner l'arrière de δ tourne la coque de δ), pas de dégagement.
+                top = Fix.Min(top, _reverseCap[v]);
+                yawStep = Clamp(error, radius == Fix.Zero ? rate : Fix.Min(rate, _speed[v] / radius / Tps));
+                bool pivot = radius == Fix.Zero && Fix.Abs(error) > _rules.PivotAbove;
+                target = pivot ? Fix.Zero : Fix.Max(radius == Fix.Zero ? Fix.Zero : top * _rules.CrawlFraction, top * Fix.Max(Fix.Zero, cos));
+            }
+            else if (radius == Fix.Zero)
             {
                 yawStep = Clamp(error, rate);
                 target = Fix.Abs(error) > _rules.PivotAbove ? Fix.Zero : top * Fix.Max(Fix.Zero, cos);
@@ -454,6 +525,10 @@ namespace Sim.Tactical.Vehicles
                 hasher.Write(_bogTicks[v]);
                 hasher.Write(_blocked[v]);
                 hasher.Write(_escaping[v]);
+                hasher.Write(_reverse[v]);
+                hasher.Write(_reverseCap[v]);
+                hasher.Write(_hasFacing[v]);
+                hasher.Write(_facing[v]);
             }
         }
 
@@ -476,6 +551,10 @@ namespace Sim.Tactical.Vehicles
                 writer.WriteInt32(_bogTicks[v]);
                 writer.WriteInt32(_blocked[v]);
                 writer.WriteBool(_escaping[v]);
+                writer.WriteBool(_reverse[v]);
+                writer.WriteFix(_reverseCap[v]);
+                writer.WriteBool(_hasFacing[v]);
+                writer.WriteFix(_facing[v]);
             }
         }
 
@@ -499,7 +578,11 @@ namespace Sim.Tactical.Vehicles
                 _bogTicks[v] = reader.ReadInt32();
                 _blocked[v] = reader.ReadInt32();
                 _escaping[v] = reader.ReadBool();
-                bool bad = _yaw[v] <= -Fix.Pi || _yaw[v] > Fix.Pi || _speed[v] < Fix.Zero || _fuel[v] < Fix.Zero
+                _reverse[v] = reader.ReadBool();
+                _reverseCap[v] = reader.ReadFix();
+                _hasFacing[v] = reader.ReadBool();
+                _facing[v] = reader.ReadFix();
+                bool bad = _reverseCap[v] < Fix.Zero || _facing[v] <= -Fix.Pi || _facing[v] > Fix.Pi || _yaw[v] <= -Fix.Pi || _yaw[v] > Fix.Pi || _speed[v] < Fix.Zero || _fuel[v] < Fix.Zero
                     || _fuel[v] > _rules.FuelCapacityLitres(_damage.TypeOf(v)) || _bogTicks[v] < 0 || _blocked[v] < 0
                     || (_placed[v] && !_map.InBounds((int)Fix.Floor(_position[v].X), (int)Fix.Floor(_position[v].Y)));
                 if (bad)

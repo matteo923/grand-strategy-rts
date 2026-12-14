@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "vehicle_ai.schema.json",
+  "title": "IA subordonnée des véhicules (T-S5-08)",
+  "description": "Règles de VehicleAI. Menace = véhicule ennemi armé le plus proche dans threat_range_m. Obus : rapport r = pénétration de l'explosif / épaisseur effective de la face présentée par la cible ; passage à l'explosif si r ≥ high_explosive_above, retour au perforant si r ≤ armor_piercing_below, rien entre les deux (hystérésis), jamais avant min_hold_s. Orientation à l'arrêt : avant de la coque à angle_deg de la menace, réorientée au-delà de tolerance_deg. Un trajet à plus de back_limit_deg de la menace se fait en marche arrière, à reverse_speed_fraction de la vitesse tout terrain. Valeurs : certainty incertain (ADR-004).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["threat_range_m", "shell_choice", "facing", "back_limit_deg", "reverse_speed_fraction", "recoil_m", "retreat", "defilade", "unstick", "certainty", "sources"],
+  "properties": {
+    "threat_range_m": {"type": "number", "minimum": 10, "maximum": 5000, "description": "Portée de recherche de la menace, en m."},
+    "shell_choice": {"type": "object", "additionalProperties": false, "required": ["high_explosive_above", "armor_piercing_below", "min_hold_s"], "description": "Choix d'obus à hystérésis (armor_piercing_below < high_explosive_above, vérifié au chargement).", "properties": {
+      "high_explosive_above": {"type": "number", "minimum": 0.1, "maximum": 10, "description": "Rapport au-dessus duquel l'explosif est choisi."},
+      "armor_piercing_below": {"type": "number", "minimum": 0.1, "maximum": 10, "description": "Rapport au-dessous duquel le perforant est choisi."},
+      "min_hold_s": {"type": "number", "minimum": 0, "maximum": 60, "description": "Durée minimale entre deux changements, en s."}}},
+    "facing": {"type": "object", "additionalProperties": false, "required": ["angle_deg", "tolerance_deg"], "description": "Orientation du blindage frontal vers la menace.", "properties": {
+      "angle_deg": {"type": "number", "minimum": 20, "maximum": 30, "description": "Inclinaison de la coque par rapport à la menace, en degrés (roadmap : 20 à 30)."},
+      "tolerance_deg": {"type": "number", "minimum": 0.5, "maximum": 20, "description": "Écart toléré avant de réorienter, en degrés."}}},
+    "back_limit_deg": {"type": "number", "minimum": 90, "maximum": 180, "description": "Écart entre le trajet et la menace au-delà duquel le véhicule roule en marche arrière, en degrés."},
+    "reverse_speed_fraction": {"type": "number", "minimum": 0.05, "maximum": 1, "description": "Vitesse en marche arrière, fraction de la vitesse tout terrain."},
+    "recoil_m": {"type": "number", "minimum": 1, "maximum": 200, "description": "Recul sous le feu, en m, en marche arrière à l'opposé du tireur."},
+    "retreat": {"type": "object", "additionalProperties": false, "required": ["distance_m", "crew_out", "components_destroyed"], "description": "Repli du véhicule endommagé (canon hors d'usage, ou seuils atteints), une seule fois.", "properties": {
+      "distance_m": {"type": "number", "minimum": 10, "maximum": 2000, "description": "Distance du repli, à l'opposé de la menace, en m."},
+      "crew_out": {"type": "integer", "minimum": 1, "maximum": 16, "description": "Équipiers blessés ou tués qui déclenchent le repli."},
+      "components_destroyed": {"type": "integer", "minimum": 1, "maximum": 16, "description": "Composants détruits qui déclenchent le repli."}}},
+    "defilade": {"type": "object", "additionalProperties": false, "required": ["search_m", "step_m", "crest_m", "rise_m"], "description": "Position défilée : cellule dont une crête, entre crest_m.min et crest_m.max devant vers la menace, domine le sol de rise_m.min à rise_m.max.", "properties": {
+      "search_m": {"type": "number", "minimum": 1, "maximum": 100, "description": "Demi-côté du carré de recherche, en m."},
+      "step_m": {"type": "number", "minimum": 1, "maximum": 20, "description": "Pas de la recherche, en m."},
+      "crest_m": {"type": "object", "additionalProperties": false, "required": ["min", "max"], "description": "Distance de la crête, en m.", "properties": {
+        "min": {"type": "number", "minimum": 0, "maximum": 50, "description": "Au moins."},
+        "max": {"type": "number", "minimum": 0, "maximum": 50, "description": "Au plus."}}},
+      "rise_m": {"type": "object", "additionalProperties": false, "required": ["min", "max"], "description": "Hauteur de la crête au-dessus du sol de la cellule, en m.", "properties": {
+        "min": {"type": "number", "minimum": 0, "maximum": 10, "description": "Au moins."},
+        "max": {"type": "number", "minimum": 0, "maximum": 10, "description": "Au plus."}}}}},
+    "unstick": {"type": "object", "additionalProperties": false, "required": ["blocked_s", "reverse_m", "offset_m"], "description": "Dégagement d'un obstacle : marche arrière puis détour de côté, côté alterné à chaque essai.", "properties": {
+      "blocked_s": {"type": "number", "minimum": 0.05, "maximum": 30, "description": "Blocage avant de se dégager, en s."},
+      "reverse_m": {"type": "number", "minimum": 1, "maximum": 50, "description": "Recul, en m."},
+      "offset_m": {"type": "number", "minimum": 1, "maximum": 50, "description": "Décalage latéral du détour, en m."}}},
+    "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+    "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
+  }
+}
