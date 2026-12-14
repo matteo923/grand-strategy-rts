@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ballistics.schema.json",
+  "title": "Balistique et pénétration (T-S5-03)",
+  "description": "Règles de Ballistics.ResolveShot. Épaisseur effective T_eff = t / cos θ, cos θ = -d·n ; marge m = P(d) × U / (T_eff × K_mat), U tiré uniformément dans [roll.min, roll.max] ; face percée si m ≥ 1. Ricochet si l'angle d'impact dépasse ricochet_deg du type d'obus, sauf surcalibre (calibre ≥ overmatch_ratio × t). Explosif : P = calibre × high_explosive_mm_per_caliber_mm. Après pénétration : component_hits.min à component_hits.max composants le long de la trajectoire, et plancher(m × crew_hits.per_margin) équipiers (au moins 1, au plus crew_hits.max) de la partie percée. Valeurs : certainty incertain (ADR-004).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["materials", "ricochet_deg", "overmatch_ratio", "roll", "high_explosive_mm_per_caliber_mm", "component_hits", "crew_hits", "certainty", "sources"],
+  "properties": {
+    "materials": {
+      "type": "object", "additionalProperties": false, "required": ["rolled", "cast", "face_hardened"], "description": "K_mat par acier.",
+      "properties": {
+        "rolled": {"type": "number", "minimum": 0.1, "maximum": 10, "description": "Acier homogène laminé."},
+        "cast": {"type": "number", "minimum": 0.1, "maximum": 10, "description": "Acier moulé."},
+        "face_hardened": {"type": "number", "minimum": 0.1, "maximum": 10, "description": "Acier cémenté."}
+      }
+    },
+    "ricochet_deg": {
+      "type": "object", "additionalProperties": false, "required": ["armor_piercing", "hollow_charge", "high_explosive"], "description": "Angle d'impact (depuis la normale) au-delà duquel l'obus ricoche ; 90 : jamais.",
+      "properties": {
+        "armor_piercing": {"type": "number", "minimum": 0, "maximum": 90, "description": "Perforant, en degrés."},
+        "hollow_charge": {"type": "number", "minimum": 0, "maximum": 90, "description": "Charge creuse, en degrés."},
+        "high_explosive": {"type": "number", "minimum": 0, "maximum": 90, "description": "Explosif, en degrés."}
+      }
+    },
+    "overmatch_ratio": {"type": "number", "minimum": 1, "maximum": 100, "description": "Surcalibre : pas de ricochet si le calibre vaut au moins ce multiple de l'épaisseur."},
+    "roll": {
+      "type": "object", "additionalProperties": false, "required": ["min", "max"], "description": "Bornes du tirage uniforme U (min ≤ max, vérifié au chargement).",
+      "properties": {
+        "min": {"type": "number", "minimum": 0.1, "maximum": 10, "description": "Borne basse."},
+        "max": {"type": "number", "minimum": 0.1, "maximum": 10, "description": "Borne haute."}
+      }
+    },
+    "high_explosive_mm_per_caliber_mm": {"type": "number", "minimum": 0, "maximum": 10, "description": "Pénétration d'un explosif par mm de calibre, en mm."},
+    "component_hits": {
+      "type": "object", "additionalProperties": false, "required": ["min", "max"], "description": "Composants touchés après pénétration (tirage uniforme, min ≤ max).",
+      "properties": {
+        "min": {"type": "integer", "minimum": 0, "maximum": 16, "description": "Au moins."},
+        "max": {"type": "integer", "minimum": 0, "maximum": 16, "description": "Au plus."}
+      }
+    },
+    "crew_hits": {
+      "type": "object", "additionalProperties": false, "required": ["per_margin", "max"], "description": "Équipiers touchés par les éclats après pénétration.",
+      "properties": {
+        "per_margin": {"type": "number", "minimum": 0.01, "maximum": 16, "description": "Équipiers par unité de marge m."},
+        "max": {"type": "integer", "minimum": 1, "maximum": 16, "description": "Au plus."}
+      }
+    },
+    "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+    "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
+  }
+}

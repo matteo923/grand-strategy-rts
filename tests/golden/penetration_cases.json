@@ -1,0 +1,32 @@
+{
+  "description": "Cas de référence de Ballistics.Penetrate (T-S5-03). Obus jouets (pas des données de jeu), règles de data/base/vehicles/ballistics.json. Valeurs attendues calculées à la main hors C# : m = P(d) × U × cos θ / (t × K_mat), arrondi à 1e-4 ; comparées à 1e-3 près. margin null : face ouverte (t = 0), m infini.",
+  "shells": [
+    {"id": "shell.test.ap", "designation": "perforant jouet", "kind": "armor_piercing", "caliber_mm": 75,
+     "penetration": [{"range_m": 100, "mm": 120}, {"range_m": 500, "mm": 100}, {"range_m": 1000, "mm": 80}, {"range_m": 1500, "mm": 60}, {"range_m": 2000, "mm": 40}]},
+    {"id": "shell.test.hc", "designation": "charge creuse jouet", "kind": "hollow_charge", "caliber_mm": 75,
+     "penetration": [{"range_m": 100, "mm": 100}, {"range_m": 500, "mm": 100}, {"range_m": 1000, "mm": 100}, {"range_m": 1500, "mm": 100}, {"range_m": 2000, "mm": 100}]},
+    {"id": "shell.test.he", "designation": "explosif jouet", "kind": "high_explosive", "caliber_mm": 75}
+  ],
+  "cases": [
+    {"name": "face, perce net", "shell": "shell.test.ap", "range_m": 500, "angle_deg": 0, "thickness_mm": 50, "material": "rolled", "roll": 1, "outcome": "penetrated", "margin": 2.0},
+    {"name": "face, trop épais", "shell": "shell.test.ap", "range_m": 500, "angle_deg": 0, "thickness_mm": 120, "material": "rolled", "roll": 1, "outcome": "stopped", "margin": 0.8333},
+    {"name": "interpolation entre 500 et 1 000 m", "shell": "shell.test.ap", "range_m": 750, "angle_deg": 0, "thickness_mm": 60, "material": "rolled", "roll": 1, "outcome": "penetrated", "margin": 1.5},
+    {"name": "en deçà de la table : premier point", "shell": "shell.test.ap", "range_m": 50, "angle_deg": 0, "thickness_mm": 100, "material": "rolled", "roll": 1, "outcome": "penetrated", "margin": 1.2},
+    {"name": "au-delà de la table : dernier point", "shell": "shell.test.ap", "range_m": 3000, "angle_deg": 0, "thickness_mm": 30, "material": "rolled", "roll": 1, "outcome": "penetrated", "margin": 1.3333},
+    {"name": "60°, épaisseur effective doublée, perce", "shell": "shell.test.ap", "range_m": 500, "angle_deg": 60, "thickness_mm": 40, "material": "rolled", "roll": 1, "outcome": "penetrated", "margin": 1.25},
+    {"name": "60°, épaisseur effective doublée, arrêté", "shell": "shell.test.ap", "range_m": 500, "angle_deg": 60, "thickness_mm": 60, "material": "rolled", "roll": 1, "outcome": "stopped", "margin": 0.8333},
+    {"name": "71°, surcalibre (75 ≥ 3 × 20) : pas de ricochet", "shell": "shell.test.ap", "range_m": 500, "angle_deg": 71, "thickness_mm": 20, "material": "rolled", "roll": 1, "outcome": "penetrated", "margin": 1.6278},
+    {"name": "71°, perforant : ricochet malgré m ≥ 1", "shell": "shell.test.ap", "range_m": 500, "angle_deg": 71, "thickness_mm": 30, "material": "rolled", "roll": 1, "outcome": "ricochet", "margin": 1.0852},
+    {"name": "69°, sous le seuil de ricochet", "shell": "shell.test.ap", "range_m": 500, "angle_deg": 69, "thickness_mm": 30, "material": "rolled", "roll": 1, "outcome": "penetrated", "margin": 1.1946},
+    {"name": "charge creuse à 1 500 m et 71° : constante, pas de ricochet", "shell": "shell.test.hc", "range_m": 1500, "angle_deg": 71, "thickness_mm": 30, "material": "rolled", "roll": 1, "outcome": "penetrated", "margin": 1.0852},
+    {"name": "charge creuse à 73° : ricochet", "shell": "shell.test.hc", "range_m": 500, "angle_deg": 73, "thickness_mm": 30, "material": "rolled", "roll": 1, "outcome": "ricochet", "margin": 0.9746},
+    {"name": "explosif contre toit mince", "shell": "shell.test.he", "range_m": 500, "angle_deg": 0, "thickness_mm": 10, "material": "rolled", "roll": 1, "outcome": "penetrated", "margin": 1.5},
+    {"name": "explosif contre 20 mm", "shell": "shell.test.he", "range_m": 500, "angle_deg": 0, "thickness_mm": 20, "material": "rolled", "roll": 1, "outcome": "stopped", "margin": 0.75},
+    {"name": "explosif rasant : jamais de ricochet", "shell": "shell.test.he", "range_m": 500, "angle_deg": 85, "thickness_mm": 10, "material": "rolled", "roll": 1, "outcome": "stopped", "margin": 0.1307},
+    {"name": "acier moulé (K = 0,95)", "shell": "shell.test.ap", "range_m": 500, "angle_deg": 0, "thickness_mm": 100, "material": "cast", "roll": 1, "outcome": "penetrated", "margin": 1.0526},
+    {"name": "acier cémenté (K = 1,1)", "shell": "shell.test.ap", "range_m": 500, "angle_deg": 0, "thickness_mm": 95, "material": "face_hardened", "roll": 1, "outcome": "stopped", "margin": 0.9569},
+    {"name": "tirage bas (U = 0,9)", "shell": "shell.test.ap", "range_m": 500, "angle_deg": 0, "thickness_mm": 95, "material": "rolled", "roll": 0.9, "outcome": "stopped", "margin": 0.9474},
+    {"name": "tirage haut (U = 1,1)", "shell": "shell.test.ap", "range_m": 500, "angle_deg": 0, "thickness_mm": 95, "material": "rolled", "roll": 1.1, "outcome": "penetrated", "margin": 1.1579},
+    {"name": "face ouverte (t = 0) : toujours percée", "shell": "shell.test.ap", "range_m": 2000, "angle_deg": 80, "thickness_mm": 0, "material": "rolled", "roll": 0.9, "outcome": "penetrated", "margin": null}
+  ]
+}

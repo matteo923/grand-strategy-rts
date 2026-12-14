@@ -1,0 +1,16 @@
+{
+  "materials": {"rolled": 1.0, "cast": 0.95, "face_hardened": 1.1},
+  "ricochet_deg": {"armor_piercing": 70, "hollow_charge": 72, "high_explosive": 90},
+  "overmatch_ratio": 3,
+  "roll": {"min": 0.9, "max": 1.1},
+  "high_explosive_mm_per_caliber_mm": 0.2,
+  "component_hits": {"min": 1, "max": 3},
+  "crew_hits": {"per_margin": 1, "max": 3},
+  "certainty": "incertain",
+  "sources": [
+    "docs/design/roadmap.md (S5, formules de départ : K_mat 1,0 homogène, 0,95 moulé, 1,1 cémenté ; ricochet au-delà de 70° pour un perforant, 72° pour une charge creuse, sauf calibre au moins trois fois l'épaisseur ; U uniforme entre 0,9 et 1,1 ; 1 à 3 composants touchés après pénétration)",
+    "valeur de conception sans source (T-S5-03) : ricochet_deg.high_explosive = 90, un explosif ne ricoche jamais (la roadmap ne fixe un seuil que pour le perforant et la charge creuse)",
+    "valeur de conception sans source (T-S5-03) : high_explosive_mm_per_caliber_mm = 0,2 (75 mm d'explosif : 15 mm), roadmap S5 : « pénétration proportionnelle au calibre, utile contre toit et blindage mince »",
+    "valeur de conception sans source (T-S5-03) : crew_hits, équipiers touchés = plancher(m × per_margin), au moins 1, au plus max (roadmap S5 : plus m est grand, plus les éclats touchent d'équipiers)"
+  ]
+}
