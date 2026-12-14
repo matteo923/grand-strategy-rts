@@ -1,0 +1,29 @@
+{
+  "component_hit_points": {"engine": 100, "transmission": 100, "fuel_tank": 60, "ammo_rack": 60, "main_gun": 80, "tracks": 80, "wheels": 60, "radio": 30},
+  "hit_damage": {"min": 40, "max": 100},
+  "crew_kill_chance": 0.5,
+  "ammo_explosion_chance": {"protected": 0.2, "exposed": 0.5},
+  "ammo_stowage": [
+    {"vehicle": "vehicle.ger.panzer_iv_f2", "stowage": "exposed"},
+    {"vehicle": "vehicle.sov.t_70", "stowage": "exposed"},
+    {"vehicle": "vehicle.sov.m42_45mm", "stowage": "protected"},
+    {"vehicle": "vehicle.ger.sdkfz_222", "stowage": "exposed"}
+  ],
+  "fire_chance": 0.3,
+  "fire_burn_out_s": 60,
+  "abandon": {"out_of_action": 2, "key_roles": ["commander", "gunner"]},
+  "repair_s": {"engine": 90, "transmission": 90, "fuel_tank": 60, "ammo_rack": 60, "main_gun": 60, "tracks": 30, "wheels": 30, "radio": 30},
+  "repair_crew_min": 2,
+  "tow_max_distance_m": 10,
+  "capture": {"radius_m": 15, "time_s": 10},
+  "certainty": "incertain",
+  "sources": [
+    "docs/design/roadmap.md (S5, formules de départ et T-S5-04 : munition touchée qui explose avec 0,2 à 0,5 de probabilité selon le rangement, réservoir ou moteur qui prend feu avec 0,3 ; abandon quand deux membres sont hors de combat ou que le commandant ou le tireur est tué ; réparation en 30 à 90 s par une équipe ; remorquage ; véhicule abandonné capturé par l'ennemi)",
+    "valeur de conception sans source (T-S5-04) : component_hit_points et hit_damage, chaque composant touché perd un tirage uniforme entre min et max points de vie, détruit à 0",
+    "valeur de conception sans source (T-S5-04) : crew_kill_chance, un équipier touché par les éclats est tué avec cette probabilité, blessé (hors de combat) sinon",
+    "valeur de conception sans source (T-S5-04) : ammo_stowage, rangement « protected » (0,2) pour la pièce tractée, « exposed » (0,5) pour les autres ; véhicule absent de la liste : sans munitions explosives",
+    "valeur de conception sans source (T-S5-04) : fire_burn_out_s, un véhicule en feu est évacué aussitôt et devient une épave détruite au bout de ce délai",
+    "valeur de conception sans source (T-S5-04) : repair_s par composant entre les bornes 30 et 90 s de la roadmap ; repair_crew_min, équipiers valides nécessaires pour réparer sans équipe extérieure",
+    "valeur de conception sans source (T-S5-04) : tow_max_distance_m, distance au plus pour atteler ; capture, présence exclusive de troupes ennemies dans radius_m pendant time_s"
+  ]
+}

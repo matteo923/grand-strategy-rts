@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-14, sprint S5 ouvert (T-S5-01 et T-S5-02 fusionnés, T-S5-03 en PR)
+# HANDOFF : état au 2026-12-14, sprint S5 ouvert (T-S5-01 à T-S5-03 fusionnés, T-S5-04 en PR)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -858,9 +858,24 @@
     percée dès que P(d) × U_min dépasse T_eff × K, jamais sous P(d) × U_max), composants dans l'ordre de la trajectoire et
     1 à 3, face avant non percée sans dégât, même flux même résultat, zéro allocation.
   - Rien de visible en Play (règle 10) : fonction pure, pas encore appelée par la simulation (tir des véhicules : T-S5-06).
+- T-S5-04 Dégâts (branche `claude/t-s5-04-degats`, depuis `main` à `d295d72`, T-S5-03 fusionné en PR 47) :
+  - `Sim.Tactical.Vehicles.VehicleDamage` (tableaux de capacité fixe, 16 composants et postes au plus par véhicule) : type,
+    camp, `VehicleCondition` (équipé, abandonné, détruit), points de vie par composant, `CrewStatus` par poste (valide, blessé,
+    tué, sorti), incendie, explosion, réparation, attelage, capture. `ApplyShot` (après `ResolveShot` : dégâts de chaque
+    composant, explosion des munitions selon le rangement du véhicule, incendie du moteur ou du réservoir, mort ou blessure des
+    équipiers touchés, puis abandon), `IsImmobilized`, `CanFireMainGun`, `BeginRepair` (équipage ou équipe extérieure),
+    `Hitch`/`Unhitch`, `Step` (feu → épave, réparation, capture), `WriteHash`, `Save`/`Load`. Zéro allocation.
+  - `DamageRules` (`data/base/vehicles/damage.json` + schéma, durées en ticks), `VehicleCondition`, `CrewStatus`.
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/VehicleDamageTests.cs` (28 cas) : règles de la
+    roadmap (0,2 à 0,5, 0,3, 30 à 90 s, deux hors de combat, commandant ou tireur), refus des incohérences, perte entre min et
+    max, chenilles et canon détruits, fréquences d'explosion (0,5 exposé, 0,2 protégé) et d'incendie (0,3) sur 4 000 tirs,
+    explosion qui tue l'équipage, feu → évacuation puis épave, abandon selon la fonction tuée, réparation à la durée exacte,
+    refus sans équipe valide, attelage selon état et distance, capture par présence ennemie exclusive, de bout en bout
+    `ResolveShot` puis `ApplyShot` sur le T-70, snapshot, zéro allocation.
+  - Rien de visible en Play (règle 10) : pas encore de véhicule dans la boucle de simulation (mouvement T-S5-05, tir T-S5-06).
 ## En cours
-- T-S5-03 Balistique et pénétration sur `claude/t-s5-03-balistique`, PR à fusionner (T-S5-01 et T-S5-02 fusionnés : PR 45 et 46).
-  Suivant : T-S5-04 Dégâts.
+- T-S5-04 Dégâts sur `claude/t-s5-04-degats`, PR à fusionner (T-S5-01 à T-S5-03 fusionnés : PR 45 à 47).
+  Suivant : T-S5-05 Mouvement.
 - Sprint S4 clos : T-S4-01 à T-S4-09 dans `main` (PR 31 à 42) ; clôture sur `claude/cloture-s4` (PR à fusionner). Suivant : brief S5.
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
@@ -1374,6 +1389,21 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S5-04) **Chiffres de conception sans source** (`damage.json`, `incertain`) : points de vie par composant (30 à 100),
+  dégâts par impact 40 à 100, équipier touché tué une fois sur deux (blessé sinon ; un blessé touché meurt), feu → épave en 60 s,
+  réparation 30 s (chenilles, roues, radio) à 90 s (moteur, transmission), 2 valides pour réparer seul, attelage à 10 m,
+  capture en 10 s dans 15 m. Rangement « protégé » (0,2) pour le canon M-42, « exposé » (0,5) pour les chars et l'automitrailleuse.
+- (T-S5-04) **Abandon** : aussi quand plus aucun équipier n'est valide (camion à un seul homme) ; un véhicule en feu est évacué
+  aussitôt ; les valides sortent (`BailedOut`), les blessés restent à bord (tués si le véhicule brûle ou explose). Les sortis ne
+  deviennent pas encore des soldats : l'appelant les créera dans `Soldiers` (T-S5-06 ou T-S5-08, quand la boucle aura des véhicules).
+- (T-S5-04) **Explosion** : détruit le véhicule et arrête la résolution du tir ; aucun effet sur les voisins (pas de réaction en
+  chaîne, piège du sprint). Munitions d'un véhicule absent de `ammo_stowage` (camion, semi-chenillé) : jamais d'explosion.
+- (T-S5-04) **Réparation** : un composant détruit à la fois (le premier dans l'ordre de la définition), rendu à ses points de vie
+  pleins ; interrompue si le véhicule brûle, est détruit, ou, réparé par son équipage, est abandonné. Composants endommagés mais
+  non détruits : pas réparables. **Remorquage** : seul un véhicule immobilisé (dont la pièce tractée) est attelé ; le déplacement
+  attelé relève de T-S5-05. **Capture** : le véhicule change de camp et reste abandonné (le réarmer : hors périmètre).
+- (T-S5-04) **Taille** : ~1 280 lignes neuves (code 722, tests 473, données 87), au-delà des 800 ; découpage possible en deux PR
+  (code ; tests et données), gardé en une seule comme T-S5-01 et T-S5-02.
 - (T-S5-03) **Tir de flanc** : le critère « perce à chaque fois que P(d) dépasse l'épaisseur effective » est impossible à la
   lettre avec U ~ U(0,9 ; 1,1) ; lu comme « dès que P(d) × 0,9 dépasse T_eff × K_mat » (et jamais sous P(d) × 1,1).
   Alternative : supprimer le tirage U pour les tirs de flanc, ou centrer U sur 1 vers le haut.
@@ -1643,6 +1673,8 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
+- (T-S5-04) `VehicleDamage` sans appelant dans la simulation ; équipage sorti pas encore converti en soldats ; rien de visible ;
+  `tools/check` local incomplet (Python absent : `depot`, `test-determinisme.sh`, `perf.py` laissés à la CI).
 - (T-S5-03) `ResolveShot` sans appelant dans la simulation (tir des véhicules : T-S5-06) ; rien de visible ; `tools/check`
   local incomplet (Python absent de ce PC : étapes `depot`, `test-validate-data`, `perf.py` laissées à la CI).
 - (T-S5-02) Géométrie sans rendu (rien de visible) ; dimensions `incertain` et disposition interne de conception à relire ; grille non encore branchée dans la boucle de simulation (T-S5-06).
@@ -1889,9 +1921,9 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S5-04 Dégâts (points de vie des composants, équipage individualisé, incendie, explosion de munitions selon le rangement,
-abandon, réparation), sur les composants et équipiers rendus par `Ballistics.ResolveShot` (T-S5-03), après fusion de sa PR.
-Démo S5 : aucune encore (T-S5-01 à T-S5-03 sans rien de visible).
+T-S5-05 Mouvement (cinématique, braquage, carburant, embourbement), qui lira `VehicleDamage.IsImmobilized` et `TowerOf`,
+après fusion de la PR de T-S5-04.
+Démo S5 : aucune encore (T-S5-01 à T-S5-04 sans rien de visible).
 Démo S4 (< 3 min) : 1) `dotnet run --project tools/Headless -c Release -- simulate duel duel.open_vs_heavy_cover --runs 1000
 --threads 16` (attaquant battu ~97 %), puis `duel.lmg_vs_riflemen` (clouée en ~6,9 s) et `duel.equal_riflemen` (~71 s) ;
 2) Unity, menu « GSR > Démo jouable », Play : le camp ouest (bleu, à découvert) et le camp est (rouge, retranché) se tirent dessus ;

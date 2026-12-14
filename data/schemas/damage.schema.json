@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "damage.schema.json",
+  "title": "Dégâts des véhicules (T-S5-04)",
+  "description": "Règles de VehicleDamage. Composant touché après pénétration : perd un tirage uniforme entre hit_damage.min et hit_damage.max points de vie (component_hit_points par nature), détruit à 0 ; munitions touchées : explosion avec ammo_explosion_chance du rangement du véhicule (ammo_stowage) ; réservoir ou moteur touché : incendie avec fire_chance. Explosion : véhicule détruit, équipage tué. Incendie : équipage évacué, épave au bout de fire_burn_out_s. Équipier touché : tué avec crew_kill_chance, blessé sinon (hors de combat). Abandon : abandon.out_of_action équipiers hors de combat, ou un poste tenant une fonction de abandon.key_roles tué, ou tout l'équipage hors de combat. Réparation d'un composant détruit en repair_s (30 à 90 s) par l'équipage (au moins repair_crew_min valides) ou une équipe extérieure. Attelage à moins de tow_max_distance_m. Capture d'un véhicule abandonné : troupes d'un seul camp ennemi dans capture.radius_m pendant capture.time_s. Valeurs : certainty incertain (ADR-004).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["component_hit_points", "hit_damage", "crew_kill_chance", "ammo_explosion_chance", "ammo_stowage", "fire_chance", "fire_burn_out_s", "abandon", "repair_s", "repair_crew_min", "tow_max_distance_m", "capture", "certainty", "sources"],
+  "properties": {
+    "component_hit_points": {"type": "object", "additionalProperties": false, "required": ["engine", "transmission", "fuel_tank", "ammo_rack", "main_gun", "tracks", "wheels", "radio"], "properties": {"engine": {"type": "integer", "minimum": 1, "maximum": 10000}, "transmission": {"type": "integer", "minimum": 1, "maximum": 10000}, "fuel_tank": {"type": "integer", "minimum": 1, "maximum": 10000}, "ammo_rack": {"type": "integer", "minimum": 1, "maximum": 10000}, "main_gun": {"type": "integer", "minimum": 1, "maximum": 10000}, "tracks": {"type": "integer", "minimum": 1, "maximum": 10000}, "wheels": {"type": "integer", "minimum": 1, "maximum": 10000}, "radio": {"type": "integer", "minimum": 1, "maximum": 10000}}, "description": "Points de vie de chaque nature de composant."},
+    "hit_damage": {
+      "type": "object", "additionalProperties": false, "required": ["min", "max"], "description": "Points de vie perdus par un composant touché (tirage uniforme, min ≤ max vérifié au chargement).",
+      "properties": {
+        "min": {"type": "integer", "minimum": 0, "maximum": 10000, "description": "Au moins."},
+        "max": {"type": "integer", "minimum": 0, "maximum": 10000, "description": "Au plus."}
+      }
+    },
+    "crew_kill_chance": {"type": "number", "minimum": 0, "maximum": 1, "description": "Probabilité qu'un équipier touché soit tué (sinon blessé, hors de combat)."},
+    "ammo_explosion_chance": {
+      "type": "object", "additionalProperties": false, "required": ["protected", "exposed"], "description": "Probabilité d'explosion des munitions touchées, par rangement.",
+      "properties": {
+        "protected": {"type": "number", "minimum": 0, "maximum": 1, "description": "Rangement protégé."},
+        "exposed": {"type": "number", "minimum": 0, "maximum": 1, "description": "Rangement exposé."}
+      }
+    },
+    "ammo_stowage": {
+      "type": "array", "description": "Rangement des munitions par véhicule (un véhicule au plus une fois).",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["vehicle", "stowage"],
+        "properties": {
+          "vehicle": {"type": "string", "x-ref": "vehicle", "description": "Véhicule (data/base/vehicles/vehicles.json)."},
+          "stowage": {"enum": ["protected", "exposed"], "description": "Rangement."}
+        }
+      }
+    },
+    "fire_chance": {"type": "number", "minimum": 0, "maximum": 1, "description": "Probabilité d'incendie d'un réservoir ou d'un moteur touché."},
+    "fire_burn_out_s": {"type": "integer", "minimum": 1, "maximum": 3600, "description": "Délai entre l'incendie et l'épave, en s."},
+    "abandon": {
+      "type": "object", "additionalProperties": false, "required": ["out_of_action", "key_roles"], "description": "Règle d'abandon.",
+      "properties": {
+        "out_of_action": {"type": "integer", "minimum": 1, "maximum": 16, "description": "Équipiers hors de combat (blessés ou tués) qui déclenchent l'abandon."},
+        "key_roles": {"type": "array", "items": {"enum": ["commander", "gunner", "loader", "driver", "radio_operator", "crewman"]}, "description": "Fonctions dont la mort déclenche l'abandon."}
+      }
+    },
+    "repair_s": {"type": "object", "additionalProperties": false, "required": ["engine", "transmission", "fuel_tank", "ammo_rack", "main_gun", "tracks", "wheels", "radio"], "properties": {"engine": {"type": "integer", "minimum": 1, "maximum": 10000}, "transmission": {"type": "integer", "minimum": 1, "maximum": 10000}, "fuel_tank": {"type": "integer", "minimum": 1, "maximum": 10000}, "ammo_rack": {"type": "integer", "minimum": 1, "maximum": 10000}, "main_gun": {"type": "integer", "minimum": 1, "maximum": 10000}, "tracks": {"type": "integer", "minimum": 1, "maximum": 10000}, "wheels": {"type": "integer", "minimum": 1, "maximum": 10000}, "radio": {"type": "integer", "minimum": 1, "maximum": 10000}}, "description": "Durée de réparation d'un composant détruit, en s."},
+    "repair_crew_min": {"type": "integer", "minimum": 1, "maximum": 16, "description": "Équipiers valides nécessaires pour réparer sans équipe extérieure."},
+    "tow_max_distance_m": {"type": "number", "minimum": 0, "maximum": 100, "description": "Distance au plus entre les deux véhicules pour atteler, en m."},
+    "capture": {
+      "type": "object", "additionalProperties": false, "required": ["radius_m", "time_s"], "description": "Capture d'un véhicule abandonné.",
+      "properties": {
+        "radius_m": {"type": "number", "minimum": 0, "maximum": 1000, "description": "Rayon de présence, en m."},
+        "time_s": {"type": "integer", "minimum": 1, "maximum": 3600, "description": "Présence ennemie exclusive nécessaire, en s."}
+      }
+    },
+    "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+    "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
+  }
+}
