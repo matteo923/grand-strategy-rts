@@ -1,0 +1,19 @@
+{
+  "aim_time_s": {"training_0": 6, "training_100": 2},
+  "dispersion_mrad": {"training_0": 2.5, "training_100": 0.8},
+  "shell_change_s": 2,
+  "laid_tolerance_deg": 0.5,
+  "trace_beyond_m": 300,
+  "guns": [
+    {"vehicle": "vehicle.ger.panzer_iv_f2", "traverse_deg_s": 14, "arc_deg": 360, "elevation_deg": {"min": -8, "max": 20}, "reload_s": {"loader": 6, "no_loader": 12}, "muzzle_m": [3.0, 0, 2.2]},
+    {"vehicle": "vehicle.sov.t_70", "traverse_deg_s": 10, "arc_deg": 360, "elevation_deg": {"min": -6, "max": 20}, "reload_s": {"loader": 6, "no_loader": 9}, "muzzle_m": [2.0, 0, 1.75]},
+    {"vehicle": "vehicle.sov.m42_45mm", "traverse_deg_s": 10, "arc_deg": 60, "elevation_deg": {"min": -8, "max": 25}, "reload_s": {"loader": 4, "no_loader": 8}, "muzzle_m": [2.5, 0, 0.8]},
+    {"vehicle": "vehicle.ger.sdkfz_222", "traverse_deg_s": 20, "arc_deg": 360, "elevation_deg": {"min": -7, "max": 80}, "reload_s": {"loader": 0.5, "no_loader": 0.5}, "muzzle_m": [1.2, 0, 1.72]}
+  ],
+  "certainty": "incertain",
+  "sources": [
+    "docs/design/roadmap.md (S5, T-S5-06 : vitesses de rotation et limites d'élévation, temps de visée selon l'adresse du tireur, cadence selon le chargeur, changement d'obus en 2 s, dispersion croissante avec la distance)",
+    "docs/historical/vehicules.md (Tourelle et tir, T-S5-06 : rotation, arc, élévation et cadence par canon ; tout incertain)",
+    "valeur de conception sans source (T-S5-06) : aim_time_s (temps de visée à l'entraînement 0 et 100, interpolé), dispersion_mrad (demi-largeur de l'écart angulaire, horizontal et vertical, interpolée selon l'entraînement : l'écart en mètres croît avec la distance), laid_tolerance_deg (écart de pointage au-delà duquel la visée recommence), trace_beyond_m (prolongement du tir au-delà du point visé), muzzle_m (bouche du canon dans le repère de la tourelle ou de l'affût)"
+  ]
+}

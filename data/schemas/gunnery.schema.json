@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gunnery.schema.json",
+  "title": "Tourelle et tir des véhicules (T-S5-06)",
+  "description": "Règles de VehicleGunnery. Temps de visée = interpolation linéaire entre aim_time_s.training_0 et training_100 selon l'entraînement du tireur (0 à 100), compté tant que le canon reste pointé à laid_tolerance_deg près. Dispersion : écart angulaire uniforme dans ±dispersion_mrad (interpolée de même), horizontal et vertical, d'où un écart en mètres proportionnel à la distance. Changement d'obus : shell_change_s. Par canon : rotation traverse_deg_s, arc de pointage arc_deg (360 : tourelle complète ; sinon ±arc/2 autour de l'axe de l'affût), élévation entre elevation_deg.min et max, rechargement reload_s.loader avec un chargeur valide qui n'est pas aussi tireur, reload_s.no_loader sinon. Valeurs : certainty incertain (ADR-004).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["aim_time_s", "dispersion_mrad", "shell_change_s", "laid_tolerance_deg", "trace_beyond_m", "guns", "certainty", "sources"],
+  "properties": {
+    "aim_time_s": {"type": "object", "additionalProperties": false, "required": ["training_0", "training_100"], "description": "Temps de visée selon l'entraînement du tireur, en s (training_100 au plus training_0).", "properties": {
+      "training_0": {"type": "number", "minimum": 0, "maximum": 60, "description": "Tireur sans entraînement."},
+      "training_100": {"type": "number", "minimum": 0, "maximum": 60, "description": "Tireur à l'entraînement maximal."}}},
+    "dispersion_mrad": {"type": "object", "additionalProperties": false, "required": ["training_0", "training_100"], "description": "Demi-largeur de l'écart angulaire, en milliradians (training_100 au plus training_0).", "properties": {
+      "training_0": {"type": "number", "minimum": 0, "maximum": 100, "description": "Tireur sans entraînement."},
+      "training_100": {"type": "number", "minimum": 0, "maximum": 100, "description": "Tireur à l'entraînement maximal."}}},
+    "shell_change_s": {"type": "number", "minimum": 0, "maximum": 60, "description": "Durée d'un changement d'obus, en s."},
+    "laid_tolerance_deg": {"type": "number", "minimum": 0.01, "maximum": 10, "description": "Écart de pointage (azimut) au-delà duquel la visée recommence, en degrés."},
+    "trace_beyond_m": {"type": "number", "minimum": 0, "maximum": 5000, "description": "Prolongement du tir au-delà du point visé, en m."},
+    "guns": {"type": "array", "description": "Un élément par véhicule portant un canon (chacun une fois, vérifié au chargement).", "items": {"type": "object", "additionalProperties": false, "required": ["vehicle", "traverse_deg_s", "arc_deg", "elevation_deg", "reload_s", "muzzle_m"], "description": "Canon principal.", "properties": {
+      "vehicle": {"type": "string", "x-ref": "vehicle", "description": "Véhicule."},
+      "traverse_deg_s": {"type": "number", "minimum": 0.1, "maximum": 360, "description": "Vitesse de rotation de la tourelle ou du canon sur son affût, en °/s."},
+      "arc_deg": {"type": "number", "minimum": 0, "maximum": 360, "description": "Arc de pointage en azimut, en degrés (360 : tourelle complète)."},
+      "elevation_deg": {"type": "object", "additionalProperties": false, "required": ["min", "max"], "description": "Limites d'élévation, en degrés.", "properties": {
+        "min": {"type": "number", "minimum": -90, "maximum": 90, "description": "Dépression maximale (négative)."},
+        "max": {"type": "number", "minimum": -90, "maximum": 90, "description": "Élévation maximale."}}},
+      "reload_s": {"type": "object", "additionalProperties": false, "required": ["loader", "no_loader"], "description": "Durée de rechargement, en s.", "properties": {
+        "loader": {"type": "number", "minimum": 0.05, "maximum": 120, "description": "Avec un chargeur valide qui n'est pas aussi tireur."},
+        "no_loader": {"type": "number", "minimum": 0.05, "maximum": 120, "description": "Sans chargeur dédié (au moins loader)."}}},
+      "muzzle_m": {"type": "array", "minItems": 3, "description": "Bouche du canon pointé droit devant : x vers l'avant, y à gauche depuis le centre de la tourelle (ou du véhicule sans tourelle), z au-dessus du sol, en m. Trois composantes exactement (vérifié au chargement).", "items": {"type": "number", "minimum": -20, "maximum": 20, "description": "Coordonnée, en m."}}}}},
+    "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+    "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
+  }
+}
