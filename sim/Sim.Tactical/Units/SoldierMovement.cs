@@ -54,6 +54,9 @@ namespace Sim.Tactical.Units
         private readonly FVec2[] _push;
         private readonly Fix[] _speedLimit;
         private readonly int[] _blocked;
+        private readonly bool[] _direct;
+        private readonly FVec2[] _directMove;
+        private readonly Gait[] _directGait;
 
         /// <param name="denseWoods">Masque des bois denses (non nul : bois), une valeur par cellule, ou vide.</param>
         public SoldierMovement(Soldiers soldiers, TacticalMap map, DerivedLayers layers, ReadOnlySpan<byte> denseWoods,
@@ -92,7 +95,28 @@ namespace Sim.Tactical.Units
             _speedLimit = new Fix[capacity];
             _speedLimit.AsSpan().Fill(Fix.MaxValue);
             _blocked = new int[capacity];
+            _direct = new bool[capacity];
+            _directMove = new FVec2[capacity];
+            _directGait = new Gait[capacity];
         }
+
+        /// <summary>
+        /// Déplacement direct (T-S6-01, contrôle du joueur) : à chaque <see cref="Step"/>, le soldat avance de
+        /// <paramref name="move"/> (longueur au plus 1) × son pas à l'allure <paramref name="gait"/>, sans plafond de formation,
+        /// sans toucher à sa destination ni à son orientation (le lacet du joueur). État dérivé, reposé à chaque tick par
+        /// <see cref="DirectControl.Push"/> : ni hash ni snapshot.
+        /// </summary>
+        public void SetDirect(int soldier, FVec2 move, Gait gait)
+        {
+            _direct[Check(soldier)] = true;
+            _directMove[soldier] = move;
+            _directGait[soldier] = gait;
+        }
+
+        public void ClearDirect(int soldier) => _direct[Check(soldier)] = false;
+
+        /// <summary>Vrai si le soldat est en déplacement direct (contrôlé par un joueur).</summary>
+        public bool IsDirect(int soldier) => _direct[Check(soldier)];
 
         /// <summary>
         /// Plafond de vitesse du soldat, en m par tick (T-S3-04 : chef d'une formation réglé sur le plus lent, 0 = il attend) ;
@@ -166,6 +190,11 @@ namespace Sim.Tactical.Units
                 }
                 velocities[i] = FVec2.Zero;
                 FVec2 position = positions[i];
+                if (_direct[i])
+                {
+                    StepDirect(i, position, state, positions, velocities);
+                    continue;
+                }
                 if (!_hasDestination[i] || !InMap(position) || state == SoldierState.Wounded)
                 {
                     _blocked[i] = 0;
@@ -206,6 +235,30 @@ namespace Sim.Tactical.Units
                 }
             }
             Separate(count, positions, velocities);
+        }
+
+        /// <summary>Pas direct (T-S6-01) : vecteur × pas de l'allure, refusé devant une cellule infranchissable ; destination gardée.</summary>
+        private void StepDirect(int i, FVec2 position, SoldierState state, Span<FVec2> positions, Span<FVec2> velocities)
+        {
+            _blocked[i] = 0;
+            bool movable = state == SoldierState.Idle || state == SoldierState.Moving;
+            FVec2 next = position;
+            if (InMap(position) && state != SoldierState.Wounded && _directMove[i] != FVec2.Zero)
+            {
+                Fix step = _rules.BaseSpeed(_soldiers.PostureOf(i), _directGait[i]) * Multiplier(position, _soldiers.RoleOf(i))
+                    / (Fix)TicksPerSecond;
+                FVec2 candidate = position + (_directMove[i] * step);
+                if (Passable(candidate))
+                {
+                    next = candidate;
+                }
+            }
+            positions[i] = next;
+            velocities[i] = next - position;
+            if (movable)
+            {
+                _soldiers.SetState(i, next != position ? SoldierState.Moving : SoldierState.Idle);
+            }
         }
 
         /// <summary>Écrit destinations et allures des <see cref="Soldiers.Count"/> soldats dans le hash.</summary>

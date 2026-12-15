@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-15, sprint S5 clos (T-S5-01 à T-S5-10 fusionnés, PR 45 à 55 ; clôture en PR)
+# HANDOFF : état au 2026-12-15, sprint S6 ouvert (brief et T-S6-01 en PR) ; S5 clos (PR 45 à 56)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -991,7 +991,35 @@
     vehicle-duel` sur 1 000 duels et `VehicleDuelBenchTests.Sprint_` avec `DUELS=1000` ; flanc par `ResolveShot`, par la jauge et au
     tirage nominal ; 40 véhicules en Release), l'objectif, la capture CI. **Vert** (~1 min sur 16 fils). Sans Python.
   - Démo (< 3 min) : voir « Prochain ticket recommandé ».
+- Brief S6 `docs/sprints/S6.md` (copie conforme de la roadmap, héritage de S5, défauts pris, statut des tickets).
+- T-S6-01 Contrôle direct côté simulation (branche `claude/t-s6-01-controle-direct`, depuis `main` à `d8168d0`, clôture S5 fusionnée en PR 56) :
+  - `Sim.Tactical.Units.DirectInput` (commande 11, une par tick à 20 Hz, tout en entiers : axes au 1/1 024 dans le repère de la carte,
+    lacet et site en 1/65 536 de tour, boutons `DirectButtons` tir, visée, rechargement, course, posture voulue ; `TryParse` refuse
+    toute valeur hors bornes ; `WrapYaw`, `ClampPitch`, `AngleToRadians`). La caméra quantifie avant d'envoyer (piège du sprint).
+  - `DirectControl` (commandes 9 prendre, 10 relâcher) : un soldat par joueur (prendre un autre relâche le premier, celui d'un autre
+    joueur est refusé), entrée collante jusqu'à la suivante, posture appliquée à son changement seulement, soldat mort relâché au
+    début du tick suivant ; hash et snapshot des soldats tenus seulement (rien de tenu : hash inchangé, références de perf intactes).
+  - `DirectControlRules` (`data/base/units/direct_control.json` + schéma, `incertain`) : cône de visée de 5°.
+  - Retrait de l'IA : `SoldierMovement.SetDirect` (pas direct à la vitesse de la posture et de l'allure, sans plafond de formation,
+    état dérivé) ; `SoldierOrders` gèle les ordres du soldat tenu et `Resume` les reprend au relâchement (déplacement, repli,
+    garnison) ; `FireControl.Direct` : cible = ennemi possible en ligne de vue le plus proche de l'axe dans le cône (mode de tir
+    ignoré), tir gâchette tenue seulement, rechargement sur demande, ni grenade automatique ni orientation vers la cible ;
+    `Morale.Direct` : en visée, ni cloué ni sous le feu ne couchent le soldat ; hors visée, il garde ces réflexes.
+  - `InfantrySimulation(…, directControl)` : contrôle direct en tête de tick ; `SnapshotVersion` 11 (sans migration, comme les
+    versions précédentes : `Load` refuse toute autre version).
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/DirectControlTests.cs` (12) : règles et refus, aller-retour
+    de la commande et angles quantifiés, déplacement dans le tick même de l'entrée (latence) puis reprise de l'ordre au relâchement,
+    course et posture, tir seulement gâchette tenue et dans le cône (cible hors cône jamais visée, tir à volonté repris au relâchement),
+    rechargement, réflexe couché sauf en visée (sous le feu et cloué), un soldat par joueur, mort sans plantage (escouade qui garde ses
+    ordres), replay d'une session avec contrôle identique bit à bit (`SimRunner.Verify`), snapshot pendant le contrôle, hash inchangé
+    sans contrôle, zéro allocation par tick.
+  - Démo jouable (règle 10) : `unity/Assets/Game.Presentation/Infantry/SoldierDemoView.Direct.cs` : F11 prend le premier soldat
+    sélectionné (WASD relatifs au lacet, souris, Maj, clics, R, C, X), caméra RTS suspendue et caméra de dos grossière ; F11 relâche ;
+    à la mort, la caméra RTS revient et l'escouade est sélectionnée. Compilée hors Unity (`UnityEngine.Modules`), pas lancée en Play ici.
+  - Mesures : validate-data, formatage, build `-warnaserror`, 986 tests unitaires et 23 de propriétés verts (4 min 56 en Debug),
+    `determinisme.sh` joué ; étapes qui exigent Python (`depot`, `test-headless`, `test-determinisme`, `perf.py`) laissées à la CI.
 ## En cours
+- Sprint S6 ouvert : brief et T-S6-01 sur `claude/t-s6-01-controle-direct` (PR à fusionner). Suivant : T-S6-02.
 - Sprint S5 clos : T-S5-01 à T-S5-10 dans `main` (PR 45 à 55) ; clôture sur `claude/cloture-s5` (PR à fusionner). Suivant : brief S6.
 - Sprint S4 clos : T-S4-01 à T-S4-09 dans `main` (PR 31 à 42) ; clôture sur `claude/cloture-s4` (PR à fusionner). Suivant : brief S5.
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
@@ -1506,6 +1534,13 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S6-01) **Lecture de la spec** : 1) un soldat par joueur ; prendre un autre soldat relâche le premier (bascule soldat → tireur de
+  char de la démo S6), un soldat tenu par un autre joueur est refusé ; 2) tir direct = ennemi possible le plus proche de l'axe de
+  visée dans un cône de 5° (valeur de conception), règles de touche de l'IA, une nouvelle cible coûte la visée habituelle (pas de
+  balistique libre) ; 3) « en train de viser » = bouton de visée tenu ; en visée, même cloué, le soldat ne se couche pas ; 4) posture
+  appliquée à son changement (un réflexe n'est pas annulé sans geste) ; 5) le site est transporté mais l'infanterie ne s'en sert pas
+  (tireur de char : T-S6-03) ; véhicules non contrôlables en T-S6-01 ; 6) panique pendant le contrôle : l'ordre de repli est posé et
+  repris au relâchement, le joueur garde la main ; 7) taille : ~860 lignes neuves hors tests (6 fichiers de code modifiés).
 - (Clôture S5) **À trancher en priorité** (la clôture n'en tranche aucune) : 1) tir de flanc (T-S5-03) : garder la lecture
   « P(d) × U_min > T_eff × K » ou supprimer U sur les flancs ; la clôture vérifie aussi la lettre au tirage nominal U = 1 (vert) ;
   2) Panzer IV contre M-42 ≈ 50 / 50 (T-S5-10) et, dans l'objectif, le Panzer IV seul face au T-70 et au M-42 ne reste debout que
@@ -2168,8 +2203,12 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-Brief du sprint S6 (« Contrôle direct, caméras et interface tactique ») après fusion de la clôture S5, puis T-S6-01. Avant :
-trancher les « Décisions à valider » de S5 (tir de flanc, équilibre Panzer IV / M-42, relecture de `docs/historical/vehicules.md`).
+T-S6-02 Caméra à la troisième personne (après fusion de T-S6-01) : remplacer la caméra de dos grossière de la démo F11, réticule
+du cône de visée (`DirectControlRules`) ; ramener la caméra RTS sur l'escouade à la mort (la démo ne fait que la sélectionner).
+Trancher aussi les « Décisions à valider » de T-S6-01 et, toujours ouvertes, celles de S5.
+Démo T-S6-01 (< 3 min) : Unity, menu « GSR > Démo jouable », Play ; clic gauche sur une escouade bleue, F11 : la caméra passe
+derrière son chef ; WASD et la souris le déplacent pendant que l'escouade reste en formation ; clic droit (visée) + clic gauche
+vers l'est : il tire sur l'ennemi dans l'axe ; sans visée, sous le feu, il se couche ; F11 : caméra RTS, il reprend son ordre.
 Démo S5 (< 3 min) : 1) `tools/test-sprint-s5.sh` (quatre critères et objectif, ~1 min) ; 2) Unity, menu « GSR > Démo jouable
 (carte, soldats, caméra) », Play, caméra vers le nord ; 3) F9 : faces colorées par épaisseur, survol d'une face : jauge de
 pénétration depuis le canon ennemi le plus proche ; 4) F10 : duel Panzer IV contre T-70 à 500 m (traits jaunes, rouges si percé,

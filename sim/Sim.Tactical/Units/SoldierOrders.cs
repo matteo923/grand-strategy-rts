@@ -218,6 +218,30 @@ namespace Sim.Tactical.Units
             return grouped;
         }
 
+        /// <summary>
+        /// Reprise des ordres au relâchement du contrôle direct (T-S6-01) : déplacement ou repli repris vers son point, garnison
+        /// reprise vers son emplacement ; le suivi reprend seul au prochain <see cref="Step"/>. Sans ordre : le soldat reste là.
+        /// </summary>
+        public void Resume(int soldier)
+        {
+            if (_soldiers.IsDead(Check(soldier)))
+            {
+                return;
+            }
+            OrderKind kind = _current[soldier];
+            if (IsMove(kind))
+            {
+                Execute(soldier, kind, _point[soldier], -1, go: true);
+            }
+            else if (_spot[soldier] >= 0 && (kind == OrderKind.Garrison || _garrisoned[soldier]))
+            {
+                _current[soldier] = OrderKind.Garrison;
+                _garrisoned[soldier] = false;
+                _soldiers.SetPosture(soldier, Posture.Standing);
+                Go(soldier, _point[soldier], Gait.Run);
+            }
+        }
+
         /// <summary>Un tick : fin des ordres, suivi, ordre suivant de la file, par indice croissant.</summary>
         public void Step()
         {
@@ -228,6 +252,10 @@ namespace Sim.Tactical.Units
                     _queued[i] = 0;
                     Leave(i);
                     continue;
+                }
+                if (_movement.IsDirect(i))
+                {
+                    continue; // contrôlé par un joueur (T-S6-01) : ordres gelés jusqu'à Resume
                 }
                 switch (_current[i])
                 {

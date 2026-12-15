@@ -86,6 +86,12 @@ namespace Sim.Tactical.Combat
 
         public MoraleRules Rules { get; }
 
+        /// <summary>
+        /// Contrôle direct (T-S6-01), posé par <see cref="FireControl.Direct"/>, ou null : un soldat contrôlé en train de viser ne
+        /// se couche ni sous le feu ni cloué ; hors visée, il garde ces réflexes.
+        /// </summary>
+        public DirectControl Direct { get; set; }
+
         public Fix SuppressionOf(int soldier) => _suppression[Check(soldier)];
 
         /// <summary>État de suppression au dernier pas.</summary>
@@ -375,6 +381,10 @@ namespace Sim.Tactical.Combat
             if (level == SuppressionLevel.Panicked && previous != SuppressionLevel.Panicked && q < _morale.Length)
             {
                 Retreat(i, q, tick);
+            }
+            else if (Direct != null && Direct.IsAiming(i))
+            {
+                // contrôlé et en visée (T-S6-01) : ni cloué ni sous le feu ne le couchent
             }
             else if (level == SuppressionLevel.Pinned && _soldiers.PostureOf(i) != Posture.Prone)
             {

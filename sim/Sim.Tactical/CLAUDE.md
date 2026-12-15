@@ -65,8 +65,8 @@ Règles générales : [CLAUDE.md racine](../../CLAUDE.md) ; architecture : chapi
   5 Garrison ; 6 Retreat ; 7 Follow ; 2 = formation ; 8 = mode de tir) + drapeau `QueuedFlag` (Maj). Ordre courant et file de capacité fixe
   par soldat ; garnison = emplacements le long des murs des maisons du générateur (rectangles `GeneratedMap.Houses`).
   Valeurs de `OrderKind` stables.
-- Ordre des systèmes par tick (à compléter à chaque système) :
-  0) `SoldierOrders.Accept` puis regroupement des déplacements immédiats, `SoldierOrders.Step` (fin des ordres, suivi,
+- Contrôle direct (`Units/DirectControl`, `DirectInput`, `DirectButtons`, `DirectControlRules`, T-S6-01) : commandes 9 prendre, 10 relâcher, 11 entrée (`units/direct_control.json` : cône de visée) ; un soldat par joueur, entrée collante, relâché à la mort ; retrait de l'IA par état dérivé : `SoldierMovement.SetDirect` (ni hash ni snapshot, reposé par `DirectControl.Push`), `SoldierOrders` gèle puis `Resume`, `FireControl.Direct` (cible dans le cône, tir gâchette tenue, rechargement sur demande), `Morale.Direct` (réflexes couchés suspendus en visée) ; hash : soldats tenus seulement (rien de tenu = hash inchangé).
+- Ordre des systèmes par tick (à compléter à chaque système) : −1) contrôle direct (si règles) : `DirectControl.ReleaseDead`, commandes 9 à 11 (relâché : `SoldierOrders.Resume`), `Push` ; 0) `SoldierOrders.Accept` puis regroupement des déplacements immédiats, `SoldierOrders.Step` (fin des ordres, suivi,
   ordre suivant de la file, par indice croissant) ;
   1) `Navigator.Step` (si la simulation a des règles de navigation) : file de requêtes sous budget, puis suivi des
   chemins par indice croissant ;

@@ -93,6 +93,7 @@ namespace Game.Presentation.Infantry
             {
                 return;
             }
+            bool direct = HandleDirect(); // T-S6-01 : entrée du tick à venir, avant de jouer les ticks
             int ticks = _clock.Advance(Time.deltaTime);
             for (int t = 0; t < ticks; t++)
             {
@@ -101,12 +102,16 @@ namespace Game.Presentation.Infantry
             }
             Animate(Time.deltaTime);
             RefreshUnits(Camera.main);
-            HandleSelection();
-            HandleGroupsAndFormations();
-            HandleOrders();
-            HandleOrderKeys();
-            HandleFireModeKeys();
-            UpdatePreview(Camera.main);
+            if (!direct)
+            {
+                HandleSelection();
+                HandleGroupsAndFormations();
+                HandleOrders();
+                HandleOrderKeys();
+                HandleFireModeKeys();
+                UpdatePreview(Camera.main);
+            }
+            FollowControlled();
             Draw((float)_clock.Alpha);
         }
 
@@ -162,7 +167,9 @@ namespace Game.Presentation.Infantry
             _cover = new CoverPoints(combat, _map.Width, _map.Height, scene.Props.Count + setup.Total, scene.Props);
             _cover.AddProps();
             _sim = new InfantrySimulation(_map, scene.Layers, terrain.Generated.Woods, rules, setup.Total + setup.Squads, navigation,
-                formations, orders, _houses, visibility, combat, weapons, CombatSeed, _cover, morale, wounds);
+                formations, orders, _houses, visibility, combat, weapons, CombatSeed, _cover, morale, wounds,
+                DirectControlRules.Load(reader, File.ReadAllText(Path.Combine(data, "base", "units", "direct_control.json")),
+                    "direct_control.json")); // T-S6-01 : F11
             setup.Spawn(_sim, _map.Width / 2, _map.Height / 2, setup.SideGap);
             setup.Entrench(_sim, _cover);
             setup.DeployMedics(_sim); // après Entrench : pas de pli pour les médecins

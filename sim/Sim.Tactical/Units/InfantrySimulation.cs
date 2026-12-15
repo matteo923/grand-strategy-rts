@@ -39,7 +39,7 @@ namespace Sim.Tactical.Units
     public sealed class InfantrySimulation : ISimulation
     {
         /// <summary>Version du snapshot de cette simulation (distincte de <see cref="SnapshotWriter.FormatVersion"/>).</summary>
-        public const int SnapshotVersion = 10;
+        public const int SnapshotVersion = 11;
 
         /// <summary>Camps de la visibilité : deux adversaires (structure, pas une valeur de jeu).</summary>
         public const int SideCount = 2;
@@ -64,6 +64,7 @@ namespace Sim.Tactical.Units
         private readonly CoverPoints _cover;
         private readonly MoraleRules _moraleRules;
         private readonly WoundRules _woundRules;
+        private readonly DirectControlRules _directRules;
         private readonly ulong _seed;
         private PathFinder _preview; // aperçu du trajet (T-S3-06) : hors état, ni hash ni snapshot
 
@@ -73,7 +74,7 @@ namespace Sim.Tactical.Units
             int capacity, NavigationRules navigation = null, FormationRules formations = null, OrderRules orders = null,
             ReadOnlySpan<int> houses = default, VisibilityRules visibility = null, CombatRules combat = null,
             DataRegistry<WeaponDefinition> weapons = null, ulong seed = 0, CoverPoints cover = null, MoraleRules morale = null,
-            WoundRules wounds = null)
+            WoundRules wounds = null, DirectControlRules directControl = null)
         {
             _map = map ?? throw new ArgumentNullException(nameof(map));
             _layers = layers ?? throw new ArgumentNullException(nameof(layers));
@@ -129,7 +130,19 @@ namespace Sim.Tactical.Units
                 }
                 Fire = new FireControl(Soldiers, Movement, Visibility, combat, weapons, seed, cover, morale, Orders, wounds);
             }
+            _directRules = directControl;
+            if (directControl != null)
+            {
+                Direct = new DirectControl(Soldiers, directControl);
+                if (Fire != null)
+                {
+                    Fire.Direct = Direct;
+                }
+            }
         }
+
+        /// <summary>Contrôle direct des soldats par les joueurs (T-S6-01), ou null sans ses règles.</summary>
+        public DirectControl Direct { get; private set; }
 
         public Soldiers Soldiers { get; private set; }
 
@@ -186,6 +199,20 @@ namespace Sim.Tactical.Units
 
         public void Tick(ReadOnlySpan<Command> commands)
         {
+            if (Direct != null)
+            {
+                Direct.ReleaseDead();
+                for (int c = 0; c < commands.Length; c++)
+                {
+                    int released = Direct.Apply(commands[c]);
+                    if (released >= 0)
+                    {
+                        Movement.ClearDirect(released);
+                        Orders?.Resume(released);
+                    }
+                }
+                Direct.Push(Movement);
+            }
             for (int c = 0; Fire != null && c < commands.Length; c++)
             {
                 Fire.Apply(commands[c]);
@@ -236,6 +263,7 @@ namespace Sim.Tactical.Units
             Visibility?.WriteHash(_hasher);
             Fire?.WriteHash(_hasher);
             _cover?.WriteHash(_hasher);
+            Direct?.WriteHash(_hasher); // rien de contrôlé : rien d'écrit (hash des parties sans contrôle inchangé)
             return _hasher.Digest();
         }
 
@@ -255,6 +283,8 @@ namespace Sim.Tactical.Units
             Visibility?.Save(writer);
             writer.WriteBool(Fire != null);
             Fire?.Save(writer);
+            writer.WriteBool(Direct != null);
+            Direct?.Save(writer);
             writer.Complete();
         }
 
@@ -324,6 +354,21 @@ namespace Sim.Tactical.Units
                     _woundRules);
                 fire.Load(reader);
             }
+            if (reader.ReadBool() != (Direct != null))
+            {
+                throw new InvalidDataException("infanterie : contrôle direct présent d'un seul côté du snapshot");
+            }
+            DirectControl direct = null;
+            if (Direct != null)
+            {
+                direct = new DirectControl(soldiers, _directRules);
+                direct.Load(reader);
+                if (fire != null)
+                {
+                    fire.Direct = direct;
+                }
+                direct.Push(movement); // état dérivé du mouvement, reposé tout de suite
+            }
             reader.ReadEnd();
             Soldiers = soldiers;
             Movement = movement;
@@ -332,6 +377,7 @@ namespace Sim.Tactical.Units
             Orders = orders;
             Visibility = visibility;
             Fire = fire;
+            Direct = direct;
             CurrentTick = tick;
         }
 
