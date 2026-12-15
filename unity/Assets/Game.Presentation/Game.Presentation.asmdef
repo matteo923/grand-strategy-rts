@@ -5,6 +5,7 @@
     "Core.Data",
     "Core.Math",
     "Core.Sim",
+    "Game.Presentation.Cameras",
     "Sim.Tactical"
   ],
   "includePlatforms": [],

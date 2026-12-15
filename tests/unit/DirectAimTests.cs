@@ -10,6 +10,7 @@ using Core.Sim;
 using NUnit.Framework;
 using Sim.Tactical.Combat;
 using Sim.Tactical.Map;
+using Sim.Tactical.Props;
 using Sim.Tactical.Units;
 
 namespace Tests.Unit
