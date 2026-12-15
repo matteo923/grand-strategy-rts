@@ -1019,7 +1019,7 @@
   - Mesures : validate-data, formatage, build `-warnaserror`, 986 tests unitaires et 23 de propriétés verts (4 min 56 en Debug),
     `determinisme.sh` joué ; étapes qui exigent Python (`depot`, `test-headless`, `test-determinisme`, `perf.py`) laissées à la CI.
 ## En cours
-- Sprint S6 ouvert : brief et T-S6-01 sur `claude/t-s6-01-controle-direct` (PR à fusionner). Suivant : T-S6-02.
+- Sprint S6 ouvert : brief et T-S6-01 sur `claude/t-s6-01-controle-direct` (PR 57, à fusionner). Suivant : T-S6-02.
 - Sprint S5 clos : T-S5-01 à T-S5-10 dans `main` (PR 45 à 55) ; clôture sur `claude/cloture-s5` (PR à fusionner). Suivant : brief S6.
 - Sprint S4 clos : T-S4-01 à T-S4-09 dans `main` (PR 31 à 42) ; clôture sur `claude/cloture-s4` (PR à fusionner). Suivant : brief S5.
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
