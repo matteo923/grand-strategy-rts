@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "direct_control.schema.json",
+  "title": "Contrôle direct d'un soldat (T-S6-01)",
+  "description": "Demi-angle du cône autour de l'axe de visée du joueur dans lequel le tir direct choisit sa cible (l'ennemi possible le plus proche de l'axe). Valeur de conception : certainty incertain (ADR-004).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["aim_cone_deg", "certainty", "sources"],
+  "properties": {
+    "aim_cone_deg": {"type": "number", "minimum": 0.5, "maximum": 45, "description": "Demi-angle du cône de visée, en degrés."},
+    "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+    "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
+  }
+}
