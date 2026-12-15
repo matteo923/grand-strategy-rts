@@ -20,7 +20,7 @@ namespace Tools.Headless
     /// invalides, replay divergent ou illisible), 2 (ligne de commande incorrecte, message sur la sortie d'erreur).
     /// <c>export-overlay &lt;calque&gt; &lt;fichier.png&gt;</c> (T-S2-07, <see cref="ExportOverlay"/>) ;
     /// <c>bake-map &lt;fichier.tmap&gt;</c> (T-S2-08, <see cref="BakeMap"/>).
-    /// <c>simulate duel &lt;scénario&gt;</c> (T-S4-09, <see cref="SimulateDuel"/>).
+    /// <c>simulate duel &lt;scénario&gt;</c> (T-S4-09, <see cref="SimulateDuel"/>) ; <c>simulate vehicle-duel &lt;scénario&gt;</c> (T-S5-10, <see cref="SimulateVehicleDuel"/>).
     /// Seul <c>bench</c> lit une horloge, pour mesurer : jamais pour simuler.
     /// </summary>
     public static class Program
@@ -40,7 +40,8 @@ namespace Tools.Headless
             + "       Tools.Headless replay verify <fichier> [--entities N] [--threads N]\n"
             + ExportOverlay.Usage + "\n"
             + BakeMap.Usage + "\n"
-            + SimulateDuel.Usage;
+            + SimulateDuel.Usage + "\n"
+            + SimulateVehicleDuel.Usage;
 
         private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
 
@@ -87,7 +88,7 @@ namespace Tools.Headless
                 case "bake-map":
                     return BakeMap.Run(args, 1);
                 case "simulate":
-                    return SimulateDuel.Run(args, 1);
+                    return args.Length > 1 && args[1] == "vehicle-duel" ? SimulateVehicleDuel.Run(args, 1) : SimulateDuel.Run(args, 1);
                 default:
                     throw new UsageException($"verbe inconnu « {verb} »");
             }

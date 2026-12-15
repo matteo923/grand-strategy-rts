@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-15, sprint S5 ouvert (T-S5-01 à T-S5-08 fusionnés, T-S5-09 en PR)
+# HANDOFF : état au 2026-12-15, sprint S5 ouvert (T-S5-01 à T-S5-09 fusionnés, T-S5-10 en PR)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -959,9 +959,29 @@
     épaisseur et angle, 3 000 `ResolveShot` à 3 points de la jauge, surcharge = mêmes termes, pure et sans allocation) ;
     `tests/unit/ArmorThicknessStyleTests.cs` (7 : bandes, jauge, démo, 4 refus). Sabotage de la formule → 3 tests rouges.
   - Vue Unity compilée hors Unity (paquet `UnityEngine.Modules`), pas lancée en Play ici : preuve à faire dans l'éditeur.
+- T-S5-10 Banc de duel de véhicules (branche `claude/t-s5-10-banc-duel-vehicules`, depuis `main` à `16f4517`, T-S5-09 fusionné en PR 53) :
+  - Données `data/base/vehicles/vehicle_duels.json` + schéma `vehicle_duels.schema.json` (`VehicleDuelScenario`, tout `incertain`) :
+    trois paires armées (Panzer IV contre T-70, Panzer IV contre M-42, SdKfz 222 contre T-70), entraînement 50 des deux côtés,
+    matrice à 200, 500 et 1 000 m, marge 12 m (1 000 m + 2 × 12 ≤ 1 024), plafond 300 s. Refus : véhicule inconnu ou sans canon,
+    distances non croissantes ou hors 10-1 000 m, carte de plus de 1 024 m, entraînement hors 0-100, clé inconnue.
+  - `VehicleDuel` (un duel tick par tick, sans allocation) : herbe plate (512 m au moins), attaquant à l'ouest tourné vers l'est,
+    défenseur à la distance à l'est, armés et laissés à `VehicleAI` sans ordre ; tick : `VehicleAI`, `VehicleMovement` (flux
+    `mouvement`), `VehicleGunnery` (flux `tir`), `VehicleDamage`. Fin : un camp ne peut plus tirer de son canon principal
+    (`CanFireMainGun` : hors de combat, canon détruit, tireur hors de combat), ou nul au plafond. `VehicleDuelBench` : `Start`
+    (pour la démo), `Run`, `RunMany` (même carte, graines consécutives) ; `VehicleDuelResult`, `VehicleDuelSummary` (hash).
+  - Verbe `simulate vehicle-duel <scénario>` (`tools/Headless/SimulateVehicleDuel.cs`) : une ligne JSON par distance (victoires,
+    taux, durées, coups moyens, hash), `--runs`, `--seed`, `--threads` (même sortie), `--data` ; cas ajoutés à `tools/test-headless.sh`.
+  - Démo jouable (règle 10) : `unity/Assets/Game.Presentation/Vehicles/VehicleDuelDemoView` s'ajoute seul à l'objet de
+    `SoldierDemoView` ; F10 lance (relance : graine suivante) le duel Panzer IV contre T-70 à 500 m, 120 m au sud du centre, à
+    20 ticks/s : boîtes qui pivotent, tourelles qui tournent, traits jaunes à chaque coup (rouges s'il perce), véhicule hors de
+    combat en gris. Compilée hors Unity (`UnityEngine.Modules`), pas lancée en Play ici.
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/VehicleDuelBenchTests.cs` (14) : matrice des trois
+    paires, 6 refus, distance hors matrice, même graine = même résultat quel que soit l'ordre (et `RunMany` = `Run` graine par graine),
+    fin quand un camp ne peut plus tirer, plafond = nul, chaque case de la matrice jouée, critère du sprint (Panzer IV bat T-70 à
+    500 m dans ≥ 90 % des duels, `DUELS` duels, 30 par défaut, nuls comptés comme défaites), zéro allocation par tick.
 ## En cours
-- T-S5-09 Aide visuelle sur `claude/t-s5-09-aide-visuelle`, PR à fusionner (T-S5-01 à T-S5-08 fusionnés : PR 45 à 52).
-  Suivant : T-S5-10 Banc de duel de véhicules.
+- T-S5-10 Banc de duel de véhicules sur `claude/t-s5-10-banc-duel-vehicules`, PR à fusionner (T-S5-01 à T-S5-09 fusionnés : PR 45 à 53).
+  Suivant : clôture du sprint S5 (`tools/test-sprint-s5.sh`).
 - Sprint S4 clos : T-S4-01 à T-S4-09 dans `main` (PR 31 à 42) ; clôture sur `claude/cloture-s4` (PR à fusionner). Suivant : brief S5.
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
@@ -1475,6 +1495,18 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S5-10) **Lecture de la spec** : un duel = un véhicule par camp, face à face sur herbe plate, sans ordre (l'IA de T-S5-08 seule) ;
+  « battre » = l'adversaire ne peut plus tirer de son canon principal (hors de combat, canon détruit ou tireur hors de combat) alors
+  que le vainqueur le peut ; nul au plafond de 300 s ou si les deux tombent au même tick (compté comme défaite pour le critère).
+  Paires de la matrice : les trois véhicules d'essai armés qui s'opposent (le troisième, SdKfz 222 contre T-70, remplace T-70 contre
+  M-42, deux soviétiques). Entraînement 50, marge 12 m et plafond 300 s : valeurs de conception (`incertain`).
+- (T-S5-10) **Résultats à relire** (1 000 duels, graines 0-999) : Panzer IV contre M-42 ≈ 47 / 53 à 200 et 500 m, 53 / 47 à 1 000 m :
+  l'obus BR-240 du M-42 (61 mm à 500 m, `incertain`) perce toujours l'avant du Panzer IV (50 mm à 9°) jusqu'à 500 m et le canon
+  vise vite ; à valider avec la relecture des tables de `docs/historical/vehicules.md`. SdKfz 222 contre T-70 : le T-70 gagne 97 à
+  100 %, le 20 mm ne perce pas.
+- (T-S5-10) **Taille** : ~1 030 lignes neuves (sim ~400, verbe ~160, vue Unity ~200, tests ~190, données ~55) et 7 fichiers existants
+  modifiés dont 5 de documentation, au-delà des 800 / 6 ; découpage possible (banc et verbe / vue Unity), non fait pour livrer une
+  démo visible (règle 10).
 - (T-S5-09) **Lecture de la spec** : la jauge annonce la chance de percer la face visée sachant qu'elle est touchée (la chance de
   toucher, dispersion comprise, est pour T-S6-07) ; obus = premier perforant ou à charge creuse du premier canon du tireur ; tireur =
   véhicule ennemi à canon le plus proche, bouche au centre de sa tourelle (de sa coque sans tourelle) ; « épaisseurs » = épaisseur
@@ -1819,6 +1851,10 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
+- (T-S5-10) Duel de la démo sur sa propre herbe plate (le relief de la carte de démo ne sert qu'à poser les boîtes) ; démo non
+  vérifiée en Play ici, pas de capture CI ; matrice sans clôture de sprint (`tools/test-sprint-s5.sh` à écrire à la clôture) ;
+  banc « 40 véhicules en mouvement, tick sous 2 ms » avec l'IA toujours pas dans `tests/perf/` ; `tools/check` local incomplet
+  (Python absent : `test-headless.sh`, `perf.py`, déterminisme à la CI).
 - (T-S5-09) Démo des véhicules immobiles (ni `VehicleMovement`, ni tir, ni IA dans la boucle de la démo) ; pas de capture CI des
   véhicules (la vue ne vit qu'en Play) ; vue non vérifiée en Play ici ; `tools/check` local incomplet (Python absent).
 - (T-S5-08) Rien de visible en Play ; `VehicleAI` sans appelant dans une simulation complète (ni commande d'ordre de véhicule, ni
@@ -1947,6 +1983,11 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
 
 ## Mesures
+- T-S5-10 (PC de l'utilisateur, 16 fils, Release) : `simulate vehicle-duel`, 1 000 duels par case, graines 0-999 (attaquant /
+  défenseur / nuls, durée moyenne) : Panzer IV contre T-70 : 200 m 1 000 / 0 / 0, 25,0 s ; **500 m 1 000 / 0 / 0, 40,8 s** ; 1 000 m
+  996 / 0 / 4, 58,7 s. Panzer IV contre M-42 : 467 / 533 / 0, 8,8 s ; 465 / 535 / 0, 9,8 s ; 532 / 466 / 2, 35,1 s. SdKfz 222 contre
+  T-70 : 0 / 998 / 2, 39,6 s ; 0 / 1 000 / 0, 51,0 s ; 0 / 973 / 27, 91,7 s. `--threads 4` = même sortie. Suite : 971 NUnit + 23
+  FsCheck verts (Debug, 5 min 27) ; validate-data, formatage, build `-warnaserror` verts ; `tools/check` arrêté à `depot` (Python absent).
 - Clôture S4 (PC de l'utilisateur, 16 fils, Release) : `tools/test-sprint-s4.sh` **vert**, 5 min 45. Sur 1 000 duels
   (`simulate duel`, graines 0-999 / `SprintS4Tests`, autres graines) : 1) attaquant à découvert battu 97,1 % / 97,4 %, 0 nul ;
   2) MG 34 : clouée 1 000 fois sur 1 000, 6,87 s / 6,83 s en moyenne, médiane 6,85 s ; 3) duels égaux 71,2 s / 71,7 s, médiane
@@ -2080,8 +2121,11 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S5-10 Banc de duel de véhicules, après fusion de la PR de T-S5-09 ; y faire rouler et tirer les véhicules de la démo
-(`VehicleAI`, `VehicleMovement`, `VehicleGunnery`, traceurs de `LastShotOf`) en partant de `VehicleArmorDemoView`.
+Clôture du sprint S5, après fusion de la PR de T-S5-10 : `tools/test-sprint-s5.sh` (cas de référence de pénétration, Panzer IV
+contre T-70 à 500 m sur 1 000 duels par `simulate vehicle-duel`, tir de flanc, 40 véhicules en mouvement sous 2 ms), brief S6.
+Démo T-S5-10 (< 3 min) : Unity, menu « GSR > Démo jouable », Play ; F10 : le Panzer IV (bleu) et le T-70 (rouge) s'affrontent à
+500 m, 120 m au sud du centre ; traits jaunes à chaque coup, rouges s'il perce ; le vaincu devient gris ; F10 relance (autre graine).
+Puis `dotnet run --project tools/Headless -c Release -- simulate vehicle-duel vduel.panzer_iv_vs_t_70 --runs 1000 --threads 16`.
 Démo S5 (T-S5-09, < 3 min) : Unity, menu « GSR > Démo jouable », Play ; caméra vers le nord : Panzer IV bleu à gauche, T-70 et
 M-42 rouges à droite ; F9 colore les faces par épaisseur (rouge mince, vert épais, gris ouvert) ; survoler une face du T-70 : trait
 depuis le Panzer IV et jauge (pleine et verte) ; survoler l'avant du Panzer IV : jauge du M-42, plus faible.
