@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "tactical_speeds.schema.json",
+  "title": "Pause tactique et ralenti (T-S6-04)",
+  "description": "Vitesses de la bataille tactique en pourcentage de la vitesse normale (100 = 20 ticks par seconde de temps réel), 0 = pause. Solo seulement : en multijoueur, la vitesse reste normale. Entiers pour une arithmétique exacte.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["speeds_percent", "default_percent", "certainty", "sources"],
+  "properties": {
+    "speeds_percent": {"type": "array", "minItems": 2, "items": {"type": "integer", "minimum": 0, "maximum": 1600}, "description": "Vitesses permises, croissantes et distinctes ; doivent contenir 0 (pause) et 100 (normale)."},
+    "default_percent": {"type": "integer", "minimum": 1, "maximum": 1600, "description": "Vitesse au début d'une bataille solo ; une des vitesses permises, non nulle."},
+    "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+    "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
+  }
+}

@@ -26,7 +26,7 @@ namespace Game.Presentation.Infantry
     /// Ordres (T-S3-05) : Ctrl + clic droit = Sneak (accroupi), Alt + clic droit = Face, Maj + clic droit = mis en file ;
     /// H = Hold, G = Garrison dans la maison sous le curseur, R = Retreat au point de départ, F = Follow le soldat sous le
     /// curseur. Un soldat accroupi (Sneak, garnison) est dessiné plus bas.
-    /// Les ordres passent par des <see cref="Command"/> horodatées au tick suivant : rien ici n'écrit l'état de simulation.
+    /// Les ordres passent par des <see cref="Command"/> horodatées au tick courant (le prochain joué, T-S6-04 : en pause, joué à la reprise) : rien ici n'écrit l'état de simulation.
     /// Vue des soldats (T-S3-07) : capsules orientées, <see cref="TickClock"/> et <see cref="TickInterpolator"/> (60 images/s
     /// pour 20 ticks/s), <see cref="SoldierAnimator"/> (pas, course penchée, postures en fondu, chute puis corps gris).
     /// Visibilité (T-S4-02) : la première moitié des escouades est le camp 0 (le joueur), l'autre le camp 1 ; un soldat du
@@ -93,6 +93,7 @@ namespace Game.Presentation.Infantry
             {
                 return;
             }
+            HandleSpeed(); // T-S6-04 : pause et ralenti avant de compter les ticks de l'image
             bool direct = HandleDirect(); // T-S6-01 : entrée du tick à venir, avant de jouer les ticks
             int ticks = _clock.Advance(Time.deltaTime);
             for (int t = 0; t < ticks; t++)
@@ -199,6 +200,7 @@ namespace Game.Presentation.Infantry
             _block = new MaterialPropertyBlock();
             Camera.onPostRender += DrawSelectionBox;
             Camera.onPostRender += DrawBalance; // T-S4-08
+            LoadSpeed(reader, data); // T-S6-04
             return true;
         }
 
@@ -206,6 +208,7 @@ namespace Game.Presentation.Infantry
         {
             Camera.onPostRender -= DrawSelectionBox;
             Camera.onPostRender -= DrawBalance;
+            ReleaseSpeed();
         }
 
         /// <summary>
@@ -389,7 +392,7 @@ namespace Game.Presentation.Infantry
             }
             foreach (int squad in squads)
             {
-                _runner.Queue.Enqueue(SquadFormations.Order(_sim.CurrentTick + 1, 0, _sequence++, squad, shape));
+                _runner.Queue.Enqueue(SquadFormations.Order(_sim.CurrentTick, 0, _sequence++, squad, shape));
             }
         }
 
@@ -468,7 +471,7 @@ namespace Game.Presentation.Infantry
                 return;
             }
             centroid /= chosen.Count;
-            long tick = _sim.CurrentTick + 1; // appliqué au tick suivant (T-S3-05)
+            long tick = _sim.CurrentTick; // prochain tick joué, même en pause (T-S6-04)
             bool sneak = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
             bool face = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
             foreach (int i in chosen)
@@ -502,7 +505,7 @@ namespace Game.Presentation.Infantry
             {
                 target = UnitSelection.Pick(Input.mousePosition.x, Input.mousePosition.y, PickRadiusPx, _screenX, _screenY, _onScreen);
             }
-            long tick = _sim.CurrentTick + 1;
+            long tick = _sim.CurrentTick; // T-S6-04 : tick courant
             for (int i = 0; i < _alive.Length; i++)
             {
                 if (!_selection.IsSelected(i))

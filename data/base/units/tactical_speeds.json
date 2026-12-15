@@ -1,0 +1,6 @@
+{
+  "speeds_percent": [0, 25, 50, 100, 200, 400],
+  "default_percent": 100,
+  "certainty": "certain",
+  "sources": ["docs/design/roadmap.md (ch. S6, T-S6-04 : vitesses 0, 0,25, 0,5, 1, 2 et 4, solo seulement ; les ordres donnés en pause sont horodatés sur le tick courant et exécutés à la reprise)"]
+}
