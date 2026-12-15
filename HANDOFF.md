@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-15, sprint S6 ouvert (T-S6-01 dans main, T-S6-02 en PR) ; S5 clos (PR 45 à 56)
+# HANDOFF : état au 2026-12-15, sprint S6 ouvert (T-S6-01 et T-S6-02 dans main, T-S6-04 en PR) ; S5 clos (PR 45 à 56)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -1039,8 +1039,28 @@
     `determinisme.sh` joué ; code Unity compilé hors éditeur (`UnityEngine.Modules`, 0 erreur) ; étapes qui exigent Python (`depot`,
     `check-sprints`, `test-headless`, `test-determinisme`, `perf.py`) laissées à la CI. Le test d'isolement de la caméra
     (`RtsCameraControllerTests`) interdit de nommer la simulation, même en commentaire : `Cameras/` reste sans dépendance.
+- T-S6-04 Pause tactique et ralenti (branche `claude/t-s6-04-pause-ralenti`, depuis `main` à `a8fb7c2`, T-S6-02 fusionné en PR 58 ;
+  T-S6-03 pas encore fait, ticket indépendant) :
+  - Plan : 1) données des vitesses ; 2) `SimSpeed` (solo seulement) et son chargeur ; 3) tests d'abord (vitesses, refus multijoueur,
+    ticks par seconde, ordre donné en pause) ; 4) démo Espace et +/- par `Time.timeScale` ; 5) `tools/check`, documentation.
+  - Données : `data/base/units/tactical_speeds.json` + schéma (pourcentages entiers 0, 25, 50, 100, 200, 400 ; départ 100 ;
+    `certain`, source roadmap). `Core.Sim.SimSpeed` : vitesse courante, `TrySet`, `Faster` (depuis la pause : la plus lente),
+    `Slower` (s'arrête à la plus lente non nulle), `TogglePause` (reprise à la vitesse d'avant) ; hors solo : 100 % et tout refusé.
+    `Sim.Tactical.Units.TacticalSpeedRules` la charge (`CreateSpeed(solo)`). La vitesse ne touche pas la simulation (ni hash ni
+    snapshot) : elle règle seulement le temps donné à la boucle à pas fixe.
+  - Ordres en pause : horodatés sur `CurrentTick` (prochain tick joué), joués au premier tick de la reprise. La démo horodatait
+    les ordres RTS au tick suivant (`CurrentTick + 1`, T-S3-05) : passés au tick courant (`SoldierDemoView.cs` et `.Combat.cs`).
+  - Démo (`Infantry/SoldierDemoView.Speed.cs`) : Espace = pause, + ou Page haut = plus vite, - ou Page bas = moins vite ;
+    `Time.timeScale` (horloge des ticks, animations, duel F10 suivent ; caméras, double clics et bascule F11 en temps réel) ;
+    indicateur en haut à droite sans texte (deux barres en pause, cases croissantes jusqu'à la vitesse courante, la normale de la
+    couleur de sélection). Compilée hors Unity (`UnityEngine.Modules`), pas lancée en Play ici.
+  - Tests : `tests/unit/TacticalPauseTests.cs` (13), rouges (types absents) puis verts ; la session avec pause, ralenti et
+    accéléré donne le même hash qu'une session sans pause et son replay est vérifié bit à bit.
+  - Mesures : validate-data, formatage, build `-warnaserror`, 1 011 tests unitaires et 23 de propriétés verts (5 min 39 en Debug) ;
+    étapes qui exigent Python (`depot`, `check-sprints`, `test-headless`, `test-determinisme`, `perf.py`) laissées à la CI.
+
 ## En cours
-- Sprint S6 ouvert : T-S6-02 sur `claude/t-s6-02-camera-epaule` (PR 58, à fusionner). Suivant : T-S6-03.
+- Sprint S6 ouvert : T-S6-04 sur `claude/t-s6-04-pause-ralenti` (PR à fusionner) ; T-S6-02 dans `main` (PR 58). Reste T-S6-03, puis T-S6-05.
 - T-S6-01 dans `main` (PR 57).
 - Sprint S5 clos : T-S5-01 à T-S5-10 dans `main` (PR 45 à 55) ; clôture sur `claude/cloture-s5` (PR à fusionner). Suivant : brief S6.
 - Sprint S4 clos : T-S4-01 à T-S4-09 dans `main` (PR 31 à 42) ; clôture sur `claude/cloture-s4` (PR à fusionner). Suivant : brief S5.
@@ -1553,9 +1573,15 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   maisons de `GeneratedMap` ne sont pas encore posés en `PropLayer`/`BuildingLayer` : choisir le type de décor d'un
   arbre est une question de données, à régler avec `bake-map` (T-S2-08) ou avant les calques de debug (T-S2-07).
 - (T-S2-04) Le marquage des zones sales est à la charge de l'appelant (pas de rappel depuis `PropLayer`) : couplage
+
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S6-04) **Pause et ralenti** : 1) vitesses en pourcentage entier (exact, sans flottant en simulation) ; 2) « moins vite »
+  s'arrête à 0,25 et la pause a sa touche (Espace) ; « plus vite » depuis la pause reprend à 0,25 ; 3) multijoueur : vitesse normale
+  figée, pause comprise (la roadmap dit « solo seulement » pour toutes les vitesses) ; 4) la démo horodate désormais tous ses ordres
+  sur le tick courant (avant : tick suivant pour les ordres RTS), comme le contrôle direct ; 5) touches Espace, +/- et Page haut/bas
+  provisoires jusqu'aux raccourcis reconfigurables (T-S6-08) ; 6) T-S6-04 fait avant T-S6-03 (indépendants).
 - (T-S6-02) **Lecture de la spec** : 1) la simulation n'a pas de cône géométrique pour l'infanterie (un coup touche avec P_touche) :
   le réticule montre le cône dans lequel une cible de 0,25 m de demi-largeur (valeur de conception, `incertain`) occupe la fraction
   P_touche, soit tan θ = 0,25 / (P × d) ; sans cible dans le cône, P lue à 100 m contre un homme debout à découvert ; 2) correctif de
@@ -2231,9 +2257,13 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S6-03 Vue de tireur et de pilote (après fusion de T-S6-02) : brancher le contrôle direct sur le canon (`VehicleGunnery`, site déjà
+T-S6-03 Vue de tireur et de pilote (T-S6-02 fusionné ; T-S6-04 en PR, indépendant) : brancher le contrôle direct sur le canon (`VehicleGunnery`, site déjà
 transporté par `DirectInput`), lunette ×3 et ×6 à partir de `ShoulderCameraController` ; collision de la caméra épaule avec le relief.
 Trancher aussi les « Décisions à valider » de T-S6-02, de T-S6-01 et, toujours ouvertes, celles de S5.
+Démo T-S6-04 (< 3 min) : Unity, menu « GSR > Démo jouable », Play ; Espace : tout se fige (deux barres en haut à droite), la
+caméra bouge encore ; sélectionner une escouade, clic droit : rien ne part ; Espace : l'ordre part au premier tick ; - (ou Page bas)
+deux fois : 0,25, les soldats et les traceurs ralentissent ; + jusqu'à 4 : accéléré, le duel F10 suit ; F11 en pause : la caméra
+bascule quand même vers l'épaule.
 Démo T-S6-02 (< 3 min) : Unity, menu « GSR > Démo jouable », Play ; clic gauche sur une escouade bleue, F11 : la caméra glisse en
 0,15 s derrière l'épaule droite du chef ; souris : lacet et site ; le réticule s'élargit en marchant (W), plus encore en courant
 (Maj+W), se resserre couché (X) ; clic droit : caméra rapprochée, réticule gris pendant la visée puis rouge sur l'ennemi de l'est ;

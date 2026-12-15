@@ -101,7 +101,7 @@ namespace Game.Presentation.Infantry
                 }
                 sector = new FVec2(ToFix(hit.x), ToFix(hit.z));
             }
-            long tick = _sim.CurrentTick + 1;
+            long tick = _sim.CurrentTick; // T-S6-04 : tick courant
             for (int i = 0; i < _alive.Length; i++)
             {
                 if (_selection.IsSelected(i))

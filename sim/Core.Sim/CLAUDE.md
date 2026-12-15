@@ -19,6 +19,8 @@ Squelette (T-S0-02) : à compléter quand l'assembly prend forme. Règles géné
 - `SimRunner` : `Step`, `RunUntil` (ligne de commande, au plus vite), `Advance(µs, maxTicks)` (Unity : temps écoulé fourni
   par l'appelant en microsecondes entières, accumulateur exact en µs x cadence, retard au-delà du plafond abandonné).
   Aucune horloge lue dans `sim/`. `StartRecording`/`StopRecording` (depuis le tick 0) et `Verify` (premier écart).
+- `SimSpeed` (T-S6-04) : vitesse en pourcentage entier (0 = pause, 100 = normale), solo seulement (multijoueur : 100, tout refusé) ;
+  ne touche pas la simulation. Une commande donnée en pause est horodatée sur `CurrentTick` et jouée à la reprise.
 - `Replay` : `"GSRP"`, format 1, en-tête (version, hash des données, graine, intervalle), tick de fin, commandes, points de
   contrôle (tous les N ticks + fin), little-endian à largeur fixe ; lecture stricte (`InvalidDataException`).
 - Snapshots (T-S1-06) : `SnapshotWriter(flux, version)` écrit `"GSRS"`, format du conteneur 1, version de la simulation
