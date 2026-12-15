@@ -1,0 +1,49 @@
+{
+  "hud": {
+    "top": {
+      "objectives": "Objectives: none",
+      "command_points": "Command points: —"
+    },
+    "panel": {
+      "empty": "No squad selected",
+      "squad": "Squad",
+      "health": "Health",
+      "ammo": "Magazine ammo",
+      "suppression": "Suppression",
+      "controlled": "Direct control"
+    },
+    "suppression": {
+      "calm": "calm",
+      "tense": "tense",
+      "pinned": "pinned",
+      "panicked": "panicked"
+    },
+    "order": {
+      "fire_arc": "Fire arc",
+      "unavailable": "Coming soon",
+      "cursor": "Key and cursor on the map",
+      "formation_none": "Free",
+      "formation_line": "Line",
+      "formation_column": "Column",
+      "formation_wedge": "Wedge",
+      "formation_echelon": "Echelon",
+      "formation_dispersed": "Dispersed",
+      "hold": "Hold",
+      "garrison": "Garrison",
+      "retreat": "Retreat",
+      "follow": "Follow",
+      "fire_at_will": "Fire at will",
+      "return_fire": "Return fire",
+      "hold_fire": "Hold fire",
+      "cover_sector": "Cover sector"
+    },
+    "event": {
+      "contact": "Contact: enemy spotted",
+      "enemy_killed": "Enemy down",
+      "soldier_killed": "Soldier killed, squad",
+      "soldier_wounded": "Soldier wounded, squad",
+      "squad_pinned": "Squad pinned:",
+      "squad_broken": "Squad routed:"
+    }
+  }
+}

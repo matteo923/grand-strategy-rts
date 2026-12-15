@@ -1,0 +1,49 @@
+{
+  "hud": {
+    "top": {
+      "objectives": "Objectifs : aucun",
+      "command_points": "Points de commandement : —"
+    },
+    "panel": {
+      "empty": "Aucune escouade sélectionnée",
+      "squad": "Escouade",
+      "health": "Santé",
+      "ammo": "Munitions du chargeur",
+      "suppression": "Suppression",
+      "controlled": "Contrôle direct"
+    },
+    "suppression": {
+      "calm": "calme",
+      "tense": "tendu",
+      "pinned": "cloué",
+      "panicked": "paniqué"
+    },
+    "order": {
+      "fire_arc": "Arc de tir",
+      "unavailable": "Bientôt disponible",
+      "cursor": "Touche et curseur sur la carte",
+      "formation_none": "Libre",
+      "formation_line": "Ligne",
+      "formation_column": "Colonne",
+      "formation_wedge": "Coin",
+      "formation_echelon": "Échelon",
+      "formation_dispersed": "Dispersion",
+      "hold": "Tenir",
+      "garrison": "Garnison",
+      "retreat": "Repli",
+      "follow": "Suivre",
+      "fire_at_will": "Feu à volonté",
+      "return_fire": "Riposte",
+      "hold_fire": "Cessez-le-feu",
+      "cover_sector": "Couvrir un secteur"
+    },
+    "event": {
+      "contact": "Contact : ennemi repéré",
+      "enemy_killed": "Ennemi abattu",
+      "soldier_killed": "Soldat tué, escouade",
+      "soldier_wounded": "Soldat blessé, escouade",
+      "squad_pinned": "Escouade clouée :",
+      "squad_broken": "Escouade en déroute :"
+    }
+  }
+}

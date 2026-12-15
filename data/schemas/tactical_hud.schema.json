@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "tactical_hud.schema.json",
+  "title": "Interface tactique (T-S6-05)",
+  "description": "Disposition et couleurs de l'interface de la bataille tactique : barre du haut (objectifs, points de commandement), panneau d'escouade, barre d'ordres, mini-carte, fil d'événements. Présentation seulement, aucune règle de jeu. Pixels à l'échelle 100 %.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["margin_px", "top_bar_width_px", "top_bar_height_px", "panel_width_px", "panel_height_px", "icon_px", "order_bar_width_px", "order_button_px", "minimap_px", "feed_width_px", "feed_line_px", "feed_capacity", "feed_seconds", "minimap_fog", "minimap_seen", "minimap_friend", "minimap_enemy", "minimap_selected", "certainty", "sources"],
+  "properties": {
+    "margin_px": {"type": "integer", "minimum": 0, "maximum": 64, "description": "Marge entre les zones et les bords de l'écran."},
+    "top_bar_width_px": {"type": "integer", "minimum": 64, "maximum": 2048, "description": "Largeur de la barre du haut (à gauche)."},
+    "top_bar_height_px": {"type": "integer", "minimum": 12, "maximum": 128},
+    "panel_width_px": {"type": "integer", "minimum": 64, "maximum": 2048, "description": "Panneau de l'escouade sélectionnée, en bas, à droite de la mini-carte."},
+    "panel_height_px": {"type": "integer", "minimum": 32, "maximum": 512},
+    "icon_px": {"type": "integer", "minimum": 8, "maximum": 128, "description": "Côté d'une icône de soldat."},
+    "order_bar_width_px": {"type": "integer", "minimum": 64, "maximum": 2048, "description": "Barre d'ordres, en bas, à droite du panneau."},
+    "order_button_px": {"type": "integer", "minimum": 12, "maximum": 128, "description": "Hauteur d'un bouton d'ordre."},
+    "minimap_px": {"type": "integer", "minimum": 64, "maximum": 1024, "description": "Côté de la mini-carte, en bas à gauche."},
+    "feed_width_px": {"type": "integer", "minimum": 64, "maximum": 2048, "description": "Fil d'événements, à droite sous la barre du haut."},
+    "feed_line_px": {"type": "integer", "minimum": 8, "maximum": 64},
+    "feed_capacity": {"type": "integer", "minimum": 1, "maximum": 64, "description": "Nombre d'événements gardés (les plus récents)."},
+    "feed_seconds": {"type": "integer", "minimum": 1, "maximum": 600, "description": "Durée d'affichage d'un événement, en secondes de bataille."},
+    "minimap_fog": {"type": "array", "minItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 255}, "description": "Cellule dans le brouillard du joueur."},
+    "minimap_seen": {"type": "array", "minItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 255}, "description": "Cellule vue."},
+    "minimap_friend": {"type": "array", "minItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 255}},
+    "minimap_enemy": {"type": "array", "minItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 255}, "description": "Ennemi repéré (un ennemi caché n'est pas dessiné)."},
+    "minimap_selected": {"type": "array", "minItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 255}},
+    "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+    "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
+  }
+}

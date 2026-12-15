@@ -101,6 +101,7 @@ namespace Game.Presentation.Infantry
                 _runner.Step();
                 ReadPositions(commit: true);
             }
+            ObserveHud(); // T-S6-05 : fil d'événements et mini-carte, après les ticks
             Animate(Time.deltaTime);
             RefreshUnits(Camera.main);
             if (!direct)
@@ -201,6 +202,7 @@ namespace Game.Presentation.Infantry
             Camera.onPostRender += DrawSelectionBox;
             Camera.onPostRender += DrawBalance; // T-S4-08
             LoadSpeed(reader, data); // T-S6-04
+            LoadHud(reader, data, weapons, setup.HitPoints); // T-S6-05 : interface tactique
             return true;
         }
 
@@ -313,7 +315,7 @@ namespace Game.Presentation.Infantry
         private void HandleSelection()
         {
             Vector2 mouse = Input.mousePosition;
-            if (Input.GetMouseButtonDown(0))
+            if (Input.GetMouseButtonDown(0) && !PointerOverHud()) // T-S6-05 : un clic sur l'interface n'atteint pas la carte
             {
                 _dragStart = mouse;
                 _dragging = true;
@@ -446,7 +448,7 @@ namespace Game.Presentation.Infantry
 
         private void HandleOrders()
         {
-            if (!Input.GetMouseButtonDown(1) || Camera.main == null)
+            if (!Input.GetMouseButtonDown(1) || Camera.main == null || PointerOverHud())
             {
                 return;
             }

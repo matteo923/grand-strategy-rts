@@ -1,0 +1,22 @@
+{
+  "margin_px": 8,
+  "top_bar_width_px": 520,
+  "top_bar_height_px": 28,
+  "panel_width_px": 360,
+  "panel_height_px": 132,
+  "icon_px": 40,
+  "order_bar_width_px": 400,
+  "order_button_px": 30,
+  "minimap_px": 200,
+  "feed_width_px": 300,
+  "feed_line_px": 20,
+  "feed_capacity": 8,
+  "feed_seconds": 12,
+  "minimap_fog": [28, 32, 28],
+  "minimap_seen": [92, 112, 80],
+  "minimap_friend": [70, 140, 255],
+  "minimap_enemy": [235, 60, 50],
+  "minimap_selected": [255, 255, 255],
+  "certainty": "certain",
+  "sources": ["docs/design/roadmap.md (S6, T-S6-05 : panneau de l'escouade sélectionnée, barre d'ordres, objectifs et points de commandement en haut, mini-carte avec brouillard, fil d'événements)", "valeurs de présentation sans source (T-S6-05) : tailles en pixels, couleurs, longueur et durée du fil"]
+}

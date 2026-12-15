@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-15, sprint S6 ouvert (T-S6-01 et T-S6-02 dans main, T-S6-04 en PR) ; S5 clos (PR 45 à 56)
+# HANDOFF : état au 2026-12-15, sprint S6 ouvert (T-S6-01, T-S6-02 et T-S6-04 dans main, T-S6-05 en PR) ; S5 clos (PR 45 à 56)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -1059,8 +1059,28 @@
   - Mesures : validate-data, formatage, build `-warnaserror`, 1 011 tests unitaires et 23 de propriétés verts (5 min 39 en Debug) ;
     étapes qui exigent Python (`depot`, `check-sprints`, `test-headless`, `test-determinisme`, `perf.py`) laissées à la CI.
 
+- T-S6-05 Interface (branche `claude/t-s6-05-interface`, depuis `main` à `6ccb0c9`, T-S6-04 fusionné en PR 59 ; T-S6-03 pas
+  encore fait, ticket indépendant) :
+  - Plan : 1) modèle d'interface sans Unity dans `Infantry/Core/` ; 2) réglages `render/tactical_hud.json` et textes
+    `loc/{fr,en}/hud.json` ; 3) tests d'abord ; 4) vue IMGUI de la démo, boutons = mêmes commandes que les raccourcis ; 5) objectifs,
+    points de commandement et arcs de tir en zones réservées (T-S7-01, T-S6-06).
+  - Modèle (`unity/Assets/Game.Presentation/Infantry/Core/`, compilé par `tests/unit`) : `HudSettings`, `HudRect`, `HudLayout`
+    (barre du haut à gauche, mini-carte en bas à gauche, panneau d'escouade, barre d'ordres, fil à droite ; `Contains` pour que
+    le clic n'atteigne pas la carte) ; `SquadPanel.Fill` → `SoldierIcon` (santé en % des points de vie de départ, munitions du
+    chargeur en %, `SuppressionLevel`, mort, blessé grave, contrôlé) ; `OrderBar` (`OrderButton`, `OrderGroup`, `OrderAction` :
+    arc de tir grisé, six formations, Tenir, Garnison, Repli, Suivre, quatre modes de tir) ; `TacticalEventFeed` (diff d'une
+    lecture à l'autre, vu d'un camp : contact, ennemi abattu, soldat tué, blessé grave, escouade clouée, en déroute ; anneau des
+    plus récents ; première lecture silencieuse) ; `MinimapRaster` (un pixel par cellule du brouillard, vue ou non, amis,
+    sélectionnés, ennemis repérés seulement) ; `TacticalHudText` (clés fixes). Lecture seule de la simulation (hash inchangé).
+  - Démo (`Infantry/SoldierDemoView.Hud.cs`, IMGUI en attendant UI Toolkit, T-S6-09) : textes par `Localizer` (français si la
+    langue du système l'est, sinon anglais), infobulles sur les icônes et les boutons, mini-carte rafraîchie au rythme du
+    brouillard (`fog_update_ticks`), fil limité à `feed_seconds` de bataille. Compilée hors Unity (`UnityEngine.Modules`), pas
+    lancée en Play ici.
+  - Tests : `tests/unit/TacticalHudTests.cs` (8), rouges (types absents) puis verts.
+  - Mesures : validate-data, formatage, build `-warnaserror`, 1 019 tests unitaires et 23 de propriétés verts (5 min 30 en Debug) ;
+    étapes qui exigent Python (`depot` hors `check-tree`, `test-headless`, `test-determinisme`, `perf.py`) laissées à la CI.
 ## En cours
-- Sprint S6 ouvert : T-S6-04 sur `claude/t-s6-04-pause-ralenti` (PR à fusionner) ; T-S6-02 dans `main` (PR 58). Reste T-S6-03, puis T-S6-05.
+- Sprint S6 ouvert : T-S6-05 sur `claude/t-s6-05-interface` (PR à fusionner) ; T-S6-04 dans `main` (PR 59), T-S6-02 (PR 58). Reste T-S6-03 (absent de `main` bien que la consigne de T-S6-05 le dise fait), T-S6-06 à T-S6-09.
 - T-S6-01 dans `main` (PR 57).
 - Sprint S5 clos : T-S5-01 à T-S5-10 dans `main` (PR 45 à 55) ; clôture sur `claude/cloture-s5` (PR à fusionner). Suivant : brief S6.
 - Sprint S4 clos : T-S4-01 à T-S4-09 dans `main` (PR 31 à 42) ; clôture sur `claude/cloture-s4` (PR à fusionner). Suivant : brief S5.
@@ -1577,6 +1597,15 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S6-05) **Interface** : 1) objectifs et points de commandement n'existent pas avant T-S7-01 : barre du haut réservée
+  (« Objectifs : aucun », « Points de commandement : — ») ; 2) arcs de tir : ordre de T-S6-06, bouton présent mais grisé ;
+  3) Garnison, Suivre et Couvrir un secteur visent un point sous le curseur : boutons grisés avec le raccourci (G, F, O), l'ordre
+  se donne au clavier curseur sur la carte ; 4) munitions = chargeur courant (la simulation n'a pas de réserve) ; santé en % des
+  points de vie de départ de la mise en place ; 5) IMGUI pour la démo, UI Toolkit avec T-S6-09 ; aucune infobulle `ExplainedValue`
+  (le type arrive en S10), infobulles en texte brut ; 6) langue : français si le système l'est, sinon anglais (pas de réglage avant
+  les options) ; 7) événements déduits par la présentation (diff d'état), la simulation n'émet pas d'événements ; 8) T-S6-05 fait
+  avant T-S6-03 (indépendants) ; 9) taille : ~840 lignes de C# neuves hors tests (257 de tests, 151 de données et textes), au-delà
+  des 800 : découpage possible en deux PR (modèle, données et tests ; puis vue de la démo), proposé dans la PR.
 - (T-S6-04) **Pause et ralenti** : 1) vitesses en pourcentage entier (exact, sans flottant en simulation) ; 2) « moins vite »
   s'arrête à 0,25 et la pause a sa touche (Espace) ; « plus vite » depuis la pause reprend à 0,25 ; 3) multijoueur : vitesse normale
   figée, pause comprise (la roadmap dit « solo seulement » pour toutes les vitesses) ; 4) la démo horodate désormais tous ses ordres
@@ -1966,6 +1995,8 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
+- (T-S6-05) Interface non lancée en Play dans Unity (compilée hors Unity seulement) ; mise à l'échelle 80 à 150 % et clic sur la
+  mini-carte pour déplacer la caméra absents (T-S6-09) ; fil limité au camp 0 de la démo.
 - (Clôture S5) `PenetrationChanceTests.Estimate_PureEtSansAllocation` (T-S5-09) **échoue en Release** (24 octets, constants de 1 000 à
   100 000 appels, aussi avec `DOTNET_TieredCompilation=0`) ; vert en Debug, donc dans `tools/check`. Pas une allocation par appel ;
   test non modifié à la clôture (règle 8), exclu de `tools/test-sprint-s5.sh`. À corriger : mesure par différence de deux boucles.
@@ -2257,9 +2288,15 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S6-03 Vue de tireur et de pilote (T-S6-02 fusionné ; T-S6-04 en PR, indépendant) : brancher le contrôle direct sur le canon (`VehicleGunnery`, site déjà
+T-S6-03 Vue de tireur et de pilote (toujours à faire, absent de `main`) ou T-S6-06 Ordres avancés (arcs de tir : dégriser le bouton
+de la barre d'ordres de T-S6-05). Trancher aussi les « Décisions à valider » de T-S6-05, T-S6-04, T-S6-02, T-S6-01 et de S5.
+Démo T-S6-05 (< 3 min) : Unity, menu « GSR > Démo jouable », Play ; en haut à gauche, objectifs et points de commandement (vides
+jusqu'à S7) ; en bas à gauche, la mini-carte : brouillard sombre, zone vue plus claire, points bleus (amis), rouges dès qu'un
+ennemi est repéré ; clic gauche sur une escouade bleue : le panneau montre une icône par soldat (barres santé verte, munitions
+jaune, suppression orange ; survol = infobulle) ; boutons Ligne, Colonne… : la formation change ; Cessez-le-feu puis Feu à
+volonté ; le fil à droite annonce le contact, les pertes, les escouades clouées. Un clic sur l'interface ne désélectionne pas.
+Détail de T-S6-03 : brancher le contrôle direct sur le canon (`VehicleGunnery`, site déjà
 transporté par `DirectInput`), lunette ×3 et ×6 à partir de `ShoulderCameraController` ; collision de la caméra épaule avec le relief.
-Trancher aussi les « Décisions à valider » de T-S6-02, de T-S6-01 et, toujours ouvertes, celles de S5.
 Démo T-S6-04 (< 3 min) : Unity, menu « GSR > Démo jouable », Play ; Espace : tout se fige (deux barres en haut à droite), la
 caméra bouge encore ; sélectionner une escouade, clic droit : rien ne part ; Espace : l'ordre part au premier tick ; - (ou Page bas)
 deux fois : 0,25, les soldats et les traceurs ralentissent ; + jusqu'à 4 : accéléré, le duel F10 suit ; F11 en pause : la caméra
