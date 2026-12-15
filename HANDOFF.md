@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-14, sprint S5 ouvert (T-S5-01 à T-S5-07 fusionnés, T-S5-08 en PR)
+# HANDOFF : état au 2026-12-15, sprint S5 ouvert (T-S5-01 à T-S5-08 fusionnés, T-S5-09 en PR)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -943,9 +943,25 @@
     profonde, recul face au tireur après un coup reçu, repli de 150 m une seule fois après la perte du canon, zéro allocation,
     snapshot et déterminisme. Tests de `VehicleMovement` inchangés et verts.
   - Rien de visible en Play (règle 10) : pas de scène véhicules dans Unity (taille de la PR) ; voir « Dette connue ».
+- T-S5-09 Aide visuelle (branche `claude/t-s5-09-aide-visuelle`, depuis `main` à `2b7033c`, T-S5-08 fusionné en PR 52) :
+  - `Ballistics.EstimatePenetrationChance` (pure, sans tirage ni allocation) : probabilité que `Penetrate` perce, U uniforme sur
+    [U_min, U_max] : 1 contre une face ouverte, 0 en cas de ricochet ou de cos θ ≤ 0, sinon (U_max − U*) / (U_max − U_min) avec
+    U* = T_eff × K_mat / P(d), exactement 1 (ou 0) quand le tirage le plus bas perce (le plus haut ne perce pas) ; surcharge tireur +
+    `ArmorHit` (distance et cos θ comme `ResolveShot`). `Penetrate` passe par les mêmes `Margin` et `Ricochets` (golden inchangé).
+  - `Sim.Tactical.Debug.ArmorThicknessStyle` (`data/base/render/armor_view.json` + schéma) : mode d'affichage des épaisseurs (couleur
+    par bande d'épaisseur nominale, face ouverte à part), couleurs de la jauge (0 à 1), couleurs des camps, véhicules de la démo.
+  - Démo jouable (règle 10) : `unity/Assets/Game.Presentation/Vehicles/VehicleArmorDemoView` s'ajoute seul à l'objet de
+    `SoldierDemoView` (scène existante inchangée) : Panzer IV (bleu) au nord-ouest, T-70 et canon M-42 (rouges) au nord-est, immobiles,
+    en boîtes. F9 : faces colorées par épaisseur. Survol d'un véhicule : jauge au-dessus, trait depuis le canon ennemi le plus proche
+    et repère sur la face visée, couleur de rouge (0) à vert (1). Lecture seule.
+  - Tests d'acceptation (écrits d'abord, rouges : types absents) : `tests/unit/PenetrationChanceTests.cs` (8 : face ouverte, ricochet
+    et surcalibre, égalité avec la fraction de 400 tirages U percés sur 2 700 cas, tir de flanc certain, décroissance avec distance,
+    épaisseur et angle, 3 000 `ResolveShot` à 3 points de la jauge, surcharge = mêmes termes, pure et sans allocation) ;
+    `tests/unit/ArmorThicknessStyleTests.cs` (7 : bandes, jauge, démo, 4 refus). Sabotage de la formule → 3 tests rouges.
+  - Vue Unity compilée hors Unity (paquet `UnityEngine.Modules`), pas lancée en Play ici : preuve à faire dans l'éditeur.
 ## En cours
-- T-S5-08 IA subordonnée des véhicules sur `claude/t-s5-08-ia-vehicules`, PR à fusionner (T-S5-01 à T-S5-07 fusionnés : PR 45 à 51).
-  Suivant : T-S5-09 Aide visuelle.
+- T-S5-09 Aide visuelle sur `claude/t-s5-09-aide-visuelle`, PR à fusionner (T-S5-01 à T-S5-08 fusionnés : PR 45 à 52).
+  Suivant : T-S5-10 Banc de duel de véhicules.
 - Sprint S4 clos : T-S4-01 à T-S4-09 dans `main` (PR 31 à 42) ; clôture sur `claude/cloture-s4` (PR à fusionner). Suivant : brief S5.
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
@@ -1459,6 +1475,15 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S5-09) **Lecture de la spec** : la jauge annonce la chance de percer la face visée sachant qu'elle est touchée (la chance de
+  toucher, dispersion comprise, est pour T-S6-07) ; obus = premier perforant ou à charge creuse du premier canon du tireur ; tireur =
+  véhicule ennemi à canon le plus proche, bouche au centre de sa tourelle (de sa coque sans tourelle) ; « épaisseurs » = épaisseur
+  nominale de la face (pas l'épaisseur effective vue d'un point) ; la jauge est une barre colorée sans texte (aucune clé de
+  localisation ni infobulle `ExplainedValue` : à ajouter avec l'interface, S6).
+- (T-S5-09) **Valeurs de conception** (`armor_view.json`, `incertain`) : bandes à 16, 31, 46 et 61 mm, couleurs, tailles de la jauge,
+  touche F9, disposition de la démo (300 m entre les deux camps, à 60 m au nord des soldats).
+- (T-S5-09) **Taille** : ~1 000 lignes neuves (code ~580 dont vue Unity ~300, tests ~370, données et schéma ~60) et 5 fichiers
+  existants modifiés, au-delà des 800 ; découpage possible (sim et tests / vue Unity), non fait pour livrer une démo visible.
 - (T-S5-08) **Valeurs de conception sans source** (`vehicle_ai.json`, `incertain`) : angle 25° (milieu de la plage 20-30° de la
   roadmap) et tolérance 5°, seuils d'obus 1,25 et 0,9 avec tenue de 5 s, menace à 1 500 m, marche arrière au-delà de 100° de la
   menace à 0,35 × la vitesse tout terrain, recul 12 m, repli 150 m (canon hors d'usage, 2 équipiers hors de combat ou 2 composants
@@ -1794,6 +1819,8 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
+- (T-S5-09) Démo des véhicules immobiles (ni `VehicleMovement`, ni tir, ni IA dans la boucle de la démo) ; pas de capture CI des
+  véhicules (la vue ne vit qu'en Play) ; vue non vérifiée en Play ici ; `tools/check` local incomplet (Python absent).
 - (T-S5-08) Rien de visible en Play ; `VehicleAI` sans appelant dans une simulation complète (ni commande d'ordre de véhicule, ni
   ordre des systèmes du tick tactique) ; `tools/perf.py` non lancé en local (Python absent), banc de 40 véhicules en mouvement
   pas encore mesuré avec l'IA (T-S5-10).
@@ -2053,10 +2080,11 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S5-09 Aide visuelle (`EstimatePenetrationChance` pure, mode d'affichage des épaisseurs), après fusion de la PR de T-S5-08 ; y
-ajouter enfin la première scène véhicules visible dans Unity (règle 10) : `VehicleAI` (ordres `MoveTo`), `VehicleMovement`,
-`VehicleGunnery`, `InfantryAntiTank` et `Minefield` (poses par `VehicleGunnery.PoseOf`, traceurs de `LastShotOf`).
-Démo S5 : aucune encore (T-S5-01 à T-S5-08 sans rien de visible).
+T-S5-10 Banc de duel de véhicules, après fusion de la PR de T-S5-09 ; y faire rouler et tirer les véhicules de la démo
+(`VehicleAI`, `VehicleMovement`, `VehicleGunnery`, traceurs de `LastShotOf`) en partant de `VehicleArmorDemoView`.
+Démo S5 (T-S5-09, < 3 min) : Unity, menu « GSR > Démo jouable », Play ; caméra vers le nord : Panzer IV bleu à gauche, T-70 et
+M-42 rouges à droite ; F9 colore les faces par épaisseur (rouge mince, vert épais, gris ouvert) ; survoler une face du T-70 : trait
+depuis le Panzer IV et jauge (pleine et verte) ; survoler l'avant du Panzer IV : jauge du M-42, plus faible.
 Démo S4 (< 3 min) : 1) `dotnet run --project tools/Headless -c Release -- simulate duel duel.open_vs_heavy_cover --runs 1000
 --threads 16` (attaquant battu ~97 %), puis `duel.lmg_vs_riflemen` (clouée en ~6,9 s) et `duel.equal_riflemen` (~71 s) ;
 2) Unity, menu « GSR > Démo jouable », Play : le camp ouest (bleu, à découvert) et le camp est (rouge, retranché) se tirent dessus ;

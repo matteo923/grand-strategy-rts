@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "armor_view.schema.json",
+  "title": "Aide visuelle du blindage (T-S5-09)",
+  "description": "Mode d'affichage des épaisseurs de blindage (F9 dans la démo) : couleur de chaque face selon son épaisseur nominale (bandes, below_mm exclu, strictement croissantes : vérifié au chargement) ; jauge de chance de percer au survol d'un véhicule (EstimatePenetrationChance), de low_color (0) à high_color (1) ; disposition des véhicules de la démo autour du centre de la carte. Couleurs RVB à trois composantes, vérifiées au chargement. Choix de lisibilité sans source historique : certainty incertain (ADR-004).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["open_color", "bands", "thickest_color", "face_depth_m", "side_colors", "gauge", "demo", "certainty", "sources"],
+  "properties": {
+    "open_color": {"type": "array", "minItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 255}, "description": "Face ouverte ou non blindée (0 mm), RVB."},
+    "bands": {"type": "array", "minItems": 1, "description": "Bandes d'épaisseur.", "items": {
+      "type": "object", "additionalProperties": false, "required": ["below_mm", "color"], "properties": {
+        "below_mm": {"type": "number", "minimum": 0.001, "maximum": 1000, "description": "Épaisseur nominale (exclue) sous laquelle la face prend cette couleur, en mm."},
+        "color": {"type": "array", "minItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 255}, "description": "Couleur de la bande, RVB."}}}},
+    "thickest_color": {"type": "array", "minItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 255}, "description": "Au-delà de la dernière bande, RVB."},
+    "face_depth_m": {"type": "number", "minimum": 0.001, "maximum": 1, "description": "Épaisseur dessinée d'une face colorée, en m."},
+    "side_colors": {"type": "array", "minItems": 2, "description": "Couleur des camps 0 et 1 hors du mode épaisseurs (exactement 2 : vérifié au chargement).",
+      "items": {"type": "array", "minItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 255}, "description": "Couleur du camp, RVB."}},
+    "gauge": {"type": "object", "additionalProperties": false, "required": ["low_color", "high_color", "empty_color", "length_m", "height_m", "lift_m"], "description": "Jauge de chance de percer.", "properties": {
+      "low_color": {"type": "array", "minItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 255}, "description": "Couleur à 0, RVB."},
+      "high_color": {"type": "array", "minItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 255}, "description": "Couleur à 1, RVB."},
+      "empty_color": {"type": "array", "minItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 255}, "description": "Fond de la jauge, RVB."},
+      "length_m": {"type": "number", "minimum": 0.01, "maximum": 50, "description": "Longueur, en m."},
+      "height_m": {"type": "number", "minimum": 0.01, "maximum": 10, "description": "Hauteur, en m."},
+      "lift_m": {"type": "number", "minimum": 0, "maximum": 20, "description": "Hauteur au-dessus du véhicule, en m."}}},
+    "demo": {"type": "array", "minItems": 1, "description": "Véhicules posés par la démo jouable.", "items": {
+      "type": "object", "additionalProperties": false, "required": ["vehicle", "side", "offset_m", "yaw_deg"], "properties": {
+        "vehicle": {"type": "string", "minLength": 1, "description": "Identifiant de vehicles.json."},
+        "side": {"type": "integer", "minimum": 0, "maximum": 1, "description": "Camp."},
+        "offset_m": {"type": "array", "minItems": 2, "items": {"type": "number", "minimum": -500, "maximum": 500, "description": "Composante, en m."}, "description": "Décalage (x, y) depuis le centre de la carte, en m (deux composantes : vérifié au chargement)."},
+        "yaw_deg": {"type": "number", "minimum": 0, "maximum": 360, "description": "Cap de la coque, en degrés depuis +x vers +y."}}}},
+    "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+    "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
+  }
+}
