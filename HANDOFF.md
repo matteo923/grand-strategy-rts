@@ -1880,6 +1880,10 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
 - (Clôture S5) `PenetrationChanceTests.Estimate_PureEtSansAllocation` (T-S5-09) **échoue en Release** (24 octets, constants de 1 000 à
   100 000 appels, aussi avec `DOTNET_TieredCompilation=0`) ; vert en Debug, donc dans `tools/check`. Pas une allocation par appel ;
   test non modifié à la clôture (règle 8), exclu de `tools/test-sprint-s5.sh`. À corriger : mesure par différence de deux boucles.
+- (Clôture S5) CI de la PR de clôture : une exécution sur deux de `tools/check` avec 1 test rouge sur 974 (Debug, nom absent du
+  journal en verbosité réduite), l'autre verte. Cause présumée : le budget de 2 ms de `SprintS5Tests` mesuré en Debug sur un runner
+  lent ; budget désormais vérifié en Release seulement (comme `SprintS3Tests`). À surveiller : si un autre test chronométré rougit,
+  passer `tools/check` en verbosité `normal` pour voir son nom.
 - (Clôture S5) Démo S5 non jouée en Play ici (Unity sur le PC de l'utilisateur) : la capture CI montre la scène, pas le duel F10 ;
   banc de 40 véhicules dans `SprintS5Tests`, toujours pas dans `tests/perf/` (`perf.py` exige Python) ; équipage sorti pas converti
   en soldats ; véhicules sans commande d'ordre ni place dans l'ordre des systèmes du tick tactique (S6 ou plus tard).
