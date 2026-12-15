@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "vehicle_duels.schema.json",
+  "title": "Scénarios du banc de duel de véhicules (T-S5-10)",
+  "description": "Véhicule contre véhicule sur herbe plate : l'attaquant (camp 0) à l'ouest, tourné vers l'est, le défenseur (camp 1) à l'est, tourné vers l'ouest, sur la même ligne, à chaque distance de distances_m (matrice). Carte bordée de margin_m (au moins 512 m de côté). Chacun est armé avec son entraînement (0 à 100) et laissé à son IA subordonnée, sans ordre. Le duel finit quand un camp ne peut plus tirer de son canon principal (hors de combat, canon détruit ou tireur hors de combat), ou nul à max_duration_s. Valeurs : certainty incertain (ADR-004).",
+  "type": "object",
+  "required": ["entries"],
+  "additionalProperties": false,
+  "properties": {
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "attacker", "defender", "distances_m", "margin_m", "max_duration_s", "certainty", "sources"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1, "description": "Identifiant stable vduel.<nom>."},
+          "attacker": {"$comment": "même forme que defender", "type": "object", "additionalProperties": false, "required": ["vehicle", "training"], "description": "Véhicule du camp 0, à l'ouest.",
+            "properties": {
+              "vehicle": {"type": "string", "x-ref": "vehicle", "description": "Véhicule armé d'un canon."},
+              "training": {"type": "integer", "minimum": 0, "maximum": 100, "description": "Entraînement du tireur (VehicleGunnery.Arm)."}
+            }},
+          "defender": {"type": "object", "additionalProperties": false, "required": ["vehicle", "training"], "description": "Véhicule du camp 1, à l'est.",
+            "properties": {
+              "vehicle": {"type": "string", "x-ref": "vehicle", "description": "Véhicule armé d'un canon."},
+              "training": {"type": "integer", "minimum": 0, "maximum": 100, "description": "Entraînement du tireur (VehicleGunnery.Arm)."}
+            }},
+          "distances_m": {"type": "array", "minItems": 1, "items": {"type": "integer", "minimum": 10, "maximum": 1000, "description": "Distance entre les centres des deux véhicules, en m (croissantes, vérifié au chargement)."}, "description": "Distances de la matrice, 8 au plus (vérifié au chargement)."},
+          "margin_m": {"type": "number", "minimum": 5, "maximum": 200, "description": "Bord de carte de chaque côté, en m (distance + 2 × margin_m ≤ 1 024, vérifié au chargement)."},
+          "max_duration_s": {"type": "number", "minimum": 1, "maximum": 3600, "description": "Durée au-delà de laquelle le duel est nul, en s."},
+          "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+          "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
+        }
+      }
+    }
+  }
+}

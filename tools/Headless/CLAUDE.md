@@ -15,6 +15,8 @@ Ligne de commande hors Unity (T-S1-08, T-S1-11). Règles générales :
   T-S4-09 : `simulate duel <scénario>` (`SimulateDuel` sur `Sim.Tactical.Combat.DuelBench`, scénarios de
   `data/base/units/duels.json` ; `--runs` (défaut 100), `--seed`, `--threads` (duels répartis, cumul dans l'ordre des graines :
   même sortie), `--data`).
+  T-S5-10 : `simulate vehicle-duel <scénario>` (`SimulateVehicleDuel` sur `Sim.Tactical.Vehicles.VehicleDuelBench`, scénarios de
+  `data/base/vehicles/vehicle_duels.json` ; une ligne JSON par distance de la matrice ; `--runs`, `--seed`, `--threads`, `--data`).
   Les autres verbes arrivent avec
   leurs systèmes.
 

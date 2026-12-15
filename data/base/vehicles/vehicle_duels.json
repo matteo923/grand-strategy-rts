@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {"id": "vduel.panzer_iv_vs_t_70",
+     "attacker": {"vehicle": "vehicle.ger.panzer_iv_f2", "training": 50}, "defender": {"vehicle": "vehicle.sov.t_70", "training": 50},
+     "distances_m": [200, 500, 1000], "margin_m": 12, "max_duration_s": 300, "certainty": "incertain",
+     "sources": ["docs/design/roadmap.md (S5, T-S5-10 : matrice de duels à 200, 500 et 1 000 m ; tests d'acceptation : un char moyen à canon long bat un char léger à 500 m dans au moins 90 % des duels)", "valeurs de conception sans source (T-S5-10) : entraînement moyen (50) des deux tireurs, margin_m, max_duration_s"]},
+    {"id": "vduel.panzer_iv_vs_m42",
+     "attacker": {"vehicle": "vehicle.ger.panzer_iv_f2", "training": 50}, "defender": {"vehicle": "vehicle.sov.m42_45mm", "training": 50},
+     "distances_m": [200, 500, 1000], "margin_m": 12, "max_duration_s": 300, "certainty": "incertain",
+     "sources": ["docs/design/roadmap.md (S5, objectif : un char moyen affronte un char léger et un canon antichar ; T-S5-10 : matrice à 200, 500 et 1 000 m)", "valeurs de conception sans source (T-S5-10) : entraînement moyen (50) des deux tireurs, margin_m, max_duration_s"]},
+    {"id": "vduel.sdkfz_222_vs_t_70",
+     "attacker": {"vehicle": "vehicle.ger.sdkfz_222", "training": 50}, "defender": {"vehicle": "vehicle.sov.t_70", "training": 50},
+     "distances_m": [200, 500, 1000], "margin_m": 12, "max_duration_s": 300, "certainty": "incertain",
+     "sources": ["docs/design/roadmap.md (S5, T-S5-10 : matrice à 200, 500 et 1 000 m ; voiture blindée contre char léger, troisième paire armée des véhicules d'essai)", "valeurs de conception sans source (T-S5-10) : entraînement moyen (50) des deux tireurs, margin_m, max_duration_s"]}
+  ]
+}

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # T-S1-11, T-S2-07, T-S2-08, T-S4-09 : test d'acceptation de Tools.Headless : verbes validate-data, replay, hash, bench, export-overlay, bake-map
-# et simulate duel,
+# simulate duel et simulate vehicle-duel,
 # sortie JSON (un document par exécution, sur stdout), option --seed, codes de sortie 0 (succès), 1 (échec), 2 (usage).
 # Usage : tools/test-headless.sh   (code 0 = vert, ~10 s)
 set -u -o pipefail
@@ -183,6 +183,25 @@ assert d["defender_dead_mean"] + d["defender_wounded_mean"] <= 8 and 0 <= d["def
 v=$(th simulate duel duel.inconnu --runs 1)
 [ $? -eq 1 ] && json_ok "$v" && [ -n "$(champ "$v" error)" ] || ko "simulate duel : scénario inconnu sans erreur JSON ($v)"
 
+# 4c. simulate vehicle-duel (T-S5-10) : une ligne JSON par distance de la matrice (200, 500, 1 000 m), comptes cohérents,
+#     --threads sans effet sur la sortie, autre graine = autre hash, scénario inconnu : code 1 en JSON.
+z=$(th simulate vehicle-duel vduel.panzer_iv_vs_m42 --runs 2 --seed 5) || ko "simulate vehicle-duel : code non nul ($z)"
+[ "$(printf '%s\n' "$z" | wc -l)" -eq 3 ] || ko "simulate vehicle-duel : 3 lignes attendues ($z)"
+python3 -c '
+import json,sys
+lignes = [json.loads(l) for l in sys.argv[1].splitlines()]
+assert [d["distance_m"] for d in lignes] == [200, 500, 1000], lignes
+for d in lignes:
+    assert d["verb"] == "simulate" and d["mode"] == "vehicle-duel" and d["scenario"] == "vduel.panzer_iv_vs_m42" and d["runs"] == 2, d
+    assert d["attacker_wins"] + d["defender_wins"] + d["draws"] == 2, d
+    assert 0 < d["duration_min_s"] <= d["duration_mean_s"] <= d["duration_max_s"] <= 300, d
+    assert d["attacker_shots_mean"] > 0 and len(d["hash"]) == 16, d
+' "$z" 2>/dev/null || ko "simulate vehicle-duel : champs ($z)"
+[ "$(th simulate vehicle-duel vduel.panzer_iv_vs_m42 --runs 2 --seed 5 --threads 2)" = "$z" ] || ko "simulate vehicle-duel : --threads change la sortie"
+[ "$(th simulate vehicle-duel vduel.panzer_iv_vs_m42 --runs 2 --seed 6)" != "$z" ] || ko "simulate vehicle-duel : autre graine, même sortie"
+v=$(th simulate vehicle-duel vduel.inconnu --runs 1)
+[ $? -eq 1 ] && json_ok "$v" && [ -n "$(champ "$v" error)" ] || ko "simulate vehicle-duel : scénario inconnu sans erreur JSON ($v)"
+
 # 5. Lignes de commande incorrectes : code 2.
 usage "sans verbe"
 usage "verbe inconnu" simulate-tout
@@ -211,5 +230,8 @@ usage "simulate mode inconnu" simulate bataille duel.equal_riflemen
 usage "simulate duel sans scénario" simulate duel
 usage "simulate duel zéro tirage" simulate duel duel.equal_riflemen --runs 0
 usage "simulate duel option inconnue" simulate duel duel.equal_riflemen --ticks 3
+usage "simulate vehicle-duel sans scénario" simulate vehicle-duel
+usage "simulate vehicle-duel zéro tirage" simulate vehicle-duel vduel.panzer_iv_vs_t_70 --runs 0
+usage "simulate vehicle-duel option inconnue" simulate vehicle-duel vduel.panzer_iv_vs_t_70 --distance 500
 
 [ $echecs -eq 0 ] && echo "test-headless : OK" || { echo "test-headless : $echecs échec(s)"; exit 1; }
