@@ -144,7 +144,7 @@ namespace Sim.Tactical.Units
 
         public FVec2 DestinationOf(int soldier) => _destination[Check(soldier)];
 
-        public Gait GaitOf(int soldier) => _gait[Check(soldier)];
+        public Gait GaitOf(int soldier) => _direct[Check(soldier)] ? _directGait[soldier] : _gait[soldier];
 
         /// <summary>Donne au soldat une destination dans la carte et une allure ; prise en compte au prochain <see cref="Step"/>.</summary>
         public void SetDestination(int soldier, FVec2 destination, Gait gait)

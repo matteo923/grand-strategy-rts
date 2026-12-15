@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-15, sprint S6 ouvert (brief et T-S6-01 en PR) ; S5 clos (PR 45 à 56)
+# HANDOFF : état au 2026-12-15, sprint S6 ouvert (T-S6-01 dans main, T-S6-02 en PR) ; S5 clos (PR 45 à 56)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -1018,8 +1018,30 @@
     à la mort, la caméra RTS revient et l'escouade est sélectionnée. Compilée hors Unity (`UnityEngine.Modules`), pas lancée en Play ici.
   - Mesures : validate-data, formatage, build `-warnaserror`, 986 tests unitaires et 23 de propriétés verts (4 min 56 en Debug),
     `determinisme.sh` joué ; étapes qui exigent Python (`depot`, `test-headless`, `test-determinisme`, `perf.py`) laissées à la CI.
+- T-S6-02 Caméra à la troisième personne (branche `claude/t-s6-02-camera-epaule`, depuis `main` à `608f621`, T-S6-01 fusionné en PR 57) :
+  - Plan : 1) lecture de visée en simulation ; 2) réglages et contrôleur pur de la caméra épaule ; 3) réticule = P_touche convertie
+    en cône ; 4) démo F11 (fondus sous 200 ms, retour sur l'escouade à la mort) ; 5) tests d'abord.
+  - `Sim.Tactical.Combat.DirectAim` et `FireControl.ReadDirectAim(soldat, distance de repli)` : cible courante, distance, P_touche du
+    prochain coup (même calcul que le tir, factorisé dans `ShotChance` en gardant l'ordre des produits : replays et golden inchangés),
+    visée et rechargement restants, munitions ; sans cible : homme debout à découvert à la distance de repli. Lecture seule, sans allocation.
+  - Correctif de T-S6-01 : `SoldierMovement.GaitOf` rend l'allure directe d'un soldat contrôlé (avant : l'allure de son dernier ordre,
+    donc un soldat contrôlé qui courait tirait avec la pénalité de la marche). Change les parties avec contrôle direct seulement.
+  - Présentation (`Cameras/`, sans `UnityEngine`, testée) : `ShoulderCameraSettings` (`data/base/camera/shoulder_camera.json` + schéma,
+    `blend_s` borné à 0,2 s au chargement) et `ShoulderCameraController` (pose épaule droite selon lacet, site, posture et visée ;
+    souris ; fondu adouci, cap par le plus court ; rayon du réticule tan θ = demi-largeur de cible / (P × distance) ; cône de choix).
+    `RtsCameraRig.FocusOn` et `CurrentPose` ; `Game.Presentation` référence `Game.Presentation.Cameras`.
+  - Démo (`Infantry/SoldierDemoView.Direct.cs`) : F11 = fondu de la caméra RTS vers la caméra épaule (0,15 s, temps réel), souris
+    lacet et site (site quantifié dans la `DirectInput`), clic droit = caméra rapprochée, champ 40° ; réticule centré sur le point visé
+    (cercle de dispersion, cercle pâle du cône de 5°, gris en visée ou rechargement, rouge prêt sur une cible) ; F11 ou mort = fondu
+    retour, à la mort recentré sur l'escouade. Compilée hors Unity (`UnityEngine.Modules`), pas lancée en Play ici.
+  - Tests : `tests/unit/DirectAimTests.cs` (6) et `ShoulderCameraTests.cs` (6), rouges (types absents) puis verts.
+  - Mesures : validate-data, formatage, build `-warnaserror`, 998 tests unitaires et 23 de propriétés verts (5 min 09 en Debug),
+    `determinisme.sh` joué ; code Unity compilé hors éditeur (`UnityEngine.Modules`, 0 erreur) ; étapes qui exigent Python (`depot`,
+    `check-sprints`, `test-headless`, `test-determinisme`, `perf.py`) laissées à la CI. Le test d'isolement de la caméra
+    (`RtsCameraControllerTests`) interdit de nommer la simulation, même en commentaire : `Cameras/` reste sans dépendance.
 ## En cours
-- Sprint S6 ouvert : brief et T-S6-01 sur `claude/t-s6-01-controle-direct` (PR 57, à fusionner). Suivant : T-S6-02.
+- Sprint S6 ouvert : T-S6-02 sur `claude/t-s6-02-camera-epaule` (PR 58, à fusionner). Suivant : T-S6-03.
+- T-S6-01 dans `main` (PR 57).
 - Sprint S5 clos : T-S5-01 à T-S5-10 dans `main` (PR 45 à 55) ; clôture sur `claude/cloture-s5` (PR à fusionner). Suivant : brief S6.
 - Sprint S4 clos : T-S4-01 à T-S4-09 dans `main` (PR 31 à 42) ; clôture sur `claude/cloture-s4` (PR à fusionner). Suivant : brief S5.
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
@@ -1534,6 +1556,12 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S6-02) **Lecture de la spec** : 1) la simulation n'a pas de cône géométrique pour l'infanterie (un coup touche avec P_touche) :
+  le réticule montre le cône dans lequel une cible de 0,25 m de demi-largeur (valeur de conception, `incertain`) occupe la fraction
+  P_touche, soit tan θ = 0,25 / (P × d) ; sans cible dans le cône, P lue à 100 m contre un homme debout à découvert ; 2) correctif de
+  `GaitOf` sous contrôle direct (course = pénalité de course) ; 3) caméra sans collision avec le relief ni les maisons (à reprendre
+  avec T-S6-03) ; 4) bascule = fondu de 0,15 s en temps réel (sous 200 ms, mesure chronométrée dans Unity non faite ici) ; 5) taille :
+  ~330 lignes neuves hors tests ; 5 fichiers de code modifiés (`FireControl`, `SoldierMovement`, `RtsCameraRig`, asmdef, démo).
 - (T-S6-01) **Lecture de la spec** : 1) un soldat par joueur ; prendre un autre soldat relâche le premier (bascule soldat → tireur de
   char de la démo S6), un soldat tenu par un autre joueur est refusé ; 2) tir direct = ennemi possible le plus proche de l'axe de
   visée dans un cône de 5° (valeur de conception), règles de touche de l'IA, une nouvelle cible coûte la visée habituelle (pas de
@@ -2203,9 +2231,13 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S6-02 Caméra à la troisième personne (après fusion de T-S6-01) : remplacer la caméra de dos grossière de la démo F11, réticule
-du cône de visée (`DirectControlRules`) ; ramener la caméra RTS sur l'escouade à la mort (la démo ne fait que la sélectionner).
-Trancher aussi les « Décisions à valider » de T-S6-01 et, toujours ouvertes, celles de S5.
+T-S6-03 Vue de tireur et de pilote (après fusion de T-S6-02) : brancher le contrôle direct sur le canon (`VehicleGunnery`, site déjà
+transporté par `DirectInput`), lunette ×3 et ×6 à partir de `ShoulderCameraController` ; collision de la caméra épaule avec le relief.
+Trancher aussi les « Décisions à valider » de T-S6-02, de T-S6-01 et, toujours ouvertes, celles de S5.
+Démo T-S6-02 (< 3 min) : Unity, menu « GSR > Démo jouable », Play ; clic gauche sur une escouade bleue, F11 : la caméra glisse en
+0,15 s derrière l'épaule droite du chef ; souris : lacet et site ; le réticule s'élargit en marchant (W), plus encore en courant
+(Maj+W), se resserre couché (X) ; clic droit : caméra rapprochée, réticule gris pendant la visée puis rouge sur l'ennemi de l'est ;
+clic gauche : il tire ; F11 : fondu retour vers la vue RTS. Laisser le chef se faire tuer : la vue RTS revient centrée sur l'escouade.
 Démo T-S6-01 (< 3 min) : Unity, menu « GSR > Démo jouable », Play ; clic gauche sur une escouade bleue, F11 : la caméra passe
 derrière son chef ; WASD et la souris le déplacent pendant que l'escouade reste en formation ; clic droit (visée) + clic gauche
 vers l'est : il tire sur l'ennemi dans l'axe ; sans visée, sous le feu, il se couche ; F11 : caméra RTS, il reprend son ordre.

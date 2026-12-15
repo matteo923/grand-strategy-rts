@@ -210,6 +210,27 @@ namespace Sim.Tactical.Combat
         /// <summary>Vrai si le dernier coup tiré a touché (dérivé, comme <see cref="LastImpactOf"/>).</summary>
         public bool LastShotHitOf(int soldier) => _lastHit[Check(soldier)];
 
+        /// <summary>
+        /// Lecture de visée pour le réticule (T-S6-02), sans rien écrire ni allouer : P_touche du prochain coup sur la cible
+        /// courante (même calcul que le tir), sinon contre un homme debout à découvert à <paramref name="fallbackDistanceM"/>.
+        /// </summary>
+        public DirectAim ReadDirectAim(int soldier, Fix fallbackDistanceM)
+        {
+            int i = Check(soldier);
+            if (fallbackDistanceM < Fix.Zero)
+            {
+                throw new ArgumentOutOfRangeException(nameof(fallbackDistanceM), fallbackDistanceM, "distance de repli négative");
+            }
+            int target = _target[i] >= 0 && !_soldiers.IsDead(_target[i]) ? _target[i] : -1;
+            FVec2 from = _soldiers.PositionOf(i);
+            Fix distance = target < 0 ? fallbackDistanceM : (_soldiers.PositionOf(target) - from).Length;
+            Fix p = _weapon[i] < 0 ? Fix.Zero : target < 0
+                ? Rules.HitChance(_weapons[_weapon[i]], distance, _soldiers.PostureOf(i), _soldiers.VelocityOf(i) != FVec2.Zero,
+                    _movement.GaitOf(i), CoverLevel.None, ShooterFactor(i, Posture.Standing))
+                : ShotChance(i, target, _weapons[_weapon[i]], distance);
+            return new DirectAim(target, distance, p, _aim[i], _reload[i], _ammo[i]);
+        }
+
         /// <summary>Arme (rang dans le registre, −1 : aucune) ; chargeur plein, rechargement et cible annulés.</summary>
         public void SetWeapon(int soldier, int weapon)
         {
@@ -584,10 +605,7 @@ namespace Sim.Tactical.Combat
                     victim = aimed;
                     at = _soldiers.PositionOf(victim);
                     Fix distance = (at - from).Length;
-                    CoverLevel cover = Cover == null ? CoverLevel.None : Cover.ProtectionAt(at, from);
-                    p = Rules.HitChance(weapon, distance, _soldiers.PostureOf(i), moving, _movement.GaitOf(i), cover,
-                        Rules.TargetPostureFactor(_soldiers.PostureOf(victim)) * (Morale == null ? Fix.One : Morale.AccuracyFactor(i))
-                        * (Casualties == null ? Fix.One : Casualties.AccuracyFactor(i)));
+                    p = ShotChance(i, victim, weapon, distance);
                     side = distance > Fix.Zero ? new FVec2(from.Y - at.Y, at.X - from.X) / distance : FVec2.Zero; // unitaire, à gauche
                 }
                 bool hit = _rng.NextFix() < p;
@@ -620,6 +638,20 @@ namespace Sim.Tactical.Combat
                 _soldiers.SetFacing(i, angle < Fix.Zero ? angle + Fix.TwoPi : angle >= Fix.TwoPi ? Fix.Zero : angle);
             }
         }
+
+        /// <summary>P_touche de <paramref name="i"/> sur <paramref name="victim"/> : tir (<see cref="Fire"/>) et réticule (<see cref="ReadDirectAim"/>).</summary>
+        private Fix ShotChance(int i, int victim, WeaponDefinition weapon, Fix distance)
+        {
+            FVec2 from = _soldiers.PositionOf(i), at = _soldiers.PositionOf(victim);
+            CoverLevel cover = Cover == null ? CoverLevel.None : Cover.ProtectionAt(at, from);
+            return Rules.HitChance(weapon, distance, _soldiers.PostureOf(i), _soldiers.VelocityOf(i) != FVec2.Zero, _movement.GaitOf(i),
+                cover, ShooterFactor(i, _soldiers.PostureOf(victim)));
+        }
+
+        // Ordre des produits du tir de T-S4-06 gardé (le point fixe n'est pas associatif au bit près : replays et golden inchangés).
+        private Fix ShooterFactor(int i, Posture target) =>
+            Rules.TargetPostureFactor(target) * (Morale == null ? Fix.One : Morale.AccuracyFactor(i))
+            * (Casualties == null ? Fix.One : Casualties.AccuracyFactor(i));
 
         private static int ReloadTicks(WeaponDefinition weapon) =>
             Math.Max(1, (int)(weapon.ReloadSeconds * (Fix)SoldierMovement.TicksPerSecond));

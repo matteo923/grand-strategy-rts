@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "T-S6-02 : réglages de la caméra à la troisième personne (présentation). Distances en mètres, angles en degrés, temps en secondes.",
+  "type": "object",
+  "required": ["entries"],
+  "additionalProperties": false,
+  "properties": {
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "source", "certainty", "eye_height_standing", "eye_height_crouched", "eye_height_prone", "distance",
+          "shoulder_offset", "aim_distance", "aim_shoulder_offset", "fov", "aim_fov", "pitch_min", "pitch_max", "mouse_deg_per_unit",
+          "blend_s", "reticle_target_half_width_m", "reticle_reference_distance_m"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string"},
+          "source": {"type": "string", "minLength": 1, "description": "Origine des valeurs (réglage de conception ou référence)."},
+          "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+          "eye_height_standing": {"type": "number", "minimum": 0.1, "maximum": 3, "description": "Hauteur du pivot au-dessus du sol, debout (m)."},
+          "eye_height_crouched": {"type": "number", "minimum": 0.1, "maximum": 3, "description": "Hauteur du pivot, accroupi (m)."},
+          "eye_height_prone": {"type": "number", "minimum": 0.1, "maximum": 3, "description": "Hauteur du pivot, couché (m)."},
+          "distance": {"type": "number", "minimum": 0.5, "maximum": 30, "description": "Recul derrière le pivot hors visée (m)."},
+          "shoulder_offset": {"type": "number", "minimum": -5, "maximum": 5, "description": "Décalage à droite du pivot hors visée (m)."},
+          "aim_distance": {"type": "number", "minimum": 0.2, "maximum": 30, "description": "Recul derrière le pivot en visée (m)."},
+          "aim_shoulder_offset": {"type": "number", "minimum": -5, "maximum": 5, "description": "Décalage à droite en visée (m)."},
+          "fov": {"type": "number", "minimum": 10, "maximum": 120, "description": "Champ vertical hors visée (degrés)."},
+          "aim_fov": {"type": "number", "minimum": 5, "maximum": 120, "description": "Champ vertical en visée (degrés)."},
+          "pitch_min": {"type": "number", "minimum": -89, "maximum": 0, "description": "Site minimal (degrés, négatif vers le bas)."},
+          "pitch_max": {"type": "number", "minimum": 0, "maximum": 89, "description": "Site maximal (degrés)."},
+          "mouse_deg_per_unit": {"type": "number", "minimum": 0.01, "maximum": 100, "description": "Rotation par unité d'axe de souris (degrés)."},
+          "blend_s": {"type": "number", "minimum": 0.01, "maximum": 0.2, "description": "Durée de la bascule entre vue RTS et vue épaule (s, test du sprint S6 : sous 200 ms)."},
+          "reticle_target_half_width_m": {"type": "number", "minimum": 0.05, "maximum": 5, "description": "Demi-largeur de la cible de référence : à P_touche = 1, le réticule la couvre juste (m)."},
+          "reticle_reference_distance_m": {"type": "number", "minimum": 1, "maximum": 5000, "description": "Distance de lecture de P_touche sans cible dans le cône (m)."}
+        }
+      }
+    }
+  }
+}

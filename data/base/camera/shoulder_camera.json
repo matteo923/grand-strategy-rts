@@ -1,0 +1,24 @@
+{
+  "entries": [
+    {
+      "id": "camera.shoulder.default",
+      "source": "Réglage de conception T-S6-02 (confort de lecture, pas une donnée historique) ; blend_s borné à 0,2 s par le test du sprint S6 (bascule de vue sous 200 ms). reticle_target_half_width_m : demi-largeur d'un homme debout vu de face, valeur de conception incertaine, sert seulement à convertir P_touche en cône à l'écran.",
+      "certainty": "incertain",
+      "eye_height_standing": 1.6,
+      "eye_height_crouched": 1.1,
+      "eye_height_prone": 0.4,
+      "distance": 3.5,
+      "shoulder_offset": 0.7,
+      "aim_distance": 1.6,
+      "aim_shoulder_offset": 0.5,
+      "fov": 60,
+      "aim_fov": 40,
+      "pitch_min": -60,
+      "pitch_max": 60,
+      "mouse_deg_per_unit": 3,
+      "blend_s": 0.15,
+      "reticle_target_half_width_m": 0.25,
+      "reticle_reference_distance_m": 100
+    }
+  ]
+}

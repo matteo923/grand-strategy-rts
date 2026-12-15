@@ -26,6 +26,19 @@ namespace Game.Presentation.Cameras
 
         public RtsCameraState State => _state;
 
+        /// <summary>Pose que la caméra prend quand elle a la main (T-S6-02 : cible du fondu de retour depuis la caméra épaule).</summary>
+        public RtsCameraPose CurrentPose => RtsCameraController.Pose(_state, _settings);
+
+        /// <summary>Recentre le point visé (T-S6-02 : escouade du soldat contrôlé mort), zoom et cap gardés, dans les limites.</summary>
+        public void FocusOn(float x, float z)
+        {
+            _state = RtsCameraController.Step(new RtsCameraState(x, z, _state.Distance, _state.Yaw), default, _settings, _bounds, 0f);
+            if (enabled)
+            {
+                Apply();
+            }
+        }
+
         /// <summary>Limites imposées par la carte affichée (rendu de carte) ; recentre la caméra dans ces limites.</summary>
         public void SetBounds(RtsCameraBounds bounds)
         {
