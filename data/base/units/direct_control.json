@@ -1,0 +1,5 @@
+{
+  "aim_cone_deg": 5,
+  "certainty": "incertain",
+  "sources": ["docs/design/roadmap.md (ch. S6, T-S6-01 : commande DirectInput à 20 Hz, angles de visée quantifiés, tir, rechargement, posture)", "valeur de conception sans source (T-S6-01) : aim_cone_deg, demi-angle autour de l'axe de visée dans lequel le tir direct choisit sa cible"]
+}

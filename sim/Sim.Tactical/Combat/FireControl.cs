@@ -62,6 +62,7 @@ namespace Sim.Tactical.Combat
         private readonly byte[] _incoming; // effet le plus grave reçu pendant le tick (dérivé, remis à zéro)
         private readonly FVec2[] _lastImpact; // T-S4-08 : point d'impact du dernier coup (dérivé, ni hash ni snapshot)
         private readonly bool[] _lastHit;
+        private DirectControl _direct;
 
         /// <param name="morale">Règles de suppression et de moral (T-S4-05) : crée <see cref="Morale"/> ; null : ni l'un ni l'autre.</param>
         /// <param name="orders">Ordres pour les replis du moral (<c>Retreat</c>) ; null : course directe.</param>
@@ -108,6 +109,25 @@ namespace Sim.Tactical.Combat
         }
 
         public CombatRules Rules { get; }
+
+        /// <summary>
+        /// Contrôle direct (T-S6-01), ou null (aussi posé sur <see cref="Morale"/>). Soldat contrôlé : cible = ennemi possible
+        /// (mode de tir ignoré) en ligne de vue le plus proche de l'axe de visée, dans le cône des règles, revue à chaque tick (une
+        /// nouvelle cible coûte la visée habituelle) ; tir seulement gâchette tenue, rechargement sur demande, ni grenade
+        /// automatique ni orientation vers la cible (le lacet du joueur).
+        /// </summary>
+        public DirectControl Direct
+        {
+            get => _direct;
+            set
+            {
+                _direct = value;
+                if (Morale != null)
+                {
+                    Morale.Direct = value;
+                }
+            }
+        }
 
         /// <summary>Points de couverture (T-S4-04) : couverture de la cible face au tireur à chaque coup ; null : aucune.</summary>
         public CoverPoints Cover { get; }
@@ -277,14 +297,20 @@ namespace Sim.Tactical.Combat
                 {
                     _deploy[i] = weapon.DeployTicks; // bouger replie l'arme
                 }
-                bool acquired = UpdateTarget(i, weapon, choose);
+                bool direct = _direct != null && _direct.IsControlled(i);
+                if (direct && (_direct.ButtonsOf(i) & DirectButtons.Reload) != 0 && _reload[i] == 0 && _ammo[i] < weapon.Magazine)
+                {
+                    _reload[i] = ReloadTicks(weapon);
+                }
+                bool acquired = direct ? DirectTarget(i, weapon) : UpdateTarget(i, weapon, choose);
                 int target = _target[i];
                 if (target >= 0 && !acquired && _aim[i] > 0)
                 {
                     _aim[i]--;
                 }
-                bool throwing = target >= 0 && _aim[i] == 0 && Grenades.CanThrow(i, _soldiers.PositionOf(target), automatic: true);
-                bool ready = !throwing && target >= 0 && _aim[i] == 0 && _reload[i] == 0 && _deploy[i] == 0;
+                bool throwing = !direct && target >= 0 && _aim[i] == 0 && Grenades.CanThrow(i, _soldiers.PositionOf(target), automatic: true);
+                bool ready = !throwing && target >= 0 && _aim[i] == 0 && _reload[i] == 0 && _deploy[i] == 0
+                    && (!direct || (_direct.ButtonsOf(i) & DirectButtons.Fire) != 0);
                 if (throwing)
                 {
                     Grenades.Throw(i, _soldiers.PositionOf(target), tick, ThrowAccuracy(i));
@@ -495,7 +521,7 @@ namespace Sim.Tactical.Combat
         }
 
         /// <summary>Vrai si <paramref name="j"/> est une cible possible de <paramref name="i"/> (hors ligne de vue) ; rend son score.</summary>
-        private bool Candidate(int i, int j, WeaponDefinition weapon, out Fix score)
+        private bool Candidate(int i, int j, WeaponDefinition weapon, out Fix score, bool ignoreMode = false)
         {
             score = Fix.Zero;
             SoldierState state = _soldiers.StateOf(j);
@@ -514,11 +540,11 @@ namespace Sim.Tactical.Combat
             int aimedAt = _target[j];
             bool firingAtUs = aimedAt >= 0 && _soldiers.SquadOf(aimedAt) == _soldiers.SquadOf(i)
                 && _visibility.SideOf(aimedAt) == _visibility.SideOf(i);
-            if (_mode[i] == FireMode.ReturnFire && !firingAtUs)
+            if (!ignoreMode && _mode[i] == FireMode.ReturnFire && !firingAtUs)
             {
                 return false;
             }
-            if (_mode[i] == FireMode.CoverSector)
+            if (!ignoreMode && _mode[i] == FireMode.CoverSector)
             {
                 FVec2 direction = _sector[i] - _soldiers.PositionOf(i);
                 if (FVec2.Dot(direction, to) < Rules.SectorCos * direction.Length * distance)
@@ -586,13 +612,56 @@ namespace Sim.Tactical.Combat
             }
             if (_ammo[i] == 0)
             {
-                _reload[i] = Math.Max(1, (int)(weapon.ReloadSeconds * (Fix)SoldierMovement.TicksPerSecond));
+                _reload[i] = ReloadTicks(weapon);
             }
-            if (!moving && to != from)
+            if (!moving && to != from && (_direct == null || !_direct.IsControlled(i)))
             {
                 Fix angle = FixMath.Atan2(to.Y - from.Y, to.X - from.X);
                 _soldiers.SetFacing(i, angle < Fix.Zero ? angle + Fix.TwoPi : angle >= Fix.TwoPi ? Fix.Zero : angle);
             }
+        }
+
+        private static int ReloadTicks(WeaponDefinition weapon) =>
+            Math.Max(1, (int)(weapon.ReloadSeconds * (Fix)SoldierMovement.TicksPerSecond));
+
+        /// <summary>
+        /// Cible du soldat contrôlé (T-S6-01) : ennemi possible en ligne de vue, dans le cône de visée, de plus petit écart à l'axe
+        /// (égalité : plus petit indice). Vrai si une nouvelle cible vient d'être prise (visée qui commence).
+        /// </summary>
+        private bool DirectTarget(int i, WeaponDefinition weapon)
+        {
+            Fix yaw = _direct.YawOf(i);
+            var axis = new FVec2(FixMath.Cos(yaw), FixMath.Sin(yaw));
+            FVec2 from = _soldiers.PositionOf(i);
+            Fix cone = _direct.Rules.AimConeCos;
+            int best = -1;
+            Fix bestCos = Fix.Zero;
+            for (int j = 0; j < _soldiers.Count; j++)
+            {
+                FVec2 to = _soldiers.PositionOf(j) - from;
+                if (j == i || to == FVec2.Zero)
+                {
+                    continue;
+                }
+                Fix cos = FVec2.Dot(axis, to) / to.Length;
+                if (cos >= cone && (best < 0 || cos > bestCos) && Candidate(i, j, weapon, out _, ignoreMode: true)
+                    && _visibility.HasLineOfSight(i, j))
+                {
+                    best = j;
+                    bestCos = cos;
+                }
+            }
+            if (best == _target[i])
+            {
+                return false;
+            }
+            _target[i] = best;
+            if (best < 0)
+            {
+                return false;
+            }
+            _aim[i] = AimTicksOf(i);
+            return true;
         }
 
         /// <summary>Ennemi visé par un coup de balayage : tiré au hasard parmi les cibles possibles proches de la cible.</summary>
