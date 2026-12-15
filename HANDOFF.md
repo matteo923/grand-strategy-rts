@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-15, sprint S5 ouvert (T-S5-01 à T-S5-09 fusionnés, T-S5-10 en PR)
+# HANDOFF : état au 2026-12-15, sprint S5 clos (T-S5-01 à T-S5-10 fusionnés, PR 45 à 55 ; clôture en PR)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -979,9 +979,20 @@
     paires, 6 refus, distance hors matrice, même graine = même résultat quel que soit l'ordre (et `RunMany` = `Run` graine par graine),
     fin quand un camp ne peut plus tirer, plafond = nul, chaque case de la matrice jouée, critère du sprint (Panzer IV bat T-70 à
     500 m dans ≥ 90 % des duels, `DUELS` duels, 30 par défaut, nuls comptés comme défaites), zéro allocation par tick.
+- Clôture du sprint S5 (branche `claude/cloture-s5`, depuis `main` à `2ec5bfa`) :
+  - Bilan : T-S5-01 à T-S5-10 dans `origin/main` (PR 45 à 53 et 55 ; PR 54 hors sprint, limite du job `dotnet`). Aucun ticket ouvert.
+  - Tests manquants écrits depuis la spécification : `tests/unit/SprintS5Tests.cs` (3) : objectif de bout en bout (Panzer IV contre
+    T-70 et M-42 à 500 m, toute la chaîne IA, mouvement, tir, dégâts, 6 graines : chaque coup au but recalculé depuis son tracé ;
+    quand la jauge pure dit 0 ou 1, l'issue la suit ; plusieurs faces, des percés et des arrêtés, composants et équipiers touchés) ;
+    tir de flanc à la lettre au tirage nominal U = 1 (tous les obus, flancs du T-70 et du Panzer IV, 100 à 2 000 m, 0 à 60°) ;
+    40 véhicules en mouvement avec toute la chaîne (le test de T-S5-05 ne mesurait que le mouvement) : moyenne, 99e centile, zéro
+    allocation, au moins 20 véhicules en mouvement en moyenne et des coups tirés pendant la mesure.
+  - `tools/test-sprint-s5.sh` : les quatre critères (golden de T-S5-03 vert et inchangé depuis son ajout `d295d72` ; `simulate
+    vehicle-duel` sur 1 000 duels et `VehicleDuelBenchTests.Sprint_` avec `DUELS=1000` ; flanc par `ResolveShot`, par la jauge et au
+    tirage nominal ; 40 véhicules en Release), l'objectif, la capture CI. **Vert** (~1 min sur 16 fils). Sans Python.
+  - Démo (< 3 min) : voir « Prochain ticket recommandé ».
 ## En cours
-- T-S5-10 Banc de duel de véhicules sur `claude/t-s5-10-banc-duel-vehicules`, PR à fusionner (T-S5-01 à T-S5-09 fusionnés : PR 45 à 53).
-  Suivant : clôture du sprint S5 (`tools/test-sprint-s5.sh`).
+- Sprint S5 clos : T-S5-01 à T-S5-10 dans `main` (PR 45 à 55) ; clôture sur `claude/cloture-s5` (PR à fusionner). Suivant : brief S6.
 - Sprint S4 clos : T-S4-01 à T-S4-09 dans `main` (PR 31 à 42) ; clôture sur `claude/cloture-s4` (PR à fusionner). Suivant : brief S5.
 - Direct3D 11 sous Windows (ADR-008, branche `claude/unity-dx11-windows`) : la démo n'affichait rien sous Direct3D 12 sur le PC
   de l'utilisateur ; `unity/ProjectSettings/` versionné en entier. Cause Direct3D 12 non trouvée (voir « Dette connue »).
@@ -1495,6 +1506,15 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (Clôture S5) **À trancher en priorité** (la clôture n'en tranche aucune) : 1) tir de flanc (T-S5-03) : garder la lecture
+  « P(d) × U_min > T_eff × K » ou supprimer U sur les flancs ; la clôture vérifie aussi la lettre au tirage nominal U = 1 (vert) ;
+  2) Panzer IV contre M-42 ≈ 50 / 50 (T-S5-10) et, dans l'objectif, le Panzer IV seul face au T-70 et au M-42 ne reste debout que
+  1 fois sur 6 : le BR-240 (61 mm à 500 m, `incertain`) perce l'avant du Panzer IV ; à confirmer par la relecture de
+  `docs/historical/vehicules.md` (tout `incertain`) avant de rééquilibrer ; 3) tailles des PR de S5 (toutes au-delà de 800 lignes).
+- (Clôture S5) **Lecture des critères** : « tick sous 2 ms » = moyenne sur 400 ticks en Release (99e centile publié), avec toute la
+  chaîne des véhicules, sans infanterie ni vision ; « 40 véhicules en mouvement » = au moins 20 en mouvement en moyenne pendant la
+  mesure (les autres sont hors de combat, arrivés, ou pièces tractées). « Chaque tir résolu par face, angle, distance et obus » :
+  vérifié sur les coups dont la jauge pure (sans tirage) impose l'issue (0 ou 1) ; les autres dépendent du tirage U.
 - (T-S5-10) **Lecture de la spec** : un duel = un véhicule par camp, face à face sur herbe plate, sans ordre (l'IA de T-S5-08 seule) ;
   « battre » = l'adversaire ne peut plus tirer de son canon principal (hors de combat, canon détruit ou tireur hors de combat) alors
   que le vainqueur le peut ; nul au plafond de 300 s ou si les deux tombent au même tick (compté comme défaite pour le critère).
@@ -1838,6 +1858,12 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   reste vert en silence ; `[Property]` est ambigu avec `NUnit.Framework.PropertyAttribute`.
 
 ## Règles proposées pour CLAUDE.md (à valider, non appliquées)
+- (Clôture S5) Piège : « Test d'allocation nulle en Release : 24 octets fixes peuvent apparaître une fois (indépendants du nombre
+  d'appels, même sans JIT à étages) ; mesurer deux boucles et exiger un écart nul, ou ne mesurer qu'en Debug. »
+- (Clôture S5) Méthode : « Un critère de performance de sprint se mesure sur toute la chaîne des systèmes concernés (ici IA,
+  mouvement, tir, dégâts), pas sur un seul système. »
+- (Clôture S5) Piège : « Ce PC n'a pas Python : `tools/check` s'arrête à `depot` ; les scripts de clôture `test-sprint-sxx.sh`
+  restent sans Python. » (ou installer Python 3 sur le PC, ce qui rendrait `tools/check` complet en local).
 - (Clôture S4) Piège : « Critère statistique d'un sprint (« dure entre 40 et 120 s ») : dire si c'est la moyenne, la médiane ou chaque
   tirage, et publier la dispersion (centiles) avec la moyenne. »
 - (Clôture S4) Piège : « Banc à N tirages indépendants : jouer les tirages en parallèle dans les tests (`Parallel.For` par graine) ;
@@ -1851,6 +1877,12 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
+- (Clôture S5) `PenetrationChanceTests.Estimate_PureEtSansAllocation` (T-S5-09) **échoue en Release** (24 octets, constants de 1 000 à
+  100 000 appels, aussi avec `DOTNET_TieredCompilation=0`) ; vert en Debug, donc dans `tools/check`. Pas une allocation par appel ;
+  test non modifié à la clôture (règle 8), exclu de `tools/test-sprint-s5.sh`. À corriger : mesure par différence de deux boucles.
+- (Clôture S5) Démo S5 non jouée en Play ici (Unity sur le PC de l'utilisateur) : la capture CI montre la scène, pas le duel F10 ;
+  banc de 40 véhicules dans `SprintS5Tests`, toujours pas dans `tests/perf/` (`perf.py` exige Python) ; équipage sorti pas converti
+  en soldats ; véhicules sans commande d'ordre ni place dans l'ordre des systèmes du tick tactique (S6 ou plus tard).
 - (T-S5-10) Duel de la démo sur sa propre herbe plate (le relief de la carte de démo ne sert qu'à poser les boîtes) ; démo non
   vérifiée en Play ici, pas de capture CI ; matrice sans clôture de sprint (`tools/test-sprint-s5.sh` à écrire à la clôture) ;
   banc « 40 véhicules en mouvement, tick sous 2 ms » avec l'IA toujours pas dans `tests/perf/` ; `tools/check` local incomplet
@@ -1983,6 +2015,16 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
 
 ## Mesures
+- Clôture S5 (PC de l'utilisateur, 16 fils) : `tools/test-sprint-s5.sh` **vert**, 60 à 71 s. 1) golden de pénétration 20 cas, inchangé
+  depuis `d295d72` ; 2) Panzer IV contre T-70 (graines 0-999) : 200 m 100 %, **500 m 1 000 / 1 000**, 1 000 m 99,6 % ; `DUELS=1000`
+  dans `VehicleDuelBenchTests` : 1 000 / 1 000, 40,7 s en moyenne ; 3) flanc : `ResolveShot` vert, au tirage U = 1, 4 314 cas où
+  P(d) > T_eff × K tous percés, 5 825 en deçà jamais percés ; 4) 40 véhicules en mouvement, Release : mouvement seul 0,044 à 0,048 ms
+  par tick ; toute la chaîne (IA, mouvement, tir, dégâts) **0,40 à 0,59 ms** en moyenne, 99e centile 0,75 à 1,02 ms, pire 1,1 à
+  17,6 ms (une pointe isolée sur un passage), 21,2 véhicules en mouvement en moyenne, 149 coups ; zéro allocation. Objectif (6
+  graines) : 50 coups au but recalculés (33 percés, 17 tenus) sur l'avant et les flancs de coque, 4 obus, issue imposée par la jauge
+  respectée 50 / 50, 16 composants endommagés, 18 équipiers blessés ou tués ; Panzer IV debout 1 fois sur 6. Capture CI de la démo :
+  run 49445546070 vert. `tools/check` : `donnees` OK (4 s), arrêt à `depot` (Python absent) ; à la main : formatage 24 s, build
+  `-warnaserror` 5 s, 974 NUnit + 23 FsCheck verts en Debug (5 min 41).
 - T-S5-10 (PC de l'utilisateur, 16 fils, Release) : `simulate vehicle-duel`, 1 000 duels par case, graines 0-999 (attaquant /
   défenseur / nuls, durée moyenne) : Panzer IV contre T-70 : 200 m 1 000 / 0 / 0, 25,0 s ; **500 m 1 000 / 0 / 0, 40,8 s** ; 1 000 m
   996 / 0 / 4, 58,7 s. Panzer IV contre M-42 : 467 / 533 / 0, 8,8 s ; 465 / 535 / 0, 9,8 s ; 532 / 466 / 2, 35,1 s. SdKfz 222 contre
@@ -2112,6 +2154,7 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
 - `tools/perf.py [--update]` (bancs d'essai, ~5 s, après build) ; `tools/test-perf.sh` (~10 s). `bench --repeat N`.
 - `tools/test-sprint-s2.sh` (critères du sprint S2, ~100 s ; `MAP_SEEDS=N` pour `MapGeneratorTests`).
 - `tools/test-sprint-s3.sh` (critères du sprint S3, ~90 s ; chrono en Release ; `S3_TICKS=N`, `NAV_PAIRS=N`).
+- `tools/test-sprint-s5.sh` (critères du sprint S5, ~1 min sur 16 fils ; `S5_DUELS=N`) ; `simulate vehicle-duel <scénario> --runs N --threads N`.
 - `tools/test-sprint-s4.sh` (critères du sprint S4, ~6 min sur 16 fils ; `S4_DUELS=N`) ; `simulate duel <scénario> --runs N --threads N`.
 - `tools/test-sprint-s3.sh` (critères du sprint S3, ~90 s ; Release pour le chrono ; `S3_TICKS=N`, `NAV_PAIRS=N`).
 - `tools/test-sprint-s1.sh` (critères du sprint S1, ~3 min) ; `hash --reload-at K` (snapshot rechargé au tick K).
@@ -2121,8 +2164,12 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-Clôture du sprint S5, après fusion de la PR de T-S5-10 : `tools/test-sprint-s5.sh` (cas de référence de pénétration, Panzer IV
-contre T-70 à 500 m sur 1 000 duels par `simulate vehicle-duel`, tir de flanc, 40 véhicules en mouvement sous 2 ms), brief S6.
+Brief du sprint S6 (« Contrôle direct, caméras et interface tactique ») après fusion de la clôture S5, puis T-S6-01. Avant :
+trancher les « Décisions à valider » de S5 (tir de flanc, équilibre Panzer IV / M-42, relecture de `docs/historical/vehicules.md`).
+Démo S5 (< 3 min) : 1) `tools/test-sprint-s5.sh` (quatre critères et objectif, ~1 min) ; 2) Unity, menu « GSR > Démo jouable
+(carte, soldats, caméra) », Play, caméra vers le nord ; 3) F9 : faces colorées par épaisseur, survol d'une face : jauge de
+pénétration depuis le canon ennemi le plus proche ; 4) F10 : duel Panzer IV contre T-70 à 500 m (traits jaunes, rouges si percé,
+vaincu en gris), F10 relance avec la graine suivante ; 5) `simulate vehicle-duel vduel.panzer_iv_vs_t_70 --runs 1000 --threads 16`.
 Démo T-S5-10 (< 3 min) : Unity, menu « GSR > Démo jouable », Play ; F10 : le Panzer IV (bleu) et le T-70 (rouge) s'affrontent à
 500 m, 120 m au sud du centre ; traits jaunes à chaque coup, rouges s'il perce ; le vaincu devient gris ; F10 relance (autre graine).
 Puis `dotnet run --project tools/Headless -c Release -- simulate vehicle-duel vduel.panzer_iv_vs_t_70 --runs 1000 --threads 16`.
