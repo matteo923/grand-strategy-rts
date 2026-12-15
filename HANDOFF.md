@@ -1040,7 +1040,7 @@
     `check-sprints`, `test-headless`, `test-determinisme`, `perf.py`) laissées à la CI. Le test d'isolement de la caméra
     (`RtsCameraControllerTests`) interdit de nommer la simulation, même en commentaire : `Cameras/` reste sans dépendance.
 ## En cours
-- Sprint S6 ouvert : T-S6-02 sur `claude/t-s6-02-camera-epaule` (PR à fusionner). Suivant : T-S6-03.
+- Sprint S6 ouvert : T-S6-02 sur `claude/t-s6-02-camera-epaule` (PR 58, à fusionner). Suivant : T-S6-03.
 - T-S6-01 dans `main` (PR 57).
 - Sprint S5 clos : T-S5-01 à T-S5-10 dans `main` (PR 45 à 55) ; clôture sur `claude/cloture-s5` (PR à fusionner). Suivant : brief S6.
 - Sprint S4 clos : T-S4-01 à T-S4-09 dans `main` (PR 31 à 42) ; clôture sur `claude/cloture-s4` (PR à fusionner). Suivant : brief S5.
