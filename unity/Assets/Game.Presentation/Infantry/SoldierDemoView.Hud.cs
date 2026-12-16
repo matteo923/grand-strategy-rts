@@ -91,6 +91,7 @@ namespace Game.Presentation.Infantry
             DrawPanel(layout.Panel);
             DrawOrderBar(layout.OrderBar);
             DrawFeed(layout.Feed);
+            DrawHitGauge(); // T-S6-07 : jauge de chance de toucher au survol d'un ennemi repéré
             if (!string.IsNullOrEmpty(GUI.tooltip))
             {
                 Vector2 m = Event.current.mousePosition;

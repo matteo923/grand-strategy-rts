@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-16, sprint S6 ouvert (T-S6-01, T-S6-02, T-S6-04 et T-S6-05 dans main, T-S6-06 en PR) ; S5 clos (PR 45 à 56)
+# HANDOFF : état au 2026-12-16, sprint S6 ouvert (T-S6-01, T-S6-02, T-S6-04 à T-S6-06 dans main, T-S6-07 en PR) ; S5 clos (PR 45 à 56)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -1099,8 +1099,30 @@
   - Mesures : validate-data, formatage, build `-warnaserror`, 1 030 tests unitaires et 23 de propriétés verts (5 min 18 en Debug) ;
     étapes qui exigent Python (`depot` hors `check-tree`, `test-headless`, `test-determinisme`, `perf.py`) laissées à la CI
     (Python absent de ce PC).
+- T-S6-07 Aides de lisibilité (branche `claude/t-s6-07-aides-lisibilite`, depuis `main` à `e1204a8`, T-S6-06 fusionné en PR 62) :
+  - Plan : 1) simulation en lecture seule : `FireControl.PreviewHitChance` et ligne de vue entre deux points ; 2) présentation sans
+    Unity (`Infantry/Core`) : jauge, mémoire des ennemis, aperçu de ligne de vue ; 3) réglages `render/legibility.json` et textes
+    `loc/{fr,en}/legibility.json` ; 4) tests d'abord ; 5) démo : jauge au survol, repères sur l'aperçu de trajet, marques qui s'estompent.
+  - Simulation (lecture seule, ni hash ni snapshot, sans allocation) : `FireControl.PreviewHitChance(tireur, cible)` = P_touche du tir
+    (`ShotChance`, couverture et garnison comprises), 0 sans arme, sans ligne de vue, sur un mort ou un ami ;
+    `Visibility.HasLineOfSight(point, posture, point, posture)` : même calcul entier que la paire de soldats (factorisé, comportement
+    inchangé : `VisibilityTests` et golden intacts).
+  - Présentation (`unity/Assets/Game.Presentation/Infantry/Core/`, compilée par `tests/unit`) : `HitGauge` / `HitGaugeReading`
+    (sélectionnés du camp qui peuvent toucher : nombre, moyenne, meilleure ; rien sur un ennemi non repéré ni sur un ami) ;
+    `EnemyMemory` (position, posture et tick relevés tant que le camp repère l'ennemi ; perdu de vue : position gardée, opacité
+    linéaire jusqu'à l'oubli au bout de `memory_fade_s` ; mort oublié) ; `PathSightPreview` (échantillons tous les `path_sample_m` le
+    long de l'aperçu de trajet, arrivée comprise, exposé si un ennemi connu le voit à moins de la portée de vue) ;
+    `LegibilitySettings` (`GaugeColor`), `LegibilityText`.
+  - Démo (`Infantry/SoldierDemoView.Legibility.cs`) : survol d'un ennemi repéré avec une escouade sélectionnée = jauge colorée et
+    « Chance de toucher N % · k tireurs » près du curseur (sinon « Aucun tireur… ») ; aperçu de trajet (T-S3-06) = repères verts hors de
+    vue, rouges en vue d'un ennemi connu ; ennemi non repéré plus dessiné (avant : assombri), marque rouge à sa dernière position
+    connue qui pâlit et rapetisse puis disparaît. Compilée hors Unity (`UnityEngine.Modules`), pas lancée en Play ici.
+  - Tests : `tests/unit/LegibilityTests.cs` (10), rouges (types absents) puis verts.
+  - Mesures : validate-data, formatage, build `-warnaserror`, 1 041 tests unitaires et 23 de propriétés verts (5 min 39 en Debug),
+    `determinisme.sh` joué ; code Unity compilé hors éditeur (`UnityEngine.Modules` 2021.3.33, 0 erreur) ; étapes qui exigent Python
+    (`depot` hors `check-tree` et `check-claude-md`, `test-headless`, `test-determinisme`, `perf.py`) laissées à la CI.
 ## En cours
-- Sprint S6 ouvert : T-S6-06 sur `claude/t-s6-06-ordres-avances` (PR à fusionner) ; T-S6-05 dans `main` (PR 60), T-S6-04 (PR 59), T-S6-02 (PR 58). Reste T-S6-03, T-S6-07 à T-S6-09.
+- Sprint S6 ouvert : T-S6-07 sur `claude/t-s6-07-aides-lisibilite` (PR à fusionner) ; T-S6-06 dans `main` (PR 62), T-S6-05 (PR 60), T-S6-04 (PR 59), T-S6-02 (PR 58). Reste T-S6-03, T-S6-08, T-S6-09.
 - T-S6-01 dans `main` (PR 57).
 - Sprint S5 clos : T-S5-01 à T-S5-10 dans `main` (PR 45 à 55) ; clôture sur `claude/cloture-s5` (PR à fusionner). Suivant : brief S6.
 - Sprint S4 clos : T-S4-01 à T-S4-09 dans `main` (PR 31 à 42) ; clôture sur `claude/cloture-s4` (PR à fusionner). Suivant : brief S5.
@@ -1617,6 +1639,15 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S6-07) **Aides de lisibilité** : 1) « chance de percer » : déjà au survol d'un véhicule (T-S5-09, F9) ; l'infanterie n'a pas
+  encore de véhicule dans sa simulation, la jauge de T-S6-07 est donc celle de toucher ; 2) jauge = moyenne par coup des sélectionnés
+  qui peuvent toucher (avec leur nombre ; la meilleure est calculée mais pas affichée), pas la chance d'abattre en une rafale ;
+  3) aperçu de ligne de vue = « un ennemi connu verrait-il ce point ? », depuis les positions vues ou mémorisées (jamais la position
+  réelle d'un ennemi caché), sa posture relevée, la posture actuelle du chef, à moins de la portée de vue ; échantillons rafraîchis
+  quand l'aperçu change et au rythme du brouillard ; 4) mémoire = ce que la simulation tient pour repéré (`IsVisibleTo`, maintien de
+  3 s compris), estompage linéaire de 30 s (présentation) ; 5) les ennemis non repérés ne sont plus dessinés dans la démo (avant :
+  assombris), sinon la marque de dernière position n'aurait pas de sens ; 6) taille : ~475 lignes de C# neuves hors tests (360 de
+  tests, 63 de données et textes), 4 fichiers de code modifiés.
 - (T-S6-06) **Ordres avancés** : 1) « ordres de couverture » lu comme « se mettre à couvert » (point de couverture libre le plus
   proche du point visé, accroupi) ; « Couvrir un secteur » existait déjà (mode de tir, T-S4-03) ; 2) la garnison existait (T-S3-05) :
   T-S6-06 lui donne la couverture lourde contre tout tireur (maisons du générateur sans fenêtres de `CoverPoints`) ; 3) tir au sol
@@ -2027,6 +2058,9 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
+- (T-S6-07) Démo non lancée en Play ici ; traceurs, cubes de suppression et icônes d'escouade peuvent encore trahir un ennemi non
+  repéré ; aperçu de ligne de vue sur l'aperçu de trajet du premier sélectionné seulement (pas pendant le contrôle direct) ; jauge
+  sans infobulle `ExplainedValue` (T-S6-09).
 - (T-S6-06) Démo non lancée en Play ici ; ordres avancés absents du verbe `simulate` et des bancs de duel ; pas d'aperçu de l'arc
   avant l'ordre ni de réglage de l'angle ou de la distance à la souris (valeurs de la barre) ; le panneau d'escouade n'affiche pas
   les ordres avancés en cours (seul le tracé au sol les montre).
@@ -2323,8 +2357,13 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S6-03 Vue de tireur et de pilote (toujours à faire, absent de `main`) ou T-S6-07 Aides de lisibilité. Trancher aussi les
-« Décisions à valider » de T-S6-06, T-S6-05, T-S6-04, T-S6-02, T-S6-01 et de S5.
+T-S6-03 Vue de tireur et de pilote (toujours à faire, absent de `main`) ou T-S6-08 Raccourcis reconfigurables. Trancher aussi les
+« Décisions à valider » de T-S6-07, T-S6-06, T-S6-05, T-S6-04, T-S6-02, T-S6-01 et de S5.
+Démo T-S6-07 (< 3 min) : Unity, menu « GSR > Démo jouable », Play ; sélectionner une escouade bleue ; survoler un rouge repéré :
+jauge et « Chance de toucher N % · k tireurs » près du curseur (s'approcher : la jauge monte ; se coucher : idem) ; promener le
+curseur sur la carte : l'aperçu de trajet porte des repères verts (hors de vue) et rouges (en vue d'un ennemi connu), derrière une
+maison ils repassent au vert ; quand un rouge sort de la vue, il disparaît et une marque rouge reste à sa dernière position, pâlit et
+s'efface en 30 s.
 Démo T-S6-06 (< 3 min) : Unity, menu « GSR > Démo jouable », Play ; sélectionner une escouade bleue ; curseur vers le nord-est, V :
 deux traits jaunes bornent l'arc, l'escouade ne tire que dedans ; Ctrl+V efface ; curseur sur les rouges, T : trait orange, les
 traceurs partent vers le point même sans cible, le cube de suppression monte en face ; Ctrl+T arrête ; Y (ou bouton « Embuscade ») :

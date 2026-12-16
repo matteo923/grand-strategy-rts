@@ -1,0 +1,12 @@
+{
+  "legibility": {
+    "gauge": {
+      "hit": "Chance de toucher",
+      "shooters": "tireurs",
+      "none": "Aucun tireur sélectionné ne peut atteindre cette cible"
+    },
+    "path": {
+      "exposed": "Trajet en vue d'ennemis connus"
+    }
+  }
+}

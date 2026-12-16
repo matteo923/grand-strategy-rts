@@ -1,0 +1,15 @@
+{
+  "memory_fade_s": 30,
+  "path_sample_m": 4,
+  "path_max_samples": 128,
+  "gauge_width_px": 140,
+  "gauge_height_px": 10,
+  "gauge_empty": [40, 40, 40],
+  "gauge_low": [220, 60, 50],
+  "gauge_high": [80, 200, 80],
+  "path_hidden": [80, 200, 80],
+  "path_exposed": [235, 60, 50],
+  "ghost": [235, 60, 50],
+  "certainty": "certain",
+  "sources": ["docs/design/roadmap.md (S6, T-S6-07 : jauge de chance de toucher ou de percer au survol d'une cible, aperçu de la ligne de vue le long d'un trajet, dernières positions ennemies connues qui s'estompent)", "valeurs de présentation sans source (T-S6-07) : durée d'estompage, pas et nombre des échantillons du trajet, tailles en pixels, couleurs"]
+}

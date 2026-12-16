@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "legibility.schema.json",
+  "title": "Aides de lisibilité (T-S6-07)",
+  "description": "Réglages des aides de lisibilité de la bataille tactique : jauge de chance de toucher au survol d'une cible, aperçu de la ligne de vue le long d'un trajet, dernières positions ennemies connues qui s'estompent. Présentation seulement, aucune règle de jeu.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["memory_fade_s", "path_sample_m", "path_max_samples", "gauge_width_px", "gauge_height_px", "gauge_empty", "gauge_low", "gauge_high", "path_hidden", "path_exposed", "ghost", "certainty", "sources"],
+  "properties": {
+    "memory_fade_s": {"type": "integer", "minimum": 1, "maximum": 600, "description": "Secondes de bataille pendant lesquelles la dernière position connue d'un ennemi perdu de vue s'estompe, puis disparaît."},
+    "path_sample_m": {"type": "integer", "minimum": 1, "maximum": 50, "description": "Pas entre deux échantillons de ligne de vue le long de l'aperçu de trajet, en mètres."},
+    "path_max_samples": {"type": "integer", "minimum": 2, "maximum": 1024, "description": "Nombre maximal d'échantillons d'un aperçu de trajet (au-delà, le reste du trajet n'est pas évalué)."},
+    "gauge_width_px": {"type": "integer", "minimum": 16, "maximum": 1024, "description": "Largeur de la jauge de survol."},
+    "gauge_height_px": {"type": "integer", "minimum": 2, "maximum": 128},
+    "gauge_empty": {"type": "array", "minItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 255}, "description": "Fond de la jauge."},
+    "gauge_low": {"type": "array", "minItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 255}, "description": "Couleur de la jauge à 0 %."},
+    "gauge_high": {"type": "array", "minItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 255}, "description": "Couleur de la jauge à 100 % (interpolée entre les deux)."},
+    "path_hidden": {"type": "array", "minItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 255}, "description": "Échantillon du trajet hors de vue de tout ennemi connu."},
+    "path_exposed": {"type": "array", "minItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 255}, "description": "Échantillon du trajet en ligne de vue d'au moins un ennemi connu."},
+    "ghost": {"type": "array", "minItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 255}, "description": "Marque de la dernière position connue d'un ennemi (opacité décroissante)."},
+    "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+    "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
+  }
+}

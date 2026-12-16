@@ -47,7 +47,6 @@ namespace Game.Presentation.Infantry
         private const float RayMaxM = 3000f;
         private const int MaxTicksPerFrame = 5;
         private const float PathPieceM = 2f;
-        private const float HiddenBrightness = 0.25f; // présentation : ennemi non repéré
         private const ulong CombatSeed = 1; // graine du flux « tir » de la démo
 
         private InfantrySimulation _sim;
@@ -102,6 +101,7 @@ namespace Game.Presentation.Infantry
                 ReadPositions(commit: true);
             }
             ObserveHud(); // T-S6-05 : fil d'événements et mini-carte, après les ticks
+            ObserveLegibility(); // T-S6-07 : dernières positions ennemies connues, ligne de vue du trajet
             Animate(Time.deltaTime);
             RefreshUnits(Camera.main);
             if (!direct)
@@ -205,6 +205,7 @@ namespace Game.Presentation.Infantry
             Camera.onPostRender += DrawBalance; // T-S4-08
             LoadSpeed(reader, data); // T-S6-04
             LoadHud(reader, data, weapons, setup.HitPoints); // T-S6-05 : interface tactique
+            LoadLegibility(reader, data); // T-S6-07 : aides de lisibilité
             return true;
         }
 
@@ -446,6 +447,7 @@ namespace Game.Presentation.Infantry
             int found = _sim.PreviewPath(_sim.Soldiers.PositionOf(leader), new FVec2(ToFix(x), ToFix(z)), _style.PreviewWorkBudget, _preview);
             _previewCount = Mathf.Min(found, _preview.Length);
             _previewFrom = _current[leader];
+            ComputePathSight(); // T-S6-07
         }
 
         private void HandleOrders()
@@ -598,7 +600,7 @@ namespace Game.Presentation.Infantry
                 }
                 if (_sim.Visibility.SideOf(i) != 0 && !_sim.Visibility.IsVisibleTo(0, i))
                 {
-                    squad = new Color(squad.r * HiddenBrightness, squad.g * HiddenBrightness, squad.b * HiddenBrightness, squad.a);
+                    continue; // T-S6-07 : ennemi non repéré caché ; sa dernière position connue s'estompe (DrawLegibility)
                 }
                 DrawSoldier(i, p, facing, _selection.IsSelected(i) ? _style.Selected : squad, size);
                 if (_selection.IsSelected(i) && _sim.Navigation.HasGoal(i))
@@ -624,6 +626,7 @@ namespace Game.Presentation.Infantry
             DrawSquadIcons(alpha); // T-S4-08
             DrawCover();
             DrawFireOrders(); // T-S6-06
+            DrawLegibility(); // T-S6-07 : marques des ennemis perdus de vue, ligne de vue du trajet
             if (_previewCount > 0)
             {
                 // T-S3-06 : aperçu du trajet jusqu'au curseur (avant l'ordre).

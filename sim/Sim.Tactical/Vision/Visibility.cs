@@ -120,6 +120,13 @@ namespace Sim.Tactical.Vision
         /// <summary>Ligne de vue entre les yeux de deux soldats (symétrique).</summary>
         public bool HasLineOfSight(int a, int b) => LineOfSight(CheckSoldier(a), CheckSoldier(b));
 
+        /// <summary>
+        /// Ligne de vue entre deux points de la carte, yeux à la hauteur des postures données (T-S6-07 : aperçu le long d'un
+        /// trajet) : même calcul entier qu'entre deux soldats ; faux hors de la carte. Lecture seule, sans allocation.
+        /// </summary>
+        public bool HasLineOfSight(FVec2 from, Posture fromPosture, FVec2 to, Posture toPosture) =>
+            InMap(from) && InMap(to) && LineOfSight(from, Eye(fromPosture, from), to, Eye(toPosture, to));
+
         /// <summary>Un tick : jauges si <paramref name="tick"/> est multiple du pas ; brouillard d'un camp, camps étalés sur le pas du brouillard.</summary>
         public void Step(long tick)
         {
@@ -284,13 +291,14 @@ namespace Sim.Tactical.Vision
         private bool LineOfSight(int a, int b)
         {
             FVec2 from = _soldiers.PositionOf(a), to = _soldiers.PositionOf(b);
-            if (!InMap(from) || !InMap(to))
-            {
-                return false;
-            }
-            // Entiers seulement (sans division) : positions en 1/1024 m, hauteurs en cm. Cellule coupée si
-            // (sol − œil A) × |AB|² > (œil B − œil A) × (AC · AB), C centre de la cellule, AC · AB borné à [0, |AB|²].
-            long ha = Eye(a, from), hb = Eye(b, to);
+            return InMap(from) && InMap(to) && LineOfSight(from, Eye(_soldiers.PostureOf(a), from), to, Eye(_soldiers.PostureOf(b), to));
+        }
+
+        // Entiers seulement (sans division) : positions en 1/1024 m, hauteurs en cm. Cellule coupée si
+        // (sol − œil A) × |AB|² > (œil B − œil A) × (AC · AB), C centre de la cellule, AC · AB borné à [0, |AB|²].
+        // Extrémités dans la carte (vérifié par l'appelant) ; ha et hb : yeux en cm.
+        private bool LineOfSight(FVec2 from, long ha, FVec2 to, long hb)
+        {
             long ax = from.X.Raw >> SubShift, ay = from.Y.Raw >> SubShift;
             long dx = (to.X.Raw >> SubShift) - ax, dy = (to.Y.Raw >> SubShift) - ay;
             long length2 = (dx * dx) + (dy * dy);
@@ -320,9 +328,9 @@ namespace Sim.Tactical.Vision
             return true;
         }
 
-        /// <summary>Hauteur de l'œil du soldat, en cm : sol de sa cellule + hauteur d'œil de sa posture.</summary>
-        private long Eye(int soldier, FVec2 at) =>
-            _map.Heights[_map.Index((int)at.X, (int)at.Y)] + (long)(Rules.EyeHeight(_soldiers.PostureOf(soldier)) * Centimetres);
+        /// <summary>Hauteur de l'œil, en cm : sol de la cellule + hauteur d'œil de la posture.</summary>
+        private long Eye(Posture posture, FVec2 at) =>
+            _map.Heights[_map.Index((int)at.X, (int)at.Y)] + (long)(Rules.EyeHeight(posture) * Centimetres);
 
         private bool InMap(FVec2 p) => p.X >= Fix.Zero && p.Y >= Fix.Zero && _map.InBounds((int)p.X, (int)p.Y);
 

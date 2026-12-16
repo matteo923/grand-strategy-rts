@@ -1,0 +1,12 @@
+{
+  "legibility": {
+    "gauge": {
+      "hit": "Chance to hit",
+      "shooters": "shooters",
+      "none": "No selected shooter can reach this target"
+    },
+    "path": {
+      "exposed": "Path in view of known enemies"
+    }
+  }
+}
