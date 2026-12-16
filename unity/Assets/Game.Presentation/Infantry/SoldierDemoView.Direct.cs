@@ -22,7 +22,6 @@ namespace Game.Presentation.Infantry
     public sealed partial class SoldierDemoView
     {
         // Présentation, pas des valeurs de jeu.
-        private const KeyCode DirectKey = KeyCode.F11;
         private const int DirectPlayer = 0;
         private const int ReticleSegments = 48;
         private static readonly Color ReticleReady = Color.white;
@@ -66,7 +65,7 @@ namespace Game.Presentation.Infantry
                 _selection.SelectMatching(squad, _squads, _alive, add: false);
                 return false;
             }
-            if (Input.GetKeyDown(DirectKey))
+            if (KeyDown(Act.DirectToggle)) // T-S6-08 : actions reconfigurables
             {
                 if (_controlled >= 0)
                 {
@@ -164,11 +163,11 @@ namespace Game.Presentation.Infantry
         {
             _yawDeg = ShoulderCameraController.StepYaw(_yawDeg, Input.GetAxis("Mouse X"), _shoulder);
             _pitchDeg = ShoulderCameraController.StepPitch(_pitchDeg, Input.GetAxis("Mouse Y"), _shoulder);
-            if (Input.GetKeyDown(KeyCode.C))
+            if (KeyDown(Act.Crouch))
             {
                 _wanted = _wanted == Posture.Crouched ? Posture.Standing : Posture.Crouched;
             }
-            if (Input.GetKeyDown(KeyCode.X))
+            if (KeyDown(Act.Prone))
             {
                 _wanted = _wanted == Posture.Prone ? Posture.Standing : Posture.Prone;
             }
@@ -181,13 +180,13 @@ namespace Game.Presentation.Infantry
             float yaw = _yawDeg * Mathf.Deg2Rad;
             var forward = new Vector2(Mathf.Cos(yaw), Mathf.Sin(yaw));
             var right = new Vector2(forward.y, -forward.x);
-            float v = (Input.GetKey(KeyCode.W) ? 1f : 0f) - (Input.GetKey(KeyCode.S) ? 1f : 0f);
-            float h = (Input.GetKey(KeyCode.D) ? 1f : 0f) - (Input.GetKey(KeyCode.A) ? 1f : 0f);
+            float v = (KeyHeld(Act.Forward) ? 1f : 0f) - (KeyHeld(Act.Back) ? 1f : 0f);
+            float h = (KeyHeld(Act.Right) ? 1f : 0f) - (KeyHeld(Act.Left) ? 1f : 0f);
             Vector2 move = Vector2.ClampMagnitude((forward * v) + (right * h), 1f);
-            DirectButtons buttons = (Input.GetMouseButton(0) ? DirectButtons.Fire : DirectButtons.None)
-                | (Input.GetMouseButton(1) ? DirectButtons.Aim : DirectButtons.None)
-                | (Input.GetKey(KeyCode.R) ? DirectButtons.Reload : DirectButtons.None)
-                | (Input.GetKey(KeyCode.LeftShift) ? DirectButtons.Run : DirectButtons.None);
+            DirectButtons buttons = (KeyHeld(Act.Fire) ? DirectButtons.Fire : DirectButtons.None)
+                | (KeyHeld(Act.Aim) ? DirectButtons.Aim : DirectButtons.None)
+                | (KeyHeld(Act.Reload) ? DirectButtons.Reload : DirectButtons.None)
+                | (KeyHeld(Act.Run) ? DirectButtons.Run : DirectButtons.None);
             // Quantification à la frontière (piège du sprint) : la simulation ne reçoit que des entiers.
             int yawUnits = DirectInput.WrapYaw(Mathf.RoundToInt(_yawDeg / 360f * DirectInput.AngleUnitsPerTurn));
             int pitchUnits = DirectInput.ClampPitch(Mathf.RoundToInt(_pitchDeg / 360f * DirectInput.AngleUnitsPerTurn));
@@ -208,7 +207,7 @@ namespace Game.Presentation.Infantry
             float t = ShoulderCameraController.BlendFraction(_blendElapsed, _shoulder);
             if (_controlled >= 0)
             {
-                bool aiming = Input.GetMouseButton(1);
+                bool aiming = KeyHeld(Act.Aim);
                 RtsCameraPose target = ShoulderPose(aiming, out _);
                 _lastPose = ShoulderCameraController.Blend(_blendFrom, target, t);
                 _lastFov = Mathf.Lerp(_rtsFov, ShoulderCameraController.Fov(aiming, _shoulder), t);

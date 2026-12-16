@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Game.Presentation.Infantry
 {
     /// <summary>
-    /// Pause tactique et ralenti (T-S6-04, solo) : Espace met en pause ou reprend, + et - (ou Page haut et Page bas) changent la
+    /// Pause tactique et ralenti (T-S6-04, solo) : actions de pause, plus vite et moins vite (T-S6-08 : Espace, + ou Page haut, - ou Page bas par défaut) changent la
     /// vitesse parmi celles de <c>data/base/units/tactical_speeds.json</c>. La vitesse passe par <c>Time.timeScale</c> : l'horloge
     /// des ticks, les animations et le duel de véhicules suivent ; caméras, double clics et bascule de vue restent en temps réel.
     /// Les ordres donnés en pause sont horodatés sur le tick courant et joués au premier tick de la reprise. Indicateur en haut à
@@ -36,16 +36,15 @@ namespace Game.Presentation.Infantry
         private void HandleSpeed()
         {
             bool changed = false;
-            if (Input.GetKeyDown(KeyCode.Space))
+            if (KeyDown(Act.Pause))
             {
                 changed = _speed.TogglePause();
             }
-            if (Input.GetKeyDown(KeyCode.KeypadPlus) || Input.GetKeyDown(KeyCode.Plus) || Input.GetKeyDown(KeyCode.Equals)
-                || Input.GetKeyDown(KeyCode.PageUp))
+            if (KeyDown(Act.Faster))
             {
                 changed |= _speed.Faster();
             }
-            if (Input.GetKeyDown(KeyCode.KeypadMinus) || Input.GetKeyDown(KeyCode.Minus) || Input.GetKeyDown(KeyCode.PageDown))
+            if (KeyDown(Act.Slower))
             {
                 changed |= _speed.Slower();
             }

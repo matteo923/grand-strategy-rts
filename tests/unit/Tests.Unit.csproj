@@ -20,6 +20,10 @@
   <ItemGroup>
     <Compile Include="../../unity/Assets/Game.Presentation/Infantry/Core/*.cs" LinkBase="Presentation/Infantry" />
   </ItemGroup>
+  <!-- T-S6-08 : actions d'entrée, profils de raccourcis (présentation, sans UnityEngine). -->
+  <ItemGroup>
+    <Compile Include="../../unity/Assets/Game.Presentation/Controls/Core/*.cs" LinkBase="Presentation/Controls" />
+  </ItemGroup>
   <!-- T-S2-06 : logique pure de la caméra RTS (présentation, sans UnityEngine), compilée ici pour être testée hors
        éditeur. Le composant Unity RtsCameraRig.cs en est exclu. -->
   <ItemGroup>
