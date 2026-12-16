@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ui_theme.schema.json",
+  "title": "Thème de l'interface (T-S6-09)",
+  "description": "Jetons de style de la bibliothèque d'interface (UI Toolkit) : couleurs, tailles de police, espacements et tailles, en pixels à l'échelle 100 % ; bornes et pas de la mise à l'échelle ; langues proposées. Un jeton s'écrit <famille>.<nom> (color., font., space., size.), unique dans sa famille. Présentation seulement, aucune règle de jeu.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["colors", "font_sizes", "spacings", "sizes", "min_font_px", "scale", "languages", "certainty", "sources"],
+  "properties": {
+    "colors": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "rgba"],
+        "properties": {
+          "id": {"type": "string", "minLength": 7, "description": "Jeton color.<nom>."},
+          "rgba": {"type": "array", "minItems": 4, "items": {"type": "integer", "minimum": 0, "maximum": 255}, "description": "Rouge, vert, bleu, opacité (0 à 255)."}
+        }
+      }
+    },
+    "font_sizes": {"type": "array", "minItems": 1, "items": {"type": "object", "additionalProperties": false, "required": ["id", "px"], "properties": {"id": {"type": "string", "minLength": 3}, "px": {"type": "integer", "minimum": 0, "maximum": 256}}}, "description": "Jetons font.<nom>, tailles de police."},
+    "spacings": {"type": "array", "minItems": 1, "items": {"type": "object", "additionalProperties": false, "required": ["id", "px"], "properties": {"id": {"type": "string", "minLength": 3}, "px": {"type": "integer", "minimum": 0, "maximum": 256}}}, "description": "Jetons space.<nom>, marges et écarts."},
+    "sizes": {"type": "array", "minItems": 1, "items": {"type": "object", "additionalProperties": false, "required": ["id", "px"], "properties": {"id": {"type": "string", "minLength": 3}, "px": {"type": "integer", "minimum": 0, "maximum": 256}}}, "description": "Jetons size.<nom>, bordures, rayons, hauteurs."},
+    "min_font_px": {"type": "integer", "minimum": 8, "maximum": 64, "description": "Taille de police minimale à l'échelle 100 % (accessibilité)."},
+    "scale": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min_percent", "max_percent", "step_percent", "default_percent"],
+      "properties": {
+        "min_percent": {"type": "integer", "minimum": 50, "maximum": 100},
+        "max_percent": {"type": "integer", "minimum": 100, "maximum": 300},
+        "step_percent": {"type": "integer", "minimum": 1, "maximum": 50},
+        "default_percent": {"type": "integer", "minimum": 50, "maximum": 300}
+      }
+    },
+    "languages": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 2}, "description": "Codes des langues proposées (dossiers de data/loc), l'anglais compris."},
+    "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+    "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
+  }
+}

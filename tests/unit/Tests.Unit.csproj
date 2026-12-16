@@ -24,6 +24,10 @@
   <ItemGroup>
     <Compile Include="../../unity/Assets/Game.Presentation/Controls/Core/*.cs" LinkBase="Presentation/Controls" />
   </ItemGroup>
+  <!-- T-S6-09 : bibliothèque d'interface : jetons, échelle, langues (présentation, sans UnityEngine). -->
+  <ItemGroup>
+    <Compile Include="../../unity/Assets/Game.Presentation/UI/Core/*.cs" LinkBase="Presentation/UI" />
+  </ItemGroup>
   <!-- T-S2-06 : logique pure de la caméra RTS (présentation, sans UnityEngine), compilée ici pour être testée hors
        éditeur. Le composant Unity RtsCameraRig.cs en est exclu. -->
   <ItemGroup>
