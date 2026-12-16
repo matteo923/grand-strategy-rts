@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-16, sprint S6 ouvert (T-S6-01, T-S6-02, T-S6-04 à T-S6-06 dans main, T-S6-07 en PR) ; S5 clos (PR 45 à 56)
+# HANDOFF : état au 2026-12-16, sprint S6 ouvert (T-S6-01, T-S6-02, T-S6-04 à T-S6-07 dans main, T-S6-08 en PR) ; S5 clos (PR 45 à 56)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -1121,8 +1121,30 @@
   - Mesures : validate-data, formatage, build `-warnaserror`, 1 041 tests unitaires et 23 de propriétés verts (5 min 39 en Debug),
     `determinisme.sh` joué ; code Unity compilé hors éditeur (`UnityEngine.Modules` 2021.3.33, 0 erreur) ; étapes qui exigent Python
     (`depot` hors `check-tree` et `check-claude-md`, `test-headless`, `test-determinisme`, `perf.py`) laissées à la CI.
+- T-S6-08 Raccourcis reconfigurables (branche `claude/t-s6-08-raccourcis`, depuis `main` à `856e064`, T-S6-07 fusionné en PR 63) :
+  - Plan : 1) données `input/input_actions.json` + schéma, textes `loc/{fr,en}/controls.json` ; 2) modèle sans Unity `Controls/Core/`
+    (espace `Game.Presentation.Controls`, pas `…Input`, qui masquerait `UnityEngine.Input`) ; 3) tests d'abord ; 4) lecture Unity
+    `Controls/KeyboardActions` et écran de remappage IMGUI ; 5) touches de la démo branchées sur les actions.
+  - Données : 30 actions (`action.<groupe>.<nom>`), contexte `global`, `rts` ou `direct`, 2 emplacements, touches par défaut des démos
+    précédentes au format `[Ctrl+][Alt+][Shift+]<nom KeyCode>` ; touches réservées de l'écran : Échap (annuler), Retour arrière (effacer).
+  - Modèle (`unity/Assets/Game.Presentation/Controls/Core/`, compilé par `tests/unit`) : `KeyBinding` (lecture, écriture canonique,
+    `Accepts`), `InputActionSet` (tri ordinal, refus des doublons, contextes inconnus, touches réservées ou en conflit par défaut ;
+    conflit = même contexte ou l'un global), `InputProfile` (`Rebind` retire la touche à l'action en conflit et le dit, `ResetAll`,
+    `Shadowed` : Ctrl+V masque V, Maj+H laisse passer H mis en file ; JSON déterministe, actions inconnues ignorées, absentes = défaut),
+    `InputProfileStore` (un fichier par profil, `active.txt`, noms `[a-z0-9_-]{1,32}`).
+  - Démo (`Infantry/SoldierDemoView.Controls.cs`, `Controls/KeyboardActions.cs`) : F12 ouvre l'écran (refusé sous contrôle direct),
+    clic sur un emplacement puis touche (modification seule prise au relâcher), message si une autre action perd la touche, Tout
+    rétablir, Enregistrer, Profil suivant, Nouveau profil ; profils dans `Application.persistentDataPath/controls`. Écran ouvert :
+    sélection, ordres et actions coupés. Branchés : vitesse, contrôle direct (F11, WASD, souris, Maj, R, C, X), H/G/R/F, J/K/L/O,
+    V/T/Y/B et leurs effacements ; libellés de la barre d'ordres lus dans le profil. Compilée hors Unity (`UnityEngine.Modules`
+    2021.3.33, 0 erreur, 0 avertissement), pas lancée en Play ici.
+  - Tests : `tests/unit/InputBindingsTests.cs` (11), rouges (types absents) puis verts ; `Profile_MoreSpecificBindingShadowsTheBareKey`
+    ajouté pendant l'implémentation (Maj met les ordres en file : l'appui exact aurait cassé Maj+H).
+  - Mesures : validate-data (94 fichiers, 0 erreur), formatage, build `-warnaserror`, 1 052 tests unitaires et 23 de propriétés verts
+    (5 min 30 en Debug) ; étapes qui exigent Python (`depot` hors `check-tree` et `check-claude-md`, `test-headless`, `test-determinisme`,
+    `perf.py`) laissées à la CI.
 ## En cours
-- Sprint S6 ouvert : T-S6-07 sur `claude/t-s6-07-aides-lisibilite` (PR à fusionner) ; T-S6-06 dans `main` (PR 62), T-S6-05 (PR 60), T-S6-04 (PR 59), T-S6-02 (PR 58). Reste T-S6-03, T-S6-08, T-S6-09.
+- Sprint S6 ouvert : T-S6-08 sur `claude/t-s6-08-raccourcis` (PR à fusionner) ; T-S6-07 dans `main` (PR 63), T-S6-06 (PR 62), T-S6-05 (PR 60), T-S6-04 (PR 59), T-S6-02 (PR 58). Reste T-S6-03, T-S6-09.
 - T-S6-01 dans `main` (PR 57).
 - Sprint S5 clos : T-S5-01 à T-S5-10 dans `main` (PR 45 à 55) ; clôture sur `claude/cloture-s5` (PR à fusionner). Suivant : brief S6.
 - Sprint S4 clos : T-S4-01 à T-S4-09 dans `main` (PR 31 à 42) ; clôture sur `claude/cloture-s4` (PR à fusionner). Suivant : brief S5.
@@ -1639,6 +1661,17 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S6-08) **Raccourcis reconfigurables** : 1) gestionnaire historique `UnityEngine.Input` gardé (pas le paquet Input System) :
+  touches = noms de `KeyCode`, souris comprise (`Mouse0`, `Mouse1`) ; 2) contextes `global`, `rts`, `direct` : une touche peut servir
+  en vue RTS et en contrôle direct (R = Repli et Recharger), jamais deux fois dans un même contexte ni avec une action globale ;
+  3) un remappage en conflit retire la touche à l'autre action (pas d'échange, pas de refus) et l'écran le dit ; 4) appui = touche et
+  ses modifications enfoncées, la plus spécifique l'emporte (Ctrl+V efface au lieu de poser l'arc ; Maj+H = Tenir mis en file) ;
+  5) « Effacer » des ordres avancés = actions à part (Ctrl+V/T/Y par défaut) ; 6) vitesse : 2 emplacements, défauts Pavé + / Page haut
+  et Pavé - / Page bas (avant : aussi + et = du clavier principal) ; 7) pas encore reconfigurables : caméra RTS (axes Unity, assembly
+  `Cameras` séparée), F1 à F8, F9, F10, groupes Ctrl+1 à 9, formations Alt+0 à 5, clics de sélection et d'ordres ; 8) profil
+  actif retenu dans `active.txt`, nouveau profil nommé `profil-N` (nom de fichier, non traduit) ; 9) taille : ~1 010 lignes de C#
+  neuves hors tests (modèle ~616, Unity ~394), 265 de tests, ~180 de données et textes ; 7 fichiers de code modifiés : au-delà des
+  800 lignes et 6 fichiers, découpage possible en deux PR (modèle, données et tests ; puis lecture Unity et écran), proposé dans la PR.
 - (T-S6-07) **Aides de lisibilité** : 1) « chance de percer » : déjà au survol d'un véhicule (T-S5-09, F9) ; l'infanterie n'a pas
   encore de véhicule dans sa simulation, la jauge de T-S6-07 est donc celle de toucher ; 2) jauge = moyenne par coup des sélectionnés
   qui peuvent toucher (avec leur nombre ; la meilleure est calculée mais pas affichée), pas la chance d'abattre en une rafale ;
@@ -2058,6 +2091,8 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
+- (T-S6-08) Écran de remappage non lancé en Play ici ; touches de caméra RTS, calques F1 à F8, F9, F10, groupes et formations encore
+  codées en dur ; pas de raccourcis manette ; capture d'une touche sans test automatique (IMGUI).
 - (T-S6-07) Démo non lancée en Play ici ; traceurs, cubes de suppression et icônes d'escouade peuvent encore trahir un ennemi non
   repéré ; aperçu de ligne de vue sur l'aperçu de trajet du premier sélectionné seulement (pas pendant le contrôle direct) ; jauge
   sans infobulle `ExplainedValue` (T-S6-09).
@@ -2357,8 +2392,12 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S6-03 Vue de tireur et de pilote (toujours à faire, absent de `main`) ou T-S6-08 Raccourcis reconfigurables. Trancher aussi les
-« Décisions à valider » de T-S6-07, T-S6-06, T-S6-05, T-S6-04, T-S6-02, T-S6-01 et de S5.
+T-S6-03 Vue de tireur et de pilote (toujours à faire, absent de `main`), puis T-S6-09 Bibliothèque d'interface. Trancher aussi les
+« Décisions à valider » de T-S6-08, T-S6-07, T-S6-06, T-S6-05, T-S6-04, T-S6-02, T-S6-01 et de S5.
+Démo T-S6-08 (< 3 min) : Unity, menu « GSR > Démo jouable », Play ; F12 : l'écran « Raccourcis » s'ouvre (Partout, Contrôle direct,
+Vue RTS) ; clic sur la touche de « Tenir » (H), presser N : « Tenir » passe sur N ; clic sur celle de « Repli », presser N : Tenir
+perd N, message « Touche retirée de : Tenir » ; « Enregistrer », fermer (F12 ou Échap) ; sélectionner une escouade bleue, N : repli ;
+l'infobulle du bouton « Repli » montre N ; quitter Play, relancer : N est gardé ; F12, « Tout rétablir », « Nouveau profil ».
 Démo T-S6-07 (< 3 min) : Unity, menu « GSR > Démo jouable », Play ; sélectionner une escouade bleue ; survoler un rouge repéré :
 jauge et « Chance de toucher N % · k tireurs » près du curseur (s'approcher : la jauge monte ; se coucher : idem) ; promener le
 curseur sur la carte : l'aperçu de trajet porte des repères verts (hors de vue) et rouges (en vue d'un ennemi connu), derrière une

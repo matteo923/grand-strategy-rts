@@ -1,0 +1,53 @@
+{
+  "controls": {
+    "screen": {
+      "title": "Key bindings",
+      "press_key": "Press a key (Escape: cancel, Backspace: clear)",
+      "unbound": "—",
+      "displaced": "Key removed from",
+      "defaults": "Restore all",
+      "save": "Save",
+      "next_profile": "Next profile",
+      "new_profile": "New profile",
+      "profile": "Profile",
+      "close": "Close"
+    },
+    "context": {
+      "direct": "Direct control",
+      "global": "Everywhere",
+      "rts": "RTS view"
+    },
+    "action": {
+      "controls_open": "Open key bindings",
+      "direct_aim": "Aim",
+      "direct_back": "Move back",
+      "direct_crouch": "Crouch",
+      "direct_fire": "Fire",
+      "direct_forward": "Move forward",
+      "direct_left": "Strafe left",
+      "direct_prone": "Go prone",
+      "direct_reload": "Reload",
+      "direct_right": "Strafe right",
+      "direct_run": "Run",
+      "direct_toggle": "Take or release a soldier",
+      "fire_at_will": "Fire at will",
+      "fire_hold": "Hold fire",
+      "fire_return": "Return fire only",
+      "fire_sector": "Cover a sector",
+      "ambush": "Ambush",
+      "ambush_clear": "Cancel ambush",
+      "fire_arc": "Fire arc",
+      "fire_arc_clear": "Clear fire arc",
+      "follow": "Follow",
+      "garrison": "Garrison",
+      "ground_fire": "Ground fire",
+      "ground_fire_clear": "Stop ground fire",
+      "hold": "Hold",
+      "retreat": "Retreat",
+      "take_cover": "Take cover",
+      "speed_faster": "Faster",
+      "speed_pause": "Pause",
+      "speed_slower": "Slower"
+    }
+  }
+}

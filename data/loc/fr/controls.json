@@ -1,0 +1,53 @@
+{
+  "controls": {
+    "screen": {
+      "title": "Raccourcis",
+      "press_key": "Appuyez sur une touche (Échap : annuler, Retour arrière : effacer)",
+      "unbound": "—",
+      "displaced": "Touche retirée de",
+      "defaults": "Tout rétablir",
+      "save": "Enregistrer",
+      "next_profile": "Profil suivant",
+      "new_profile": "Nouveau profil",
+      "profile": "Profil",
+      "close": "Fermer"
+    },
+    "context": {
+      "direct": "Contrôle direct",
+      "global": "Partout",
+      "rts": "Vue RTS"
+    },
+    "action": {
+      "controls_open": "Ouvrir les raccourcis",
+      "direct_aim": "Viser",
+      "direct_back": "Reculer",
+      "direct_crouch": "S'accroupir",
+      "direct_fire": "Tirer",
+      "direct_forward": "Avancer",
+      "direct_left": "Pas à gauche",
+      "direct_prone": "Se coucher",
+      "direct_reload": "Recharger",
+      "direct_right": "Pas à droite",
+      "direct_run": "Courir",
+      "direct_toggle": "Prendre ou relâcher un soldat",
+      "fire_at_will": "Tir à volonté",
+      "fire_hold": "Ne pas tirer",
+      "fire_return": "Riposte seulement",
+      "fire_sector": "Couvrir un secteur",
+      "ambush": "Embuscade",
+      "ambush_clear": "Lever l'embuscade",
+      "fire_arc": "Arc de tir",
+      "fire_arc_clear": "Effacer l'arc de tir",
+      "follow": "Suivre",
+      "garrison": "Garnison",
+      "ground_fire": "Tir au sol",
+      "ground_fire_clear": "Cesser le tir au sol",
+      "hold": "Tenir",
+      "retreat": "Repli",
+      "take_cover": "À couvert",
+      "speed_faster": "Plus vite",
+      "speed_pause": "Pause",
+      "speed_slower": "Moins vite"
+    }
+  }
+}

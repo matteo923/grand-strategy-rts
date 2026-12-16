@@ -71,19 +71,19 @@ namespace Game.Presentation.Infantry
         private void HandleFireModeKeys()
         {
             FireMode mode;
-            if (Input.GetKeyDown(KeyCode.J))
+            if (KeyDown(Act.AtWill)) // T-S6-08 : actions reconfigurables
             {
                 mode = FireMode.FireAtWill;
             }
-            else if (Input.GetKeyDown(KeyCode.K))
+            else if (KeyDown(Act.ReturnFire))
             {
                 mode = FireMode.ReturnFire;
             }
-            else if (Input.GetKeyDown(KeyCode.L))
+            else if (KeyDown(Act.HoldFire))
             {
                 mode = FireMode.HoldFire;
             }
-            else if (Input.GetKeyDown(KeyCode.O))
+            else if (KeyDown(Act.Sector))
             {
                 mode = FireMode.CoverSector;
             }

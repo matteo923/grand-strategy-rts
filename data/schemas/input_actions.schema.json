@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "input_actions.schema.json",
+  "title": "Actions d'entrée et raccourcis par défaut (T-S6-08)",
+  "description": "Actions d'entrée reconfigurables : contexte, nom affiché, touches par défaut. Une touche s'écrit [Ctrl+][Alt+][Shift+]<nom>, le nom étant celui de l'énumération KeyCode d'Unity (W, F11, Space, Mouse0…). Deux actions d'un même contexte, ou dont l'une est globale, ne peuvent partager une touche. Présentation seulement, aucune règle de jeu.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["slots", "cancel_key", "clear_key", "contexts", "entries", "certainty", "sources"],
+  "properties": {
+    "slots": {"type": "integer", "minimum": 1, "maximum": 4, "description": "Nombre de touches par action (principale, secondaire…)."},
+    "cancel_key": {"type": "string", "minLength": 1, "description": "Touche réservée qui annule la capture d'une touche ; jamais assignable."},
+    "clear_key": {"type": "string", "minLength": 1, "description": "Touche réservée qui efface l'emplacement en cours de capture ; jamais assignable."},
+    "contexts": {"type": "array", "minItems": 1, "items": {"enum": ["direct", "global", "rts"]}, "description": "Contextes, triés ; global entre en conflit avec tous les autres."},
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "context", "keys"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "description": "Identifiant stable, forme action.<groupe>.<nom> ; sert de clé dans les profils sauvegardés."},
+          "name": {"type": "string", "x-loc": true, "description": "Clé de localisation du nom affiché dans l'écran de remappage."},
+          "context": {"enum": ["direct", "global", "rts"], "description": "Contexte où l'action est lue : direct (contrôle direct), rts (vue RTS), global (toujours)."},
+          "keys": {"type": "array", "items": {"type": "string", "minLength": 1}, "description": "Touches par défaut, au plus slots."}
+        }
+      }
+    },
+    "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+    "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
+  }
+}

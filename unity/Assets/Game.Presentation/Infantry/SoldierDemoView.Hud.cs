@@ -74,7 +74,8 @@ namespace Game.Presentation.Infantry
 
         /// <summary>Vrai si la souris est sur l'interface : la sélection et les ordres à la souris l'ignorent.</summary>
         private bool PointerOverHud() =>
-            _hud != null && HudLayout.Compute(Screen.width, Screen.height, _hud).Contains(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
+            _controlsOpen // T-S6-08 : écran de remappage ouvert
+            || (_hud != null && HudLayout.Compute(Screen.width, Screen.height, _hud).Contains(Input.mousePosition.x, Screen.height - Input.mousePosition.y));
 
         private void OnGUI()
         {
@@ -92,6 +93,7 @@ namespace Game.Presentation.Infantry
             DrawOrderBar(layout.OrderBar);
             DrawFeed(layout.Feed);
             DrawHitGauge(); // T-S6-07 : jauge de chance de toucher au survol d'un ennemi repéré
+            DrawControls(); // T-S6-08 : écran de remappage, par-dessus l'interface
             if (!string.IsNullOrEmpty(GUI.tooltip))
             {
                 Vector2 m = Event.current.mousePosition;
@@ -141,9 +143,10 @@ namespace Game.Presentation.Infantry
             for (int i = 0; i < OrderBar.Count; i++)
             {
                 OrderButton b = OrderBar.At(i);
-                string tip = b.Enabled ? b.NeedsCursor ? _text.Get(TacticalHudText.Cursor) : b.Hotkey : _text.Get(TacticalHudText.Unavailable);
-                string label = _text.Get(b.LabelKey) + (b.NeedsCursor && b.Enabled ? " (" + b.Hotkey + ")" : "");
-                GUI.enabled = b.Enabled && !b.NeedsCursor;
+                string hotkey = HotkeyOf(b); // T-S6-08 : touche du profil actif
+                string tip = b.Enabled ? b.NeedsCursor ? _text.Get(TacticalHudText.Cursor) : hotkey : _text.Get(TacticalHudText.Unavailable);
+                string label = _text.Get(b.LabelKey) + (b.NeedsCursor && b.Enabled ? " (" + hotkey + ")" : "");
+                GUI.enabled = b.Enabled && !b.NeedsCursor && !_controlsOpen;
                 if (GUI.Button(ToRect(OrderBar.ButtonRect(area, i, _hud.OrderButtonPx)), new GUIContent(label, tip)))
                 {
                     Issue(b);

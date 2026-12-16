@@ -92,6 +92,7 @@ namespace Game.Presentation.Infantry
             {
                 return;
             }
+            bool controls = HandleControls(); // T-S6-08 : écran de remappage (F12), coupe ordres et sélection
             HandleSpeed(); // T-S6-04 : pause et ralenti avant de compter les ticks de l'image
             bool direct = HandleDirect(); // T-S6-01 : entrée du tick à venir, avant de jouer les ticks
             int ticks = _clock.Advance(Time.deltaTime);
@@ -104,7 +105,7 @@ namespace Game.Presentation.Infantry
             ObserveLegibility(); // T-S6-07 : dernières positions ennemies connues, ligne de vue du trajet
             Animate(Time.deltaTime);
             RefreshUnits(Camera.main);
-            if (!direct)
+            if (!direct && !controls)
             {
                 HandleSelection();
                 HandleGroupsAndFormations();
@@ -203,6 +204,7 @@ namespace Game.Presentation.Infantry
             _block = new MaterialPropertyBlock();
             Camera.onPostRender += DrawSelectionBox;
             Camera.onPostRender += DrawBalance; // T-S4-08
+            LoadControls(reader, data); // T-S6-08 : actions d'entrée et profil actif, avant toute lecture de touche
             LoadSpeed(reader, data); // T-S6-04
             LoadHud(reader, data, weapons, setup.HitPoints); // T-S6-05 : interface tactique
             LoadLegibility(reader, data); // T-S6-07 : aides de lisibilité
@@ -495,8 +497,8 @@ namespace Game.Presentation.Infantry
         // T-S3-05 : H = Hold, G = Garrison (maison sous le curseur), R = Retreat (point de départ), F = Follow (soldat sous le curseur).
         private void HandleOrderKeys()
         {
-            bool hold = Input.GetKeyDown(KeyCode.H), garrison = Input.GetKeyDown(KeyCode.G);
-            bool retreat = Input.GetKeyDown(KeyCode.R), follow = Input.GetKeyDown(KeyCode.F);
+            bool hold = KeyDown(Act.Hold), garrison = KeyDown(Act.Garrison); // T-S6-08 : actions reconfigurables
+            bool retreat = KeyDown(Act.Retreat), follow = KeyDown(Act.Follow);
             if (!hold && !garrison && !retreat && !follow)
             {
                 return;

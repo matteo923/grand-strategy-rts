@@ -23,20 +23,22 @@ namespace Game.Presentation.Infantry
 
         private void HandleAdvancedOrderKeys()
         {
+            // T-S6-08 : actions reconfigurables ; effacer = actions à part (Ctrl+V, Ctrl+T, Ctrl+Y par défaut).
             OrderAction action;
-            if (Input.GetKeyDown(KeyCode.V))
+            bool clear = false;
+            if (KeyDown(Act.Arc) || (clear = KeyDown(Act.ArcClear)))
             {
                 action = OrderAction.FireArc;
             }
-            else if (Input.GetKeyDown(KeyCode.T))
+            else if (KeyDown(Act.Ground) || (clear = KeyDown(Act.GroundClear)))
             {
                 action = OrderAction.GroundFire;
             }
-            else if (Input.GetKeyDown(KeyCode.Y))
+            else if (KeyDown(Act.Ambush) || (clear = KeyDown(Act.AmbushClear)))
             {
                 action = OrderAction.Ambush;
             }
-            else if (Input.GetKeyDown(KeyCode.B))
+            else if (KeyDown(Act.TakeCover))
             {
                 action = OrderAction.TakeCover;
             }
@@ -44,7 +46,6 @@ namespace Game.Presentation.Infantry
             {
                 return;
             }
-            bool clear = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
             FVec2 point = FVec2.Zero;
             Camera camera = Camera.main;
             if (!clear && action != OrderAction.Ambush)
