@@ -1168,7 +1168,7 @@
     (5 min 23 en Debug) ; étapes qui exigent Python (`depot` hors `check-tree` et `check-claude-md`, `test-headless`,
     `test-determinisme`, `perf.py`) laissées à la CI. Simulation non touchée (hash inchangé).
 ## En cours
-- Sprint S6 ouvert : T-S6-09 sur `claude/t-s6-09-bibliotheque-ui` (PR à fusionner) ; T-S6-08 dans `main` (PR 64), T-S6-07 (PR 63), T-S6-06 (PR 62), T-S6-05 (PR 60), T-S6-04 (PR 59), T-S6-02 (PR 58). Reste T-S6-03.
+- Sprint S6 ouvert : T-S6-09 sur `claude/t-s6-09-bibliotheque-ui` (PR 65 à fusionner) ; T-S6-08 dans `main` (PR 64), T-S6-07 (PR 63), T-S6-06 (PR 62), T-S6-05 (PR 60), T-S6-04 (PR 59), T-S6-02 (PR 58). Reste T-S6-03.
 - T-S6-01 dans `main` (PR 57).
 - Sprint S5 clos : T-S5-01 à T-S5-10 dans `main` (PR 45 à 55) ; clôture sur `claude/cloture-s5` (PR à fusionner). Suivant : brief S6.
 - Sprint S4 clos : T-S4-01 à T-S4-09 dans `main` (PR 31 à 42) ; clôture sur `claude/cloture-s4` (PR à fusionner). Suivant : brief S5.
