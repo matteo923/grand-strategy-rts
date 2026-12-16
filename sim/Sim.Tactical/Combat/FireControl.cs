@@ -234,6 +234,23 @@ namespace Sim.Tactical.Combat
             return new DirectAim(target, distance, p, _aim[i], _reload[i], _ammo[i]);
         }
 
+        /// <summary>
+        /// Jauge de survol (T-S6-07), lecture seule sans allocation : P_touche d'un coup de <paramref name="shooter"/> sur
+        /// <paramref name="target"/> (même calcul que le tir) ; 0 sans arme, hors de la courbe de précision, sans ligne de vue,
+        /// sur un mort ou un soldat du même camp.
+        /// </summary>
+        public Fix PreviewHitChance(int shooter, int target)
+        {
+            int i = Check(shooter), j = Check(target);
+            if (_weapon[i] < 0 || _soldiers.IsDead(i) || _soldiers.IsDead(j) || _visibility.SideOf(i) == _visibility.SideOf(j))
+            {
+                return Fix.Zero;
+            }
+            WeaponDefinition weapon = _weapons[_weapon[i]];
+            Fix distance = (_soldiers.PositionOf(j) - _soldiers.PositionOf(i)).Length;
+            return weapon.BaseHitChance(distance) <= Fix.Zero || !_visibility.HasLineOfSight(i, j) ? Fix.Zero : ShotChance(i, j, weapon, distance);
+        }
+
         /// <summary>Arme (rang dans le registre, −1 : aucune) ; chargeur plein, rechargement et cible annulés.</summary>
         public void SetWeapon(int soldier, int weapon)
         {
