@@ -35,7 +35,10 @@
       "fire_at_will": "Feu à volonté",
       "return_fire": "Riposte",
       "hold_fire": "Cessez-le-feu",
-      "cover_sector": "Couvrir un secteur"
+      "cover_sector": "Couvrir un secteur",
+      "ground_fire": "Tir au sol",
+      "ambush": "Embuscade",
+      "take_cover": "À couvert"
     },
     "event": {
       "contact": "Contact : ennemi repéré",

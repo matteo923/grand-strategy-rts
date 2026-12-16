@@ -3,7 +3,8 @@ using Sim.Tactical.Units;
 namespace Game.Presentation.Infantry
 {
     /// <summary>
-    /// Barre d'ordres (T-S6-05), sans <c>UnityEngine</c> : arcs de tir (grisés jusqu'à T-S6-06), formations (Alt+0 à 5),
+    /// Barre d'ordres (T-S6-05), sans <c>UnityEngine</c> : ordres avancés (T-S6-06 : arc de tir V, tir au sol T, embuscade Y,
+    /// à couvert B ; Ctrl efface l'arc, le tir au sol et l'embuscade), formations (Alt+0 à 5),
     /// comportements (H, G, R, F) et modes de tir (J, K, L, O). Un bouton envoie la même commande que son raccourci.
     /// </summary>
     public static class OrderBar
@@ -13,7 +14,10 @@ namespace Game.Presentation.Infantry
 
         private static readonly OrderButton[] Buttons =
         {
-            new OrderButton(OrderGroup.FireArc, 0, OrderAction.FireArc, FormationShape.None, "hud.order.fire_arc", "", false, true),
+            Advanced(OrderAction.FireArc, "fire_arc", "V", true),
+            Advanced(OrderAction.GroundFire, "ground_fire", "T", true),
+            Advanced(OrderAction.Ambush, "ambush", "Y", false),
+            Advanced(OrderAction.TakeCover, "take_cover", "B", true),
             Shape(FormationShape.None, "formation_none"),
             Shape(FormationShape.Line, "formation_line"),
             Shape(FormationShape.Column, "formation_column"),
@@ -52,6 +56,9 @@ namespace Game.Presentation.Infantry
 
         private static OrderButton Shape(FormationShape shape, string key) =>
             new OrderButton(OrderGroup.Formation, 1, OrderAction.Formation, shape, "hud.order." + key, "Alt+" + (int)shape, true, false);
+
+        private static OrderButton Advanced(OrderAction action, string key, string hotkey, bool cursor) =>
+            new OrderButton(OrderGroup.FireArc, 0, action, FormationShape.None, "hud.order." + key, hotkey, true, cursor);
 
         private static OrderButton Act(int row, OrderAction action, string key, string hotkey, bool cursor) =>
             new OrderButton(OrderGroup.Behaviour, row, action, FormationShape.None, "hud.order." + key, hotkey, true, cursor);

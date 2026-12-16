@@ -35,11 +35,13 @@ namespace Sim.Tactical.Units
     /// Avec des règles de moral (T-S4-05, combat requis) : <see cref="FireControl.Morale"/> (suppression, moral, replis par
     /// <see cref="SoldierOrders"/> s'il y en a) ; un ordre refusé par le moral (<see cref="Combat.Morale.Refuses"/>) est ignoré.
     /// Avec des règles de blessures (T-S4-06, combat requis) : <see cref="FireControl.Casualties"/> (saignement, soins, évacuation).
+    /// Avec des règles d'ordres avancés (T-S6-06, combat requis) : <see cref="FireControl.Orders"/> ; commandes 12 à 15 avec le mode de
+    /// tir, <see cref="FireOrders.Step"/> entre la visibilité et les tirs.
     /// </summary>
     public sealed class InfantrySimulation : ISimulation
     {
         /// <summary>Version du snapshot de cette simulation (distincte de <see cref="SnapshotWriter.FormatVersion"/>).</summary>
-        public const int SnapshotVersion = 11;
+        public const int SnapshotVersion = 12;
 
         /// <summary>Camps de la visibilité : deux adversaires (structure, pas une valeur de jeu).</summary>
         public const int SideCount = 2;
@@ -65,6 +67,7 @@ namespace Sim.Tactical.Units
         private readonly MoraleRules _moraleRules;
         private readonly WoundRules _woundRules;
         private readonly DirectControlRules _directRules;
+        private readonly FireOrderRules _fireOrderRules;
         private readonly ulong _seed;
         private PathFinder _preview; // aperçu du trajet (T-S3-06) : hors état, ni hash ni snapshot
 
@@ -74,7 +77,7 @@ namespace Sim.Tactical.Units
             int capacity, NavigationRules navigation = null, FormationRules formations = null, OrderRules orders = null,
             ReadOnlySpan<int> houses = default, VisibilityRules visibility = null, CombatRules combat = null,
             DataRegistry<WeaponDefinition> weapons = null, ulong seed = 0, CoverPoints cover = null, MoraleRules morale = null,
-            WoundRules wounds = null, DirectControlRules directControl = null)
+            WoundRules wounds = null, DirectControlRules directControl = null, FireOrderRules fireOrders = null)
         {
             _map = map ?? throw new ArgumentNullException(nameof(map));
             _layers = layers ?? throw new ArgumentNullException(nameof(layers));
@@ -129,6 +132,15 @@ namespace Sim.Tactical.Units
                     throw new ArgumentException("le combat exige des règles de visibilité et des armes", nameof(combat));
                 }
                 Fire = new FireControl(Soldiers, Movement, Visibility, combat, weapons, seed, cover, morale, Orders, wounds);
+            }
+            _fireOrderRules = fireOrders;
+            if (fireOrders != null)
+            {
+                if (Fire == null)
+                {
+                    throw new ArgumentException("les ordres avancés exigent des règles de combat", nameof(fireOrders));
+                }
+                Fire.Orders = new FireOrders(Soldiers, Visibility, fireOrders, combat, Orders, cover);
             }
             _directRules = directControl;
             if (directControl != null)
@@ -216,6 +228,8 @@ namespace Sim.Tactical.Units
             for (int c = 0; Fire != null && c < commands.Length; c++)
             {
                 Fire.Apply(commands[c]);
+                Fire.Orders?.Apply(commands[c]);
+                TakeCover(commands[c]);
             }
             for (int c = 0; c < commands.Length; c++)
             {
@@ -247,6 +261,7 @@ namespace Sim.Tactical.Units
             Formations?.Step();
             Movement.Step();
             Visibility?.Step(CurrentTick);
+            Fire?.Orders?.Step();
             Fire?.Step(CurrentTick);
             CurrentTick++;
         }
@@ -262,6 +277,7 @@ namespace Sim.Tactical.Units
             Orders?.WriteHash(_hasher);
             Visibility?.WriteHash(_hasher);
             Fire?.WriteHash(_hasher);
+            Fire?.Orders?.WriteHash(_hasher); // aucun ordre avancé : rien d'écrit (T-S6-06)
             _cover?.WriteHash(_hasher);
             Direct?.WriteHash(_hasher); // rien de contrôlé : rien d'écrit (hash des parties sans contrôle inchangé)
             return _hasher.Digest();
@@ -285,6 +301,8 @@ namespace Sim.Tactical.Units
             Fire?.Save(writer);
             writer.WriteBool(Direct != null);
             Direct?.Save(writer);
+            writer.WriteBool(Fire?.Orders != null);
+            Fire?.Orders?.Save(writer);
             writer.Complete();
         }
 
@@ -369,6 +387,15 @@ namespace Sim.Tactical.Units
                 }
                 direct.Push(movement); // état dérivé du mouvement, reposé tout de suite
             }
+            if (reader.ReadBool() != (_fireOrderRules != null))
+            {
+                throw new InvalidDataException("infanterie : ordres avancés présents d'un seul côté du snapshot");
+            }
+            if (_fireOrderRules != null)
+            {
+                fire.Orders = new FireOrders(soldiers, visibility, _fireOrderRules, _combatRules, orders, _cover);
+                fire.Orders.Load(reader);
+            }
             reader.ReadEnd();
             Soldiers = soldiers;
             Movement = movement;
@@ -383,6 +410,42 @@ namespace Sim.Tactical.Units
 
         /// <summary>Allure d'un <c>Move</c> selon D : <c>Sneak</c> marche (la posture accroupie fait la vitesse).</summary>
         private static Gait PaceGait(long pace) => pace == InfantryCommands.SneakPace ? Gait.Walk : (Gait)pace;
+
+        /// <summary>
+        /// Mise à couvert (T-S6-06, commande 15) : refusée comme un déplacement par le moral ou en repli ; sinon point de couverture
+        /// réservé par <see cref="FireOrders.TryTakeCover"/>, formation de l'escouade rompue (comme la garnison), puis <c>Sneak</c>.
+        /// </summary>
+        private void TakeCover(in Command command)
+        {
+            if (command.Type != FireOrders.TakeCoverType || Orders == null || Fire.Orders == null || command.A <= 0 || command.A > int.MaxValue)
+            {
+                return;
+            }
+            int uid = (int)command.A, soldier = Soldiers.IndexOf(uid);
+            if (soldier < 0 || Orders.CurrentOf(soldier) == OrderKind.Retreat
+                || (Fire.Morale != null && Fire.Morale.Refuses(InfantryCommands.Sneak(command.Tick, command.Player, command.Sequence, uid, FVec2.Zero)))
+                || !Fire.Orders.TryTakeCover(command, out _, out FVec2 destination))
+            {
+                return;
+            }
+            int squad = Soldiers.SquadOf(soldier);
+            if (Formations != null && (uint)squad < (uint)Formations.SquadCapacity && Formations.ShapeOf(squad) != FormationShape.None)
+            {
+                Formations.SetShape(squad, FormationShape.None);
+            }
+            if (!Orders.Accept(InfantryCommands.Sneak(command.Tick, command.Player, command.Sequence, uid, destination)))
+            {
+                return;
+            }
+            if (Navigation == null)
+            {
+                Movement.SetDestination(soldier, destination, Gait.Walk);
+                return;
+            }
+            _groupSoldiers[0] = soldier;
+            _groupGoals[0] = destination;
+            Navigation.RequestGroupMove(_groupSoldiers.AsSpan(0, 1), _groupGoals.AsSpan(0, 1), Gait.Walk);
+        }
 
         private void Apply(in Command command)
         {

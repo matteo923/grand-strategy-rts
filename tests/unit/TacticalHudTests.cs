@@ -100,7 +100,7 @@ namespace Tests.Unit
             Assert.That(Enumerable.Range(0, OrderBar.Count).Select(i => OrderBar.At(i).Group).Distinct().Count(), Is.EqualTo(3),
                 "trois groupes : arcs de tir, formations, comportements");
             Assert.That(OrderBar.At(0).Action, Is.EqualTo(OrderAction.FireArc));
-            Assert.That(OrderBar.At(0).Enabled, Is.False, "arcs de tir : ordre de T-S6-06, bouton présent mais grisé");
+            Assert.That(OrderBar.At(0).Enabled, Is.True, "arcs de tir : livrés par T-S6-06 (avant : bouton grisé)");
             for (int s = 0; s <= (int)FormationShape.Dispersed; s++)
             {
                 Assert.That(Enumerable.Range(0, OrderBar.Count).Count(i => OrderBar.At(i).Formation == (FormationShape)s
