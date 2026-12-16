@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-16, sprint S6 ouvert (T-S6-01, T-S6-02, T-S6-04 à T-S6-07 dans main, T-S6-08 en PR) ; S5 clos (PR 45 à 56)
+# HANDOFF : état au 2026-12-16, sprint S6 ouvert (T-S6-01, T-S6-02, T-S6-04 à T-S6-08 dans main, T-S6-09 en PR ; T-S6-03 à faire) ; S5 clos (PR 45 à 56)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -1143,8 +1143,32 @@
   - Mesures : validate-data (94 fichiers, 0 erreur), formatage, build `-warnaserror`, 1 052 tests unitaires et 23 de propriétés verts
     (5 min 30 en Debug) ; étapes qui exigent Python (`depot` hors `check-tree` et `check-claude-md`, `test-headless`, `test-determinisme`,
     `perf.py`) laissées à la CI.
+- T-S6-09 Bibliothèque d'interface (branche `claude/t-s6-09-bibliotheque-ui`, depuis `main` à `b9ce731`, T-S6-08 fusionné en PR 64 ;
+  T-S6-03 toujours absent de `main`, ticket indépendant) :
+  - Plan : 1) données `ui/ui_theme.json` + schéma (jetons, échelle, langues), textes `loc/{fr,en}/ui_options.json` ; 2) modèle sans
+    Unity `UI/Core/` ; 3) tests d'abord ; 4) `UiLibrary` (composants UI Toolkit stylés par jetons) et `UiOptionsBar` ; 5) démo : barre
+    d'options, HUD IMGUI qui suit l'échelle et la langue.
+  - Données : 9 couleurs RGBA (`color.`), 3 polices (`font.`, 14 px au moins : `min_font_px`, roadmap T-S40-03), 4 espacements
+    (`space.`), 4 tailles (`size.` : bordure, rayon, hauteur et largeur mini des boutons) ; échelle 80 à 150 % par pas de 10, défaut
+    100 ; langues `en`, `fr` (anglais obligatoire).
+  - Modèle (`unity/Assets/Game.Presentation/UI/Core/`, espace `Game.Presentation.UI`, compilé par `tests/unit`) : `UiTheme` (jetons
+    triés, doublon, préfixe faux ou police sous le minimum = erreur de chargement, jeton inconnu = exception), `UiColor`, `UiTokens`
+    (jetons lus par les composants), `UiScale` (bornes, pas, `Px` arrondi au plus proche), `UiLanguages` (langue du système sinon
+    anglais, suivante en boucle), `UiPreferences` (échelle et langue, JSON déterministe, lecture tolérante), `UiLocalization` (tables
+    d'une langue avec repli anglais, reprise de l'ancien `LoadLanguage` du HUD), `UiText`.
+  - Unity (`UI/UiLibrary.cs`, `UI/UiOptionsBar.cs`) : `Panel`, `Row`, `Label` (clé localisée), `Value`, `Button` (survol par jeton),
+    `Spaced`, `StyleRoot` ; `SetText` relit tous les textes créés ; barre en bas à droite « Échelle − 100 % + · Langue Français »,
+    `PanelSettings` et `UIDocument` créés à l'exécution (aucun asset), échelle par `PanelSettings.scale`, police intégrée
+    `LegacyRuntime.ttf`, préférences dans `Application.persistentDataPath/ui/preferences.json`. HUD IMGUI (T-S6-05) : textes de la
+    langue choisie, zones mises à l'échelle (`GUI.matrix`, disposition calculée dans l'écran ramené à 100 %), clic sur la barre
+    d'options gardé hors de la carte. Module `com.unity.modules.uielements` ajouté au manifeste. Compilé hors Unity
+    (`UnityEngine.Modules` 2021.3.33, 0 erreur, 0 avertissement C#), pas lancé en Play ici.
+  - Tests : `tests/unit/UiLibraryTests.cs` (9), rouges (types absents) puis verts.
+  - Mesures : validate-data (98 fichiers, 0 erreur), formatage, build `-warnaserror`, 1 061 tests unitaires et 23 de propriétés verts
+    (5 min 23 en Debug) ; étapes qui exigent Python (`depot` hors `check-tree` et `check-claude-md`, `test-headless`,
+    `test-determinisme`, `perf.py`) laissées à la CI. Simulation non touchée (hash inchangé).
 ## En cours
-- Sprint S6 ouvert : T-S6-08 sur `claude/t-s6-08-raccourcis` (PR à fusionner) ; T-S6-07 dans `main` (PR 63), T-S6-06 (PR 62), T-S6-05 (PR 60), T-S6-04 (PR 59), T-S6-02 (PR 58). Reste T-S6-03, T-S6-09.
+- Sprint S6 ouvert : T-S6-09 sur `claude/t-s6-09-bibliotheque-ui` (PR à fusionner) ; T-S6-08 dans `main` (PR 64), T-S6-07 (PR 63), T-S6-06 (PR 62), T-S6-05 (PR 60), T-S6-04 (PR 59), T-S6-02 (PR 58). Reste T-S6-03.
 - T-S6-01 dans `main` (PR 57).
 - Sprint S5 clos : T-S5-01 à T-S5-10 dans `main` (PR 45 à 55) ; clôture sur `claude/cloture-s5` (PR à fusionner). Suivant : brief S6.
 - Sprint S4 clos : T-S4-01 à T-S4-09 dans `main` (PR 31 à 42) ; clôture sur `claude/cloture-s4` (PR à fusionner). Suivant : brief S5.
@@ -1661,6 +1685,16 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S6-09) **Bibliothèque d'interface** : 1) styles posés en C# depuis les jetons (styles en ligne) et non par une feuille USS à
+  variables : une feuille USS ne se construit pas à l'exécution hors éditeur et les jetons doivent venir de `data/` (modables) ;
+  2) échelle appliquée au panneau entier (`PanelSettings.scale`), jetons en pixels à 100 % ; à 80 %, le corps de 14 px devient
+  11 px réels : la règle « 14 px au moins » est vérifiée à 100 % seulement (à revoir en S40) ; 3) HUD IMGUI de T-S6-05 laissé en
+  IMGUI (portage en UI Toolkit hors périmètre) mais il suit l'échelle et la langue ; la jauge de toucher (T-S6-07) et l'écran de
+  remappage (T-S6-08) restent à 100 % ; 4) langue par défaut = celle du système si proposée, sinon anglais ; changement de langue
+  en boucle par un bouton (pas de liste déroulante) ; noms de langue écrits dans leur langue (« Français », « English ») ;
+  5) barre d'options toujours visible en bas à droite (pas d'écran d'options avant S40) ; 6) pas d'infobulles UI Toolkit (elles ne
+  s'affichent pas à l'exécution hors éditeur) ; 7) taille : ~730 lignes de C# neuves hors tests, 168 de tests, 109 de données et
+  textes ; 3 fichiers de code modifiés.
 - (T-S6-08) **Raccourcis reconfigurables** : 1) gestionnaire historique `UnityEngine.Input` gardé (pas le paquet Input System) :
   touches = noms de `KeyCode`, souris comprise (`Mouse0`, `Mouse1`) ; 2) contextes `global`, `rts`, `direct` : une touche peut servir
   en vue RTS et en contrôle direct (R = Repli et Recharger), jamais deux fois dans un même contexte ni avec une action globale ;
@@ -2091,6 +2125,9 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
+- (T-S6-09) Barre d'options non lancée en Play ici (rendu du texte UI Toolkit sans thème, avec la police intégrée, à confirmer dans
+  Unity) ; HUD, jauge et écran de remappage encore en IMGUI ; pas d'écran d'options complet, de modes daltoniens ni de contraste
+  élevé (S40) ; police IMGUI non mise aux jetons.
 - (T-S6-08) Écran de remappage non lancé en Play ici ; touches de caméra RTS, calques F1 à F8, F9, F10, groupes et formations encore
   codées en dur ; pas de raccourcis manette ; capture d'une touche sans test automatique (IMGUI).
 - (T-S6-07) Démo non lancée en Play ici ; traceurs, cubes de suppression et icônes d'escouade peuvent encore trahir un ennemi non
@@ -2392,8 +2429,12 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S6-03 Vue de tireur et de pilote (toujours à faire, absent de `main`), puis T-S6-09 Bibliothèque d'interface. Trancher aussi les
-« Décisions à valider » de T-S6-08, T-S6-07, T-S6-06, T-S6-05, T-S6-04, T-S6-02, T-S6-01 et de S5.
+T-S6-03 Vue de tireur et de pilote (toujours à faire, absent de `main`), dernier ticket du sprint S6, puis la clôture S6
+(`tools/test-sprint-s6.sh`). Trancher aussi les « Décisions à valider » de T-S6-09, T-S6-08, T-S6-07, T-S6-06, T-S6-05, T-S6-04, T-S6-02, T-S6-01 et de S5.
+Démo T-S6-09 (< 3 min) : Unity, menu « GSR > Démo jouable », Play ; en bas à droite, la barre « Échelle − 100 % + · Langue
+Français » (UI Toolkit) ; « + » jusqu'à 150 % : la barre et l'interface tactique grandissent, « − » jusqu'à 80 % ; « Français » passe à
+« English » : barre, objectifs, panneau et barre d'ordres passent en anglais ; un clic sur la barre ne déplace pas les soldats ;
+quitter Play, relancer : échelle et langue sont gardées.
 Démo T-S6-08 (< 3 min) : Unity, menu « GSR > Démo jouable », Play ; F12 : l'écran « Raccourcis » s'ouvre (Partout, Contrôle direct,
 Vue RTS) ; clic sur la touche de « Tenir » (H), presser N : « Tenir » passe sur N ; clic sur celle de « Repli », presser N : Tenir
 perd N, message « Touche retirée de : Tenir » ; « Enregistrer », fermer (F12 ou Échap) ; sélectionner une escouade bleue, N : repli ;

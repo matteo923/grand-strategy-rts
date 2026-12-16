@@ -1,9 +1,8 @@
 using System;
 using System.IO;
-using System.Linq;
-using System.Text;
 using Core.Data;
 using Core.Math;
+using Game.Presentation.UI;
 using Sim.Tactical.Combat;
 using Sim.Tactical.Units;
 using UnityEngine;
@@ -18,6 +17,8 @@ namespace Game.Presentation.Infantry
     /// Logique sans Unity dans <c>Infantry/Core</c> (<see cref="HudLayout"/>, <see cref="SquadPanel"/>, <see cref="OrderBar"/>,
     /// <see cref="TacticalEventFeed"/>, <see cref="MinimapRaster"/>) ; textes de <c>data/loc/*/hud.json</c>. Un clic sur
     /// l'interface n'atteint pas la carte.
+    /// T-S6-09 : textes et échelle (80 à 150 %) suivent la barre d'options UI Toolkit (<see cref="UiOptionsBar"/>) ; la jauge
+    /// de toucher et l'écran de remappage restent à 100 %.
     /// </summary>
     public sealed partial class SoldierDemoView
     {
@@ -25,6 +26,7 @@ namespace Game.Presentation.Infantry
 
         private HudSettings _hud;
         private Localizer _text;
+        private UiOptionsBar _ui;
         private TacticalEventFeed _feed;
         private SoldierIcon[] _icons;
         private DataRegistry<WeaponDefinition> _weapons;
@@ -37,8 +39,9 @@ namespace Game.Presentation.Infantry
         {
             string path = Path.Combine(data, "base", "render", "tactical_hud.json");
             _hud = HudSettings.Load(reader, File.ReadAllText(path), path);
-            string language = Application.systemLanguage == SystemLanguage.French ? "fr" : Localizer.FallbackLanguage;
-            _text = new Localizer(LoadLanguage(reader, data, Localizer.FallbackLanguage), LoadLanguage(reader, data, language));
+            _ui = gameObject.AddComponent<UiOptionsBar>(); // T-S6-09 : échelle et langue
+            _ui.Initialize(reader, data);
+            _text = _ui.Text;
             _weapons = weapons;
             _maxHitPoints = maxHitPoints;
             _feed = new TacticalEventFeed(_sim.Soldiers.Capacity, _sim.Soldiers.Capacity, _hud.FeedCapacity);
@@ -46,13 +49,6 @@ namespace Game.Presentation.Infantry
             var fog = _sim.Visibility.Fog;
             _minimap = new Texture2D(fog.Width, fog.Height, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
             _minimapPixels = new byte[fog.Width * fog.Height * 4];
-        }
-
-        private static LocalizationTable LoadLanguage(StrictJsonReader reader, string data, string language)
-        {
-            string[] files = Directory.GetFiles(Path.Combine(data, "loc", language), "*.json").OrderBy(f => f, StringComparer.Ordinal).ToArray();
-            var utf8 = new UTF8Encoding(false, true);
-            return LocalizationTable.Load(reader, language, files, files.Select(f => utf8.GetString(File.ReadAllBytes(f))).ToArray());
         }
 
         // Après les ticks de l'image : événements, puis mini-carte au rythme du brouillard (lecture seule).
@@ -75,7 +71,13 @@ namespace Game.Presentation.Infantry
         /// <summary>Vrai si la souris est sur l'interface : la sélection et les ordres à la souris l'ignorent.</summary>
         private bool PointerOverHud() =>
             _controlsOpen // T-S6-08 : écran de remappage ouvert
-            || (_hud != null && HudLayout.Compute(Screen.width, Screen.height, _hud).Contains(Input.mousePosition.x, Screen.height - Input.mousePosition.y));
+            || (_ui != null && _ui.Contains(Input.mousePosition)) // T-S6-09 : barre d'options
+            || (_hud != null && ScaledLayout().Contains(Input.mousePosition.x / UiFactor, (Screen.height - Input.mousePosition.y) / UiFactor));
+
+        // T-S6-09 : échelle de l'interface ; la disposition se calcule dans l'écran ramené à 100 %.
+        private float UiFactor => _ui != null ? _ui.ScalePercent / 100f : 1f;
+
+        private HudLayout ScaledLayout() => HudLayout.Compute(Screen.width / UiFactor, Screen.height / UiFactor, _hud);
 
         private void OnGUI()
         {
@@ -83,7 +85,10 @@ namespace Game.Presentation.Infantry
             {
                 return;
             }
-            HudLayout layout = HudLayout.Compute(Screen.width, Screen.height, _hud);
+            _text = _ui != null && _ui.Text != null ? _ui.Text : _text; // T-S6-09 : langue choisie dans la barre
+            float scale = UiFactor;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
+            HudLayout layout = ScaledLayout();
             GUI.Box(ToRect(layout.TopBar), GUIContent.none);
             GUI.Label(Inset(layout.TopBar, 0f, 0.5f), _text.Get(TacticalHudText.Objectives));
             GUI.Label(Inset(layout.TopBar, 0.5f, 0.5f), _text.Get(TacticalHudText.CommandPoints));
@@ -92,6 +97,7 @@ namespace Game.Presentation.Infantry
             DrawPanel(layout.Panel);
             DrawOrderBar(layout.OrderBar);
             DrawFeed(layout.Feed);
+            GUI.matrix = Matrix4x4.identity;
             DrawHitGauge(); // T-S6-07 : jauge de chance de toucher au survol d'un ennemi repéré
             DrawControls(); // T-S6-08 : écran de remappage, par-dessus l'interface
             if (!string.IsNullOrEmpty(GUI.tooltip))

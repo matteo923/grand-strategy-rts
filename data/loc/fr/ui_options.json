@@ -1,0 +1,14 @@
+{
+  "ui": {
+    "options": {
+      "scale": "Échelle",
+      "language": "Langue",
+      "smaller": "−",
+      "larger": "+"
+    },
+    "language": {
+      "en": "English",
+      "fr": "Français"
+    }
+  }
+}

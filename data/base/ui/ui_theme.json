@@ -1,0 +1,39 @@
+{
+  "colors": [
+    {"id": "color.accent", "rgba": [220, 180, 90, 255]},
+    {"id": "color.background", "rgba": [20, 24, 20, 220]},
+    {"id": "color.border", "rgba": [110, 120, 100, 255]},
+    {"id": "color.button", "rgba": [60, 70, 58, 255]},
+    {"id": "color.button_hover", "rgba": [84, 98, 80, 255]},
+    {"id": "color.danger", "rgba": [235, 60, 50, 255]},
+    {"id": "color.surface", "rgba": [38, 44, 38, 235]},
+    {"id": "color.text", "rgba": [235, 235, 225, 255]},
+    {"id": "color.text_muted", "rgba": [175, 175, 165, 255]}
+  ],
+  "font_sizes": [
+    {"id": "font.body", "px": 16},
+    {"id": "font.small", "px": 14},
+    {"id": "font.title", "px": 20}
+  ],
+  "spacings": [
+    {"id": "space.l", "px": 16},
+    {"id": "space.m", "px": 8},
+    {"id": "space.s", "px": 4},
+    {"id": "space.xs", "px": 2}
+  ],
+  "sizes": [
+    {"id": "size.border", "px": 1},
+    {"id": "size.button_height", "px": 28},
+    {"id": "size.button_min_width", "px": 32},
+    {"id": "size.radius", "px": 4}
+  ],
+  "min_font_px": 14,
+  "scale": {"min_percent": 80, "max_percent": 150, "step_percent": 10, "default_percent": 100},
+  "languages": ["en", "fr"],
+  "certainty": "certain",
+  "sources": [
+    "docs/design/roadmap.md (S6, T-S6-09 : jetons de style, mise à l'échelle de 80 à 150 %, gestion des langues ; T-S40-03 : corps de texte de 14 px minimum à 1080p ; 14.3 : thème UI Toolkit)",
+    "docs/design/08-ia-ui-multi-mods.md (8 : français et anglais au minimum)",
+    "valeurs de présentation sans source (T-S6-09) : couleurs, tailles de police au-dessus du minimum, espacements, pas de 10 %"
+  ]
+}
