@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-15, sprint S6 ouvert (T-S6-01, T-S6-02 et T-S6-04 dans main, T-S6-05 en PR) ; S5 clos (PR 45 à 56)
+# HANDOFF : état au 2026-12-16, sprint S6 ouvert (T-S6-01, T-S6-02, T-S6-04 et T-S6-05 dans main, T-S6-06 en PR) ; S5 clos (PR 45 à 56)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -1079,8 +1079,28 @@
   - Tests : `tests/unit/TacticalHudTests.cs` (8), rouges (types absents) puis verts.
   - Mesures : validate-data, formatage, build `-warnaserror`, 1 019 tests unitaires et 23 de propriétés verts (5 min 30 en Debug) ;
     étapes qui exigent Python (`depot` hors `check-tree`, `test-headless`, `test-determinisme`, `perf.py`) laissées à la CI.
+
+- T-S6-06 Ordres avancés (branche `claude/t-s6-06-ordres-avances`, depuis `main` à `c4ae483`, T-S6-05 fusionné en PR 60) :
+  - Plan : 1) `Combat/FireOrders` + `FireOrderRules` (`units/fire_orders.json`) : arc (commande 12), tir au sol (13), embuscade
+    (14), mise à couvert (15) ; 2) branchements dans `FireControl` (filtre des cibles, tir vers un point, couverture en garnison) ;
+    3) `InfantrySimulation` crée les ordres, applique les commandes, `FireOrders.Step` entre visibilité et tirs ; 4) tests d'abord ;
+    5) démo : barre d'ordres et touches V, T, Y, B, tracé des ordres des sélectionnés.
+  - Simulation : arc = demi-angle (borné par les données) autour de la direction d'un point, filtre ajouté au mode de tir ; tir au
+    sol = coups vers un point sans cible, P = 0, suppression par `Morale.NearMiss` (écart latéral habituel), mode de tir passé
+    outre, jusqu'à l'arrêt, rien au-delà du dernier point de la courbe de précision ; embuscade = aucune cible avant déclenchement
+    (ennemi vu à moins de X, ou soldat repéré par un camp ennemi), toute l'escouade suit ; garnison = au moins `garrison_cover`
+    contre tout tireur ; mise à couvert = point de couverture libre le plus proche du point visé (rayon des données), réservé,
+    formation rompue, `Sneak`. Hash inchangé sans ordre avancé ; snapshot version 12. Contrôle direct : ordres ignorés.
+  - Démo (`Infantry/SoldierDemoView.Orders.cs`) : V arc vers le curseur (30°), T tir au sol, Y embuscade (50 m, aussi bouton),
+    B à couvert près du curseur, Ctrl efface ; bords de l'arc en jaune, trait orange vers le point de tir au sol, cercle
+    d'embuscade gris puis rouge une fois déclenchée. Compilée hors Unity (`UnityEngine.Modules`), pas lancée en Play ici.
+  - Tests : `tests/unit/FireOrdersTests.cs` (13), rouges (types absents) puis verts ; `TacticalHudTests` : une assertion
+    inversée (bouton « Arc de tir » désormais actif, avant : grisé), signalée dans la PR.
+  - Mesures : validate-data, formatage, build `-warnaserror`, 1 030 tests unitaires et 23 de propriétés verts (5 min 18 en Debug) ;
+    étapes qui exigent Python (`depot` hors `check-tree`, `test-headless`, `test-determinisme`, `perf.py`) laissées à la CI
+    (Python absent de ce PC).
 ## En cours
-- Sprint S6 ouvert : T-S6-05 sur `claude/t-s6-05-interface` (PR à fusionner) ; T-S6-04 dans `main` (PR 59), T-S6-02 (PR 58). Reste T-S6-03 (absent de `main` bien que la consigne de T-S6-05 le dise fait), T-S6-06 à T-S6-09.
+- Sprint S6 ouvert : T-S6-06 sur `claude/t-s6-06-ordres-avances` (PR à fusionner) ; T-S6-05 dans `main` (PR 60), T-S6-04 (PR 59), T-S6-02 (PR 58). Reste T-S6-03, T-S6-07 à T-S6-09.
 - T-S6-01 dans `main` (PR 57).
 - Sprint S5 clos : T-S5-01 à T-S5-10 dans `main` (PR 45 à 55) ; clôture sur `claude/cloture-s5` (PR à fusionner). Suivant : brief S6.
 - Sprint S4 clos : T-S4-01 à T-S4-09 dans `main` (PR 31 à 42) ; clôture sur `claude/cloture-s4` (PR à fusionner). Suivant : brief S5.
@@ -1597,6 +1617,18 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S6-06) **Ordres avancés** : 1) « ordres de couverture » lu comme « se mettre à couvert » (point de couverture libre le plus
+  proche du point visé, accroupi) ; « Couvrir un secteur » existait déjà (mode de tir, T-S4-03) ; 2) la garnison existait (T-S3-05) :
+  T-S6-06 lui donne la couverture lourde contre tout tireur (maisons du générateur sans fenêtres de `CoverPoints`) ; 3) tir au sol
+  sans durée ni fin automatique : il dure jusqu'à Ctrl+T ou un nouvel ordre de tir au sol, passe outre « ne pas tirer », vise
+  sans temps de visée ; état affiché « en tir » (le soldat est donc plus visible) ; 4) embuscade déclenchée pour toute l'escouade
+  et définitivement (jusqu'à un nouvel ordre), pas de retour en attente ; tirs reçus non comptés à part (le tireur est d'abord repéré) ;
+  5) arc et embuscade par soldat (la démo les donne aux sélectionnés), aucun effet sous contrôle direct ; 6) valeurs de conception
+  (`fire_orders.json`, `incertain`) : arc de 5 à 90°, 30° par la barre ; embuscade de 10 à 400 m, 50 m par la barre ; garnison 2
+  (lourde) ; recherche de couverture 25 m ; 7) réservation d'un point de couverture levée à la mort ou quand le soldat n'a plus
+  d'ordre `Sneak` hors du rayon de couverture ; 8) taille : ~670 lignes de code neuves hors tests (simulation ~470, vue ~150),
+  ~370 de tests, ~60 de données ; 10 fichiers existants modifiés (au-delà de 6) ; découpage possible en deux PR (simulation, données
+  et tests ; puis vue de la démo), proposé dans la PR.
 - (T-S6-05) **Interface** : 1) objectifs et points de commandement n'existent pas avant T-S7-01 : barre du haut réservée
   (« Objectifs : aucun », « Points de commandement : — ») ; 2) arcs de tir : ordre de T-S6-06, bouton présent mais grisé ;
   3) Garnison, Suivre et Couvrir un secteur visent un point sous le curseur : boutons grisés avec le raccourci (G, F, O), l'ordre
@@ -1995,6 +2027,9 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
+- (T-S6-06) Démo non lancée en Play ici ; ordres avancés absents du verbe `simulate` et des bancs de duel ; pas d'aperçu de l'arc
+  avant l'ordre ni de réglage de l'angle ou de la distance à la souris (valeurs de la barre) ; le panneau d'escouade n'affiche pas
+  les ordres avancés en cours (seul le tracé au sol les montre).
 - (T-S6-05) Interface non lancée en Play dans Unity (compilée hors Unity seulement) ; mise à l'échelle 80 à 150 % et clic sur la
   mini-carte pour déplacer la caméra absents (T-S6-09) ; fil limité au camp 0 de la démo.
 - (Clôture S5) `PenetrationChanceTests.Estimate_PureEtSansAllocation` (T-S5-09) **échoue en Release** (24 octets, constants de 1 000 à
@@ -2288,8 +2323,13 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S6-03 Vue de tireur et de pilote (toujours à faire, absent de `main`) ou T-S6-06 Ordres avancés (arcs de tir : dégriser le bouton
-de la barre d'ordres de T-S6-05). Trancher aussi les « Décisions à valider » de T-S6-05, T-S6-04, T-S6-02, T-S6-01 et de S5.
+T-S6-03 Vue de tireur et de pilote (toujours à faire, absent de `main`) ou T-S6-07 Aides de lisibilité. Trancher aussi les
+« Décisions à valider » de T-S6-06, T-S6-05, T-S6-04, T-S6-02, T-S6-01 et de S5.
+Démo T-S6-06 (< 3 min) : Unity, menu « GSR > Démo jouable », Play ; sélectionner une escouade bleue ; curseur vers le nord-est, V :
+deux traits jaunes bornent l'arc, l'escouade ne tire que dedans ; Ctrl+V efface ; curseur sur les rouges, T : trait orange, les
+traceurs partent vers le point même sans cible, le cube de suppression monte en face ; Ctrl+T arrête ; Y (ou bouton « Embuscade ») :
+cercle gris de 50 m, l'escouade se tait, cercle rouge quand un ennemi entre ou qu'elle est repérée ; B curseur près d'un arbre : les
+soldats y courent accroupis, un par point de couverture ; G sur une maison : en garnison, ils encaissent moins.
 Démo T-S6-05 (< 3 min) : Unity, menu « GSR > Démo jouable », Play ; en haut à gauche, objectifs et points de commandement (vides
 jusqu'à S7) ; en bas à gauche, la mini-carte : brouillard sombre, zone vue plus claire, points bleus (amis), rouges dès qu'un
 ennemi est repéré ; clic gauche sur une escouade bleue : le panneau montre une icône par soldat (barres santé verte, munitions

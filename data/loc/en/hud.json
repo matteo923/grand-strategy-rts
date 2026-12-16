@@ -35,7 +35,10 @@
       "fire_at_will": "Fire at will",
       "return_fire": "Return fire",
       "hold_fire": "Hold fire",
-      "cover_sector": "Cover sector"
+      "cover_sector": "Cover sector",
+      "ground_fire": "Suppress ground",
+      "ambush": "Ambush",
+      "take_cover": "Take cover"
     },
     "event": {
       "contact": "Contact: enemy spotted",

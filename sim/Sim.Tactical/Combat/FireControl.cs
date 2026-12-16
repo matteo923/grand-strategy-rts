@@ -132,6 +132,9 @@ namespace Sim.Tactical.Combat
         /// <summary>Points de couverture (T-S4-04) : couverture de la cible face au tireur à chaque coup ; null : aucune.</summary>
         public CoverPoints Cover { get; }
 
+        /// <summary>Ordres avancés (T-S6-06) : arc, embuscade, tir au sol, couverture en garnison ; null : aucun.</summary>
+        public FireOrders Orders { get; set; }
+
         /// <summary>
         /// Suppression et moral (T-S4-05), ou null : pas au début du tick, avant les tirs ; chaque balle supprime les adversaires
         /// proches de son passage (sur la cible si elle touche, sinon à un écart latéral tiré sur le flux <c>tir</c>) ; un soldat
@@ -323,14 +326,22 @@ namespace Sim.Tactical.Combat
                 {
                     _reload[i] = ReloadTicks(weapon);
                 }
-                bool acquired = direct ? DirectTarget(i, weapon) : UpdateTarget(i, weapon, choose);
+                FVec2 groundPoint = FVec2.Zero;
+                bool ground = !direct && Orders != null && Orders.GroundPointOf(i, out groundPoint)
+                    && (groundPoint - _soldiers.PositionOf(i)).Length <= weapon.AccuracyRange(weapon.AccuracyPointCount - 1);
+                if (ground)
+                {
+                    _target[i] = -1; // tir au sol (T-S6-06) : ni cible ni visée
+                    _aim[i] = 0;
+                }
+                bool acquired = direct ? DirectTarget(i, weapon) : !ground && UpdateTarget(i, weapon, choose);
                 int target = _target[i];
                 if (target >= 0 && !acquired && _aim[i] > 0)
                 {
                     _aim[i]--;
                 }
                 bool throwing = !direct && target >= 0 && _aim[i] == 0 && Grenades.CanThrow(i, _soldiers.PositionOf(target), automatic: true);
-                bool ready = !throwing && target >= 0 && _aim[i] == 0 && _reload[i] == 0 && _deploy[i] == 0
+                bool ready = !throwing && (target >= 0 || ground) && _aim[i] == 0 && _reload[i] == 0 && _deploy[i] == 0
                     && (!direct || (_direct.ButtonsOf(i) & DirectButtons.Fire) != 0);
                 if (throwing)
                 {
@@ -338,7 +349,7 @@ namespace Sim.Tactical.Combat
                 }
                 else if (ready)
                 {
-                    Fire(i, target, weapon, tick);
+                    Fire(i, target, weapon, tick, groundPoint);
                 }
                 if (!moving && _deploy[i] > 0)
                 {
@@ -350,7 +361,7 @@ namespace Sim.Tactical.Combat
                 {
                     _cooldown[i] = Fix.Zero;
                 }
-                SetState(i, state, target);
+                SetState(i, state, ground ? i : target);
             }
             for (int i = 0; Morale != null && i < n; i++)
             {
@@ -565,6 +576,10 @@ namespace Sim.Tactical.Combat
             {
                 return false;
             }
+            if (!ignoreMode && Orders != null && !Orders.Allows(i, to, distance))
+            {
+                return false;
+            }
             if (!ignoreMode && _mode[i] == FireMode.CoverSector)
             {
                 FVec2 direction = _sector[i] - _soldiers.PositionOf(i);
@@ -583,13 +598,13 @@ namespace Sim.Tactical.Combat
         /// (<see cref="WeaponDefinition.SweepRadius"/>) : chaque coup vise un ennemi tiré au hasard (flux <c>tir</c>) parmi les
         /// cibles possibles à moins du rayon de la cible, la cible comprise ; un seul candidat : aucun tirage.
         /// </summary>
-        private void Fire(int i, int target, WeaponDefinition weapon, long tick)
+        private void Fire(int i, int target, WeaponDefinition weapon, long tick, FVec2 groundPoint)
         {
             Fix interval = (Fix)(SoldierMovement.TicksPerSecond * 60) / (Fix)weapon.RateRpm;
             FVec2 from = _soldiers.PositionOf(i);
-            FVec2 to = _soldiers.PositionOf(target);
+            FVec2 to = target >= 0 ? _soldiers.PositionOf(target) : groundPoint; // sans cible : tir au sol, P = 0 (T-S6-06)
             bool moving = _soldiers.VelocityOf(i) != FVec2.Zero;
-            int victim = -1;
+            int victim = -2;
             Fix p = Fix.Zero;
             FVec2 at = FVec2.Zero, side = FVec2.Zero;
             while (_cooldown[i] <= Fix.Zero && _ammo[i] > 0)
@@ -599,13 +614,13 @@ namespace Sim.Tactical.Combat
                 _shots[i]++;
                 _lastShotTick[i] = tick;
                 _lastShotTarget[i] = target;
-                int aimed = weapon.SweepRadius > Fix.Zero ? SweepVictim(i, target, weapon) : target;
+                int aimed = target >= 0 && weapon.SweepRadius > Fix.Zero ? SweepVictim(i, target, weapon) : target;
                 if (aimed != victim)
                 {
                     victim = aimed;
-                    at = _soldiers.PositionOf(victim);
+                    at = victim >= 0 ? _soldiers.PositionOf(victim) : to;
                     Fix distance = (at - from).Length;
-                    p = ShotChance(i, victim, weapon, distance);
+                    p = victim >= 0 ? ShotChance(i, victim, weapon, distance) : Fix.Zero;
                     side = distance > Fix.Zero ? new FVec2(from.Y - at.Y, at.X - from.X) / distance : FVec2.Zero; // unitaire, à gauche
                 }
                 bool hit = _rng.NextFix() < p;
@@ -644,6 +659,7 @@ namespace Sim.Tactical.Combat
         {
             FVec2 from = _soldiers.PositionOf(i), at = _soldiers.PositionOf(victim);
             CoverLevel cover = Cover == null ? CoverLevel.None : Cover.ProtectionAt(at, from);
+            cover = Orders == null ? cover : Orders.CoverOf(victim, cover); // garnison (T-S6-06)
             return Rules.HitChance(weapon, distance, _soldiers.PostureOf(i), _soldiers.VelocityOf(i) != FVec2.Zero, _movement.GaitOf(i),
                 cover, ShooterFactor(i, _soldiers.PostureOf(victim)));
         }

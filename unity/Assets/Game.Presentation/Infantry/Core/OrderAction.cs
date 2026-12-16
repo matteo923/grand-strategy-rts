@@ -13,5 +13,8 @@ namespace Game.Presentation.Infantry
         ReturnFire = 7,
         HoldFire = 8,
         CoverSector = 9,
+        GroundFire = 10,
+        Ambush = 11,
+        TakeCover = 12,
     }
 }

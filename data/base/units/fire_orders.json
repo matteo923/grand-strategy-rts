@@ -1,0 +1,10 @@
+{
+  "arc_half_angle_deg": {"min": 5, "max": 90},
+  "ambush_range_m": {"min": 10, "max": 400},
+  "garrison_cover": 2,
+  "take_cover_search_m": 25,
+  "default_arc_half_angle_deg": 30,
+  "default_ambush_range_m": 50,
+  "certainty": "incertain",
+  "sources": ["docs/design/roadmap.md (ch. S6, T-S6-06 : arcs de tir, tir de suppression au sol, embuscade qui ne tire qu'à distance X ou après détection, garnison, ordres de couverture)", "docs/design/05-rts.md (ordres : arcs de tir, tir de suppression au sol, embuscade, garnison de bâtiment, ordres de couverture)", "valeurs de conception sans source (T-S6-06) : bornes du demi-angle d'un arc, bornes de la distance d'embuscade, niveau de couverture d'un soldat en garnison (2 = lourde, comme une fenêtre : units/combat.json, cover.window_level), rayon de recherche d'un point de couverture, demi-angle et distance donnés par la barre d'ordres (default_arc_half_angle_deg, default_ambush_range_m)"]
+}

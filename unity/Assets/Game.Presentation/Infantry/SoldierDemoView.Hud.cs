@@ -159,6 +159,11 @@ namespace Game.Presentation.Infantry
                 SendFormation(button.Formation);
                 return;
             }
+            if (button.Action == OrderAction.Ambush)
+            {
+                IssueAdvanced(OrderAction.Ambush, FVec2.Zero, clear: false); // T-S6-06
+                return;
+            }
             long tick = _sim.CurrentTick;
             for (int i = 0; i < _alive.Length; i++)
             {

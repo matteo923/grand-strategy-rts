@@ -111,6 +111,7 @@ namespace Game.Presentation.Infantry
                 HandleOrders();
                 HandleOrderKeys();
                 HandleFireModeKeys();
+                HandleAdvancedOrderKeys(); // T-S6-06
                 UpdatePreview(Camera.main);
             }
             FollowControlled();
@@ -171,7 +172,8 @@ namespace Game.Presentation.Infantry
             _sim = new InfantrySimulation(_map, scene.Layers, terrain.Generated.Woods, rules, setup.Total + setup.Squads, navigation,
                 formations, orders, _houses, visibility, combat, weapons, CombatSeed, _cover, morale, wounds,
                 DirectControlRules.Load(reader, File.ReadAllText(Path.Combine(data, "base", "units", "direct_control.json")),
-                    "direct_control.json")); // T-S6-01 : F11
+                    "direct_control.json"), _fireOrderRules = FireOrderRules.Load(reader, File.ReadAllText(Path.Combine(data, "base", "units",
+                    "fire_orders.json")), "fire_orders.json")); // T-S6-01 : F11 ; T-S6-06 : V, T, Y, B
             setup.Spawn(_sim, _map.Width / 2, _map.Height / 2, setup.SideGap);
             setup.Entrench(_sim, _cover);
             setup.DeployMedics(_sim); // après Entrench : pas de pli pour les médecins
@@ -621,6 +623,7 @@ namespace Game.Presentation.Infantry
             DrawGrenades(alpha);
             DrawSquadIcons(alpha); // T-S4-08
             DrawCover();
+            DrawFireOrders(); // T-S6-06
             if (_previewCount > 0)
             {
                 // T-S3-06 : aperçu du trajet jusqu'au curseur (avant l'ordre).

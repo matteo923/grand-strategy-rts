@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fire_orders.schema.json",
+  "title": "Ordres avancés de l'infanterie (T-S6-06)",
+  "description": "Arcs de tir, tir de suppression au sol, embuscade, couverture d'un soldat en garnison et mise à couvert. Valeurs de conception : certainty incertain (ADR-004).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["arc_half_angle_deg", "ambush_range_m", "garrison_cover", "take_cover_search_m", "default_arc_half_angle_deg", "default_ambush_range_m", "certainty", "sources"],
+  "properties": {
+    "arc_half_angle_deg": {
+      "type": "object", "additionalProperties": false, "required": ["min", "max"],
+      "description": "Bornes du demi-angle d'un arc de tir, en degrés (la commande est ramenée dans ces bornes).",
+      "properties": {
+        "min": {"type": "integer", "minimum": 1, "maximum": 180},
+        "max": {"type": "integer", "minimum": 1, "maximum": 180}
+      }
+    },
+    "ambush_range_m": {
+      "type": "object", "additionalProperties": false, "required": ["min", "max"],
+      "description": "Bornes de la distance d'ouverture du feu d'une embuscade, en mètres.",
+      "properties": {
+        "min": {"type": "number", "minimum": 1, "maximum": 2000},
+        "max": {"type": "number", "minimum": 1, "maximum": 2000}
+      }
+    },
+    "garrison_cover": {"type": "integer", "minimum": 0, "maximum": 2, "description": "Niveau de couverture d'un soldat en garnison (0 aucune, 1 légère, 2 lourde), contre tout tireur."},
+    "take_cover_search_m": {"type": "number", "minimum": 1, "maximum": 200, "description": "Rayon autour du point visé dans lequel la mise à couvert cherche un point de couverture libre, en mètres."},
+    "default_arc_half_angle_deg": {"type": "integer", "minimum": 1, "maximum": 180, "description": "Demi-angle de l'arc donné par la barre d'ordres, en degrés (dans les bornes)."},
+    "default_ambush_range_m": {"type": "number", "minimum": 1, "maximum": 2000, "description": "Distance d'embuscade donnée par la barre d'ordres, en mètres (dans les bornes)."},
+    "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+    "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
+  }
+}
