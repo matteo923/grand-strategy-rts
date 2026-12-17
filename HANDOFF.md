@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-16, sprint S6 ouvert (T-S6-01, T-S6-02, T-S6-04 à T-S6-08 dans main, T-S6-09 en PR ; T-S6-03 à faire) ; S5 clos (PR 45 à 56)
+# HANDOFF : état au 2026-12-17, sprint S6 en clôture partielle (T-S6-01, 02, 04 à 09 dans main ; T-S6-03 à faire, objectif du sprint rouge) ; S5 clos (PR 45 à 56)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -1167,8 +1167,23 @@
   - Mesures : validate-data (98 fichiers, 0 erreur), formatage, build `-warnaserror`, 1 061 tests unitaires et 23 de propriétés verts
     (5 min 23 en Debug) ; étapes qui exigent Python (`depot` hors `check-tree` et `check-claude-md`, `test-headless`,
     `test-determinisme`, `perf.py`) laissées à la CI. Simulation non touchée (hash inchangé).
+- Clôture S6 (branche `claude/cloture-s6`, depuis `main` à `3f16c25`, T-S6-09 fusionné en PR 65) : **sprint non clos**, T-S6-03 absent.
+  - Bilan des tickets : T-S6-01, 02, 04 à 09 dans `origin/main` (PR 57 à 60, 62 à 65), avec leurs tests ; **T-S6-03 Vue de tireur et de
+    pilote pas fait** (aucune branche, aucun test : lunette ×3 et ×6, estimation de distance, repères de chute, sélecteur d'obus, vues
+    pilote et commandant absents ; les véhicules ne sont pas dans une simulation à commandes).
+  - `tests/unit/SprintS6Tests.cs` (9) : la boucle d'images de `SoldierDemoView.Update` rejouée sans Unity (entrée directe lue avant
+    les ticks de l'image, ordres RTS après, `TickClock`, fondu `ShoulderCameraController` en temps réel), à 30, 60 et 144 images/s :
+    1) bascule RTS → épaule → RTS sous 200 ms, aucun tick perdu ni rafale, aucun soldat qui bondit (pas ≤ vitesse de course) ;
+    2) latence clic → tick et entrée directe → tick (geste lu au début de l'image compris) sous 100 ms à 60 images/s et plus, mesurée
+    à 30 images/s et au ralenti ; 3) replay d'une session de démo (ordres RTS, prise, tir, visée, posture, bascule vers un autre soldat,
+    pause, relâchement, reprise) identique bit à bit, et reprise depuis un snapshot pris pendant le contrôle ; 4) soldat tenu tué sous le
+    feu : contrôle rendu, escouade retrouvée, recentrage sur ses vivants (calcul de `EndDirect`), fondu retour sous 200 ms, replay
+    identique ; escouade entièrement morte sans plantage. Tests des tickets repris : `DirectControlTests` (latence, mort, replay),
+    `ShoulderCameraTests` (200 ms), `TacticalPauseTests` (pause et replay).
+  - `tools/test-sprint-s6.sh` (~1 min 15, sans Python) : quatre critères **verts**, objectif **rouge** (T-S6-03 absent) ; écarts non
+    bloquants affichés (30 images/s, ralenti).
 ## En cours
-- Sprint S6 ouvert : T-S6-09 sur `claude/t-s6-09-bibliotheque-ui` (PR 65 à fusionner) ; T-S6-08 dans `main` (PR 64), T-S6-07 (PR 63), T-S6-06 (PR 62), T-S6-05 (PR 60), T-S6-04 (PR 59), T-S6-02 (PR 58). Reste T-S6-03.
+- Clôture S6 sur `claude/cloture-s6` (PR à ouvrir) : critères verts, objectif rouge, **T-S6-03 reste à faire** ; T-S6-01, 02, 04 à 09 dans `main` (PR 57 à 60, 62 à 65).
 - T-S6-01 dans `main` (PR 57).
 - Sprint S5 clos : T-S5-01 à T-S5-10 dans `main` (PR 45 à 55) ; clôture sur `claude/cloture-s5` (PR à fusionner). Suivant : brief S6.
 - Sprint S4 clos : T-S4-01 à T-S4-09 dans `main` (PR 31 à 42) ; clôture sur `claude/cloture-s4` (PR à fusionner). Suivant : brief S5.
@@ -1685,6 +1700,17 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (Clôture S6) **À trancher** : 1) le sprint ne peut pas être clos : T-S6-03 (vue de tireur et de pilote) n'est pas fait ; option
+  choisie : clôture partielle (tests et documentation fusionnables), sprint coché seulement après T-S6-03 et un nouveau
+  `tools/test-sprint-s6.sh` vert ; alternative : reporter T-S6-03 en S7 et clore S6 sans la visée du tireur de char (l'objectif du
+  sprint ne serait pas tenu) ; 2) latence lue comme « geste → tick qui l'exécute », geste lu au début de l'image compris, au budget de
+  60 images/s (ch. 12) : clic 67 ms au pire, entrée directe 50 ms ; à 30 images/s le clic RTS atteint **100 ms** au pire (pas « sous »)
+  parce que la démo pose les ordres RTS **après** les ticks de l'image (`SoldierDemoView.Update`) : les poser avant gagnerait une image
+  (correctif d'une ligne, hors périmètre de la clôture) ; 3) au ralenti, le tick suivant arrive plus tard : 117 ms à 0,5, 217 ms à
+  0,25 ; critère lu à vitesse 1 et plus (le ralenti ralentit tout, l'ordre part au tick suivant comme à vitesse normale) ; 4) « bascule
+  sous 200 ms » = durée du fondu de caméra (`blend_s` 0,15 s, temps réel) : la prise du soldat part au tick suivant (≤ 50 ms) pendant
+  le fondu ; le temps de chargement d'une image dans Unity n'est pas chronométré (pas de Play ici) ; 5) critère 4 : la caméra n'est
+  pas testable sans Unity, le test vérifie ce que la démo lit (contrôle rendu, escouade, barycentre des vivants) et refait son calcul.
 - (T-S6-09) **Bibliothèque d'interface** : 1) styles posés en C# depuis les jetons (styles en ligne) et non par une feuille USS à
   variables : une feuille USS ne se construit pas à l'exécution hors éditeur et les jetons doivent venir de `data/` (modables) ;
   2) échelle appliquée au panneau entier (`PanelSettings.scale`), jetons en pixels à 100 % ; à 80 %, le corps de 14 px devient
@@ -2106,6 +2132,10 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   reste vert en silence ; `[Property]` est ambigu avec `NUnit.Framework.PropertyAttribute`.
 
 ## Règles proposées pour CLAUDE.md (à valider, non appliquées)
+- (Clôture S6) Piège : « Avec `set -o pipefail`, `git log | grep -q` échoue au hasard (SIGPIPE 141 quand `grep` sort tôt) : lire
+  la sortie dans une variable puis `grep -q … <<<"$var"`. »
+- (Clôture S6) Méthode : « Une clôture ne coche le sprint que si chaque ticket est dans `origin/main` ; un ticket manquant rend
+  l'objectif rouge dans `tools/test-sprint-sxx.sh`, même si les critères sont verts. »
 - (Clôture S5) Piège : « Test d'allocation nulle en Release : 24 octets fixes peuvent apparaître une fois (indépendants du nombre
   d'appels, même sans JIT à étages) ; mesurer deux boucles et exiger un écart nul, ou ne mesurer qu'en Debug. »
 - (Clôture S5) Méthode : « Un critère de performance de sprint se mesure sur toute la chaîne des systèmes concernés (ici IA,
@@ -2125,6 +2155,9 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
+- (Clôture S6) T-S6-03 absent : objectif du sprint (visée du tireur de char) non tenu ; véhicules hors de `InfantrySimulation` ; caméra
+  épaule sans collision avec le relief ni les maisons. Démos T-S6-01 à T-S6-09 jamais lancées en Play par l'agent (compilées hors
+  Unity) ; bascule et mort chronométrées hors Unity seulement. Ordres RTS posés après les ticks de l'image (une image de latence).
 - (T-S6-09) Barre d'options non lancée en Play ici (rendu du texte UI Toolkit sans thème, avec la police intégrée, à confirmer dans
   Unity) ; HUD, jauge et écran de remappage encore en IMGUI ; pas d'écran d'options complet, de modes daltoniens ni de contraste
   élevé (S40) ; police IMGUI non mise aux jetons.
@@ -2280,6 +2313,14 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   et capture CI. Pas de test Unity Test Framework (aucun projet de test Unity encore monté).
 
 ## Mesures
+- Clôture S6 (PC de l'utilisateur, Release) : `tools/test-sprint-s6.sh` **rouge** (objectif, T-S6-03), 76 s ; critères **verts** :
+  1) bascule RTS → épaule / épaule → RTS : 167 / 167 ms à 30 images/s, **150 / 150 ms à 60**, 153 / 153 ms à 144 ; 160 ticks pour 8 s,
+  au plus 1 tick par image, pas maximal = 100 % de la course ; 2) latence au pire, clic / entrée directe : 100 / 67 ms à 30 images/s,
+  **67 / 50 ms à 60**, 56 / 49 ms à 144 ; clic à 60 images/s selon la vitesse : 217 ms (0,25), 117 (0,5), 67 (1), 50 (2), 33 (4) ;
+  3) session de démo de 980 ticks, 366 commandes, 10 points de contrôle identiques, hash final `ef5ba084676d91a9`, même hash depuis un
+  snapshot pris pendant le contrôle ; 4) soldat tenu tué au tick 32, contrôle rendu, recentrage sur 2 vivants, fondu retour 150 ms.
+  Capture CI de la démo : run 49696247324 vert. `tools/check` : `donnees` OK (7 s, 98 fichiers), arrêt à `depot` (Python absent) ;
+  à la main : formatage 26 s, build `-warnaserror` 0 avertissement, 1 070 NUnit + 23 FsCheck verts en Debug (5 min 47).
 - Clôture S5 (PC de l'utilisateur, 16 fils) : `tools/test-sprint-s5.sh` **vert**, 60 à 71 s. 1) golden de pénétration 20 cas, inchangé
   depuis `d295d72` ; 2) Panzer IV contre T-70 (graines 0-999) : 200 m 100 %, **500 m 1 000 / 1 000**, 1 000 m 99,6 % ; `DUELS=1000`
   dans `VehicleDuelBenchTests` : 1 000 / 1 000, 40,7 s en moyenne ; 3) flanc : `ResolveShot` vert, au tirage U = 1, 4 314 cas où
@@ -2429,8 +2470,13 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   ~0,5 s ; `map_hash` = hash de carte, comparé au golden `tests/golden/map_hashes.json`).
 
 ## Prochain ticket recommandé
-T-S6-03 Vue de tireur et de pilote (toujours à faire, absent de `main`), dernier ticket du sprint S6, puis la clôture S6
-(`tools/test-sprint-s6.sh`). Trancher aussi les « Décisions à valider » de T-S6-09, T-S6-08, T-S6-07, T-S6-06, T-S6-05, T-S6-04, T-S6-02, T-S6-01 et de S5.
+T-S6-03 Vue de tireur et de pilote (toujours à faire, absent de `main`), seul ticket manquant du sprint S6, puis relancer
+`tools/test-sprint-s6.sh` (objectif rouge tant que T-S6-03 manque) et cocher le sprint. Ou, au choix de l'humain, reporter T-S6-03 en S7. Trancher aussi les « Décisions à valider » de la clôture S6, de T-S6-09, T-S6-08, T-S6-07, T-S6-06, T-S6-05, T-S6-04, T-S6-02, T-S6-01 et de S5.
+Démo S6 (< 3 min, sans la vue du tireur de char) : 1) `bash tools/test-sprint-s6.sh` (quatre critères chiffrés, ~1 min) ; 2) Unity, menu
+« GSR > Démo jouable », Play ; clic gauche sur une escouade bleue, F11 : fondu de 0,15 s derrière l'épaule du chef, WASD et souris,
+clic droit visée, clic gauche tir ; 3) Espace en contrôle direct : tout se fige, F11 rebascule quand même ; Espace ; 4) F11 : retour
+à la vue RTS, le soldat reprend son ordre ; 5) reprendre le chef, marcher vers les rouges sans tirer : à sa mort, la vue RTS revient
+centrée sur l'escouade, sélectionnée. La visée du tireur de char (lunette) arrivera avec T-S6-03.
 Démo T-S6-09 (< 3 min) : Unity, menu « GSR > Démo jouable », Play ; en bas à droite, la barre « Échelle − 100 % + · Langue
 Français » (UI Toolkit) ; « + » jusqu'à 150 % : la barre et l'interface tactique grandissent, « − » jusqu'à 80 % ; « Français » passe à
 « English » : barre, objectifs, panneau et barre d'ordres passent en anglais ; un clic sur la barre ne déplace pas les soldats ;

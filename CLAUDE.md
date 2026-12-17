@@ -44,6 +44,7 @@ Toutes depuis la racine du dépôt. Celles marquées (à venir) arrivent avec le
 - Critères du sprint S3 (clôture) : `tools/test-sprint-s3.sh` (~90 s, hors `tools/check` ; budget de temps en Release, `S3_TICKS=N`).
 - Critères du sprint S4 (clôture) : `tools/test-sprint-s4.sh` (~6 min, hors `tools/check` ; 1 000 duels par `simulate duel` et `SprintS4Tests`, `S4_DUELS=N`).
 - Critères du sprint S5 (clôture) : `tools/test-sprint-s5.sh` (~1 min, hors `tools/check` ; 1 000 duels par `simulate vehicle-duel`, `S5_DUELS=N`).
+- Critères du sprint S6 (clôture) : `tools/test-sprint-s6.sh` (~80 s, hors `tools/check` ; boucle d'images de la démo rejouée sans Unity).
 - Briefs de sprint : `tools/check-sprints.sh` (copie conforme de la roadmap, sections, tableau de statut).
 
 ## Architecture
