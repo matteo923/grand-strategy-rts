@@ -1,0 +1,21 @@
+{
+  "vehicle_crew": {
+    "view": {
+      "gunner": "Tireur",
+      "driver": "Pilote",
+      "commander": "Commandant"
+    },
+    "range": "Distance",
+    "range_none": "Distance : aucune cible dans l'axe",
+    "magnification": "Grossissement",
+    "reload": "Rechargement",
+    "change": "Changement d'obus",
+    "ready": "Prêt",
+    "shell": {
+      "armor_piercing": "Perforant",
+      "high_explosive": "Explosif",
+      "hollow_charge": "Charge creuse"
+    },
+    "help": "V vue · Z grossissement · Tab obus · clic gauche tir · W/S gaz · A/D direction · Maj+F10 quitter"
+  }
+}

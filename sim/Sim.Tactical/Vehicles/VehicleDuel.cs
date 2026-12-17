@@ -70,6 +70,18 @@ namespace Sim.Tactical.Vehicles
             }
         }
 
+        /// <summary>Flux <c>mouvement</c> et <c>tir</c> du duel, pour le snapshot de <see cref="VehicleDuelSimulation"/> (T-S6-03).</summary>
+        internal Pcg32 MoveRng => _moveRng;
+
+        internal Pcg32 FireRng => _fireRng;
+
+        /// <summary>Remet le compte de ticks et la fin, après le chargement des systèmes (T-S6-03).</summary>
+        internal void Restore(int tick, bool over)
+        {
+            Tick = tick;
+            IsOver = over;
+        }
+
         /// <summary>Avance d'un tick ; sans effet une fois le duel fini.</summary>
         public void Step()
         {

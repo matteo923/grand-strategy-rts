@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gun_sight.schema.json",
+  "title": "Vue de tireur et de pilote (T-S6-03)",
+  "description": "Règles de GunSightRules : contrôle direct d'un véhicule par son équipage (VehicleControl). Coup du tireur en contrôle direct : parabole sous gravity_m_s2 depuis la bouche, à la vitesse initiale de l'obus chargé (muzzle_velocity_m_s, une valeur par ligne de dotation), tracée en segments de trajectory_step_m jusqu'à max_range_m ou au sol. Chute à la distance d : g·d²/(2v²), repères de la lunette à drop_marks_m. Distance estimée : ennemi le plus proche à range_cone_deg de l'axe du canon, arrondie à range_step_m. Lunette : grossissements magnifications. Pilote : point visé à drive_lookahead_m devant, braquage drive_steer_deg au plus. Valeurs : certainty incertain (ADR-004).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["gravity_m_s2", "magnifications", "range_step_m", "range_cone_deg", "max_range_m", "trajectory_step_m", "drop_marks_m", "drive_lookahead_m", "drive_steer_deg", "guns", "certainty", "sources"],
+  "properties": {
+    "gravity_m_s2": {"type": "number", "minimum": 0.1, "maximum": 30, "description": "Pesanteur, en m/s²."},
+    "magnifications": {"type": "array", "minItems": 1, "items": {"type": "number", "minimum": 1, "maximum": 20, "description": "Grossissement de la lunette."}, "description": "Grossissements de la lunette du tireur, croissants (vérifié au chargement)."},
+    "range_step_m": {"type": "number", "minimum": 1, "maximum": 500, "description": "Pas de l'estimation de distance, en m."},
+    "range_cone_deg": {"type": "number", "minimum": 0.1, "maximum": 45, "description": "Demi-angle autour de l'axe du canon dans lequel la distance d'un ennemi est estimée, en degrés."},
+    "max_range_m": {"type": "number", "minimum": 100, "maximum": 10000, "description": "Portée maximale du tracé d'un coup et de l'estimation, en m."},
+    "trajectory_step_m": {"type": "number", "minimum": 10, "maximum": 1000, "description": "Longueur horizontale d'un segment du tracé, en m."},
+    "drop_marks_m": {"type": "array", "minItems": 1, "items": {"type": "number", "minimum": 1, "maximum": 10000, "description": "Distance d'un repère, en m."}, "description": "Distances des repères de chute de la lunette, croissantes (vérifié au chargement)."},
+    "drive_lookahead_m": {"type": "number", "minimum": 1, "maximum": 200, "description": "Distance du point visé par le pilote devant le véhicule, en m."},
+    "drive_steer_deg": {"type": "number", "minimum": 1, "maximum": 180, "description": "Braquage maximal du pilote (axe plein), en degrés."},
+    "guns": {"type": "array", "description": "Un élément par véhicule portant un canon (chacun une fois, vérifié au chargement).", "items": {"type": "object", "additionalProperties": false, "required": ["vehicle", "muzzle_velocity_m_s"], "description": "Canon principal.", "properties": {
+      "vehicle": {"type": "string", "x-ref": "vehicle", "description": "Véhicule."},
+      "muzzle_velocity_m_s": {"type": "array", "minItems": 1, "items": {"type": "number", "minimum": 50, "maximum": 2000, "description": "Vitesse initiale, en m/s."}, "description": "Vitesse initiale par ligne de dotation, dans l'ordre de vehicles.json (autant que de lignes, vérifié au chargement)."}}}},
+    "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+    "sources": {"type": "array", "items": {"type": "string"}, "description": "Renvois vers la source des valeurs."}
+  }
+}

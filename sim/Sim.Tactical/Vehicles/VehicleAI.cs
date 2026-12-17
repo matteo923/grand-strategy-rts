@@ -74,6 +74,7 @@ namespace Sim.Tactical.Vehicles
         private readonly int[] _attempts;
         private readonly bool[] _hit;
         private readonly FVec2[] _hitFrom;
+        private readonly bool[] _direct; // T-S6-03 : contrôle direct, état dérivé (ni hash ni snapshot)
 
         public VehicleAI(DataRegistry<VehicleDefinition> vehicles, DataRegistry<ShellDefinition> shells, BallisticsRules ballistics, VehicleAIRules rules,
             MobilityRules mobility, VehicleDamage damage, VehicleMovement movement, VehicleGunnery gunnery, TacticalMap map, DerivedLayers layers)
@@ -135,6 +136,7 @@ namespace Sim.Tactical.Vehicles
             _attempts = new int[capacity];
             _hit = new bool[capacity];
             _hitFrom = new FVec2[capacity];
+            _direct = new bool[capacity];
         }
 
         /// <summary>Ordre de déplacement : l'IA choisit le sens de marche et se dégage des obstacles en route.</summary>
@@ -167,6 +169,9 @@ namespace Sim.Tactical.Vehicles
 
         public bool HasOrder(int vehicle) => _hasOrder[Check(vehicle)];
 
+        /// <summary>Contrôle direct (T-S6-03, posé à chaque tick par <see cref="VehicleControl.Push"/>) : l'IA ne pense plus pour ce véhicule.</summary>
+        public void SetDirect(int vehicle, bool direct) => _direct[Check(vehicle)] = direct;
+
         /// <summary>Avance d'un tick, avant <see cref="VehicleMovement.Step"/>. Ordre : voir la classe.</summary>
         public void Step()
         {
@@ -187,7 +192,7 @@ namespace Sim.Tactical.Vehicles
             }
             for (int v = 0; v < count; v++)
             {
-                if (_movement.IsPlaced(v) && _damage.ConditionOf(v) == VehicleCondition.Crewed)
+                if (_movement.IsPlaced(v) && _damage.ConditionOf(v) == VehicleCondition.Crewed && !_direct[v])
                 {
                     Think(v);
                 }

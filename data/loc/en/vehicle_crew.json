@@ -1,0 +1,21 @@
+{
+  "vehicle_crew": {
+    "view": {
+      "gunner": "Gunner",
+      "driver": "Driver",
+      "commander": "Commander"
+    },
+    "range": "Range",
+    "range_none": "Range: no target on the gun axis",
+    "magnification": "Magnification",
+    "reload": "Reloading",
+    "change": "Changing round",
+    "ready": "Ready",
+    "shell": {
+      "armor_piercing": "Armour-piercing",
+      "high_explosive": "High explosive",
+      "hollow_charge": "Hollow charge"
+    },
+    "help": "V view · Z magnification · Tab round · left click fire · W/S throttle · A/D steer · Shift+F10 leave"
+  }
+}

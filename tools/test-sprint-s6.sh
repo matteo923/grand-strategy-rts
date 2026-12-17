@@ -5,7 +5,8 @@
 # Objectif : « Le joueur passe en moins de 200 ms de la vue RTS au contrôle d'un soldat à la troisième personne, puis à la visée
 #   du tireur d'un char, et revient, sans que la simulation ne saute. »
 # Mesures : SprintS6Tests (boucle d'images de la démo rejouée sans Unity : 30, 60 et 144 images/s) et tests des tickets
-# (DirectControlTests, ShoulderCameraTests, TacticalPauseTests), en Release. Tickets T-S6-01 à T-S6-09 cherchés dans
+# (DirectControlTests, ShoulderCameraTests, TacticalPauseTests, VehicleCrewControlTests), en Release ; objectif de bout en bout
+# (soldat puis tireur de char, T-S6-03) dans SprintS6Tests. Tickets T-S6-01 à T-S6-09 cherchés dans
 # `git log origin/main`. Pas de Python (PC de l'utilisateur sans Python).
 # Usage : tools/test-sprint-s6.sh   (code 0 = vert, ~1 min ; pas appelé par tools/check)
 set -u -o pipefail
@@ -33,8 +34,9 @@ dotnet build "$proj" -c Release -warnaserror -v quiet -nologo >/dev/null || { ec
 filtre="FullyQualifiedName~SprintS6Tests|FullyQualifiedName~DirectControlTests.Move_|FullyQualifiedName~DirectControlTests.Death_"
 filtre="$filtre|FullyQualifiedName~DirectControlTests.Replay_|FullyQualifiedName~ShoulderCameraTests.Settings_FromData_SwitchUnder200ms"
 filtre="$filtre|FullyQualifiedName~ShoulderCameraTests.Blend_|FullyQualifiedName~TacticalPauseTests.Pause_"
+filtre="$filtre|FullyQualifiedName~VehicleCrewControlTests.Replay_|FullyQualifiedName~VehicleCrewControlTests.KnockedOut_"
 dotnet test "$proj" -c Release --no-build -nologo --filter "$filtre" --logger "console;verbosity=detailed" >"$tmp/tests" 2>&1 \
-  && grep -qE "(Réussi\(s\)|Passed)[^0-9]{0,8}15([^0-9]|$)" "$tmp/tests" \
+  && grep -qE "(Réussi\(s\)|Passed)[^0-9]{0,8}18([^0-9]|$)" "$tmp/tests" \
   || ko "tests du sprint : $(grep -E 'Réussi\(s\)|Passed:|Échec\(s\)|Failed:' "$tmp/tests" | tr '\n' ' ')"
 passe() { grep -qE "(Réussi|Passed) $1" "$tmp/tests"; }
 lignes() { grep -oE "$1.*" "$tmp/tests" | sort -u | sed 's/^/         /'; }
@@ -72,11 +74,15 @@ else
   ko "4. mort du soldat tenu : $(rouge Critere4_) $(rouge Death_)"
 fi
 
-# Objectif : la visée du tireur d'un char (T-S6-03) fait partie de la bascule de la démo.
-if grep -qF "(T-S6-03)" <<<"$sujets"; then
-  ok "objectif : vue du tireur de char (T-S6-03) dans main"
+# Objectif : RTS → soldat → tireur de char → RTS sous 200 ms chaque fois, sans saut (T-S6-03), replay du char identique et char
+# hors de combat relâché ; T-S6-03 doit être dans origin/main.
+if passe Objectif_RtsSoldatTireurDeCharRetour && passe Replay_SessionWithCrewControl && passe KnockedOut_ReleasedWithoutCrash \
+  && grep -qF "(T-S6-03)" <<<"$sujets"; then
+  ok "objectif : RTS → soldat → tireur de char → RTS :"; lignes "S6 objectif"
+elif passe Objectif_RtsSoldatTireurDeCharRetour; then
+  ko "objectif vert sur cette branche, mais T-S6-03 absent de origin/main :"; lignes "S6 objectif"
 else
-  ko "objectif : vue du tireur de char absente (T-S6-03 pas fait) : bascule RTS → épaule → RTS seulement"
+  ko "objectif : $(rouge Objectif_)"
 fi
 
 # Objectif : scène lisible dans Unity. Unity absent ici : dernier job CI avec l'étape « Capture Demo ».

@@ -1,0 +1,24 @@
+{
+  "gravity_m_s2": 9.81,
+  "magnifications": [3, 6],
+  "range_step_m": 50,
+  "range_cone_deg": 3,
+  "max_range_m": 3000,
+  "trajectory_step_m": 100,
+  "drop_marks_m": [400, 800, 1200, 1600, 2000],
+  "drive_lookahead_m": 20,
+  "drive_steer_deg": 60,
+  "guns": [
+    {"vehicle": "vehicle.ger.panzer_iv_f2", "muzzle_velocity_m_s": [740, 485]},
+    {"vehicle": "vehicle.sov.t_70", "muzzle_velocity_m_s": [760, 335]},
+    {"vehicle": "vehicle.sov.m42_45mm", "muzzle_velocity_m_s": [870, 335]},
+    {"vehicle": "vehicle.ger.sdkfz_222", "muzzle_velocity_m_s": [780, 900]}
+  ],
+  "certainty": "incertain",
+  "sources": [
+    "docs/design/roadmap.md (S6, T-S6-03 : lunette à grossissements ×3 et ×6, estimation de distance fournie par la simulation, repères de chute, sélecteur d'obus, vue pilote, vue commandant)",
+    "gravity_m_s2 : pesanteur terrestre normale (9,806 65 m/s², arrondie)",
+    "docs/historical/vehicules.md (Vitesses initiales, T-S6-03) : muzzle_velocity_m_s, une valeur par ligne de dotation du canon dans l'ordre de vehicles.json ; fiches techniques usuelles citées de mémoire, non vérifiées",
+    "valeur de conception sans source (T-S6-03) : range_step_m (pas de l'estimation de distance), range_cone_deg (demi-angle autour de l'axe du canon où la distance est estimée), max_range_m et trajectory_step_m (tracé du coup en segments), drop_marks_m (repères de la lunette), drive_lookahead_m et drive_steer_deg (pilote : point visé devant le véhicule, braquage maximal)"
+  ]
+}
