@@ -168,6 +168,20 @@ pointage et le prolongement du tir.
 | 45 mm M-42 (`vehicle.sov.m42_45mm`) | 10 °/s (conception) | 60° | −8° / +25° | 4 / 8 s (sans : conception) | [Z] | incertain |
 | 2 cm KwK 30 (`vehicle.ger.sdkfz_222`) | 20 °/s (conception) | 360° | −7° / +80° | 0,5 / 0,5 s (chargeurs de 10 coups ignorés) | [JD] | incertain |
 
+## Vitesses initiales (T-S6-03)
+
+Chiffres de `data/base/vehicles/gun_sight.json` (`muzzle_velocity_m_s`), qui donnent la chute de l'obus tiré en contrôle
+direct et les repères de la lunette. Valeurs usuelles des fiches techniques, citées de mémoire (**non vérifiées**, donc
+`incertain`) ; celle de l'obus explosif de 2 cm est un ordre de grandeur. La traînée de l'air est ignorée (parabole dans le
+vide, valeur de conception) : les chutes réelles sont plus fortes aux grandes distances.
+
+| Canon (véhicule) | Obus perforant | Obus explosif | Référence présumée | Certitude |
+|---|---|---|---|---|
+| 7,5 cm KwK 40 L/43 (`vehicle.ger.panzer_iv_f2`) | Pzgr. 39 : 740 m/s | Sprgr. 34 : 485 m/s | [FT] | incertain |
+| 45 mm 20-K (`vehicle.sov.t_70`) | BR-240 : 760 m/s | O-240 : 335 m/s | [FT] | incertain |
+| 45 mm M-42 (`vehicle.sov.m42_45mm`) | BR-240 : 870 m/s | O-240 : 335 m/s | [FT] | incertain |
+| 2 cm KwK 30 (`vehicle.ger.sdkfz_222`) | Pzgr. : 780 m/s | Sprgr. : 900 m/s (ordre de grandeur) | [FT] | incertain |
+
 ## Antichar d'infanterie et mines (T-S5-07)
 
 Chiffres de `data/base/weapons/anti_tank.json` et des obus `shell.sov.b32_ptrd`, `shell.ger.rpzb_54` et `shell.sov.tm_41`

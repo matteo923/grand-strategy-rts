@@ -3,8 +3,8 @@
 // « Bascule de vue sous 200 ms. Latence d'entrée (clic, tick de simulation) sous 100 ms. Un replay d'une session avec contrôle
 //   direct est identique bit à bit. L'unité contrôlée qui meurt renvoie la caméra sur son escouade sans plantage. »
 // Objectif : « Le joueur passe en moins de 200 ms de la vue RTS au contrôle d'un soldat à la troisième personne, puis à la visée
-//   du tireur d'un char, et revient, sans que la simulation ne saute. » La vue du tireur de char (T-S6-03) n'existe pas : ces
-// tests couvrent RTS → épaule → RTS ; l'écart est rapporté par tools/test-sprint-s6.sh.
+//   du tireur d'un char, et revient, sans que la simulation ne saute. » Critères : RTS → épaule → RTS ; objectif (avec T-S6-03) :
+// RTS → soldat → tireur du Panzer IV → RTS, dans Objectif_RtsSoldatTireurDeCharRetour_Sous200ms_SansSaut.
 // Ici, la boucle d'images de la démo (SoldierDemoView.Update) est rejouée sans Unity : entrée directe lue avant les ticks de
 // l'image, ordres RTS après, TickClock à la vitesse de la vue, fondu de la caméra en temps réel.
 using System;
@@ -18,6 +18,7 @@ using NUnit.Framework;
 using Sim.Tactical.Combat;
 using Sim.Tactical.Map;
 using Sim.Tactical.Units;
+using Sim.Tactical.Vehicles;
 
 namespace Tests.Unit
 {
@@ -285,6 +286,82 @@ namespace Tests.Unit
             Assert.That(float.IsNaN(SquadFocus(f, squad).X), Is.True);
             Console.WriteLine($"S6 critère 4 : soldat tenu mort au tick {deathTick}, contrôle rendu, caméra recentrée sur 2 vivants, "
                 + $"fondu retour {back * 1000:F0} ms, replay identique");
+        }
+
+        [Test]
+        public void Objectif_RtsSoldatTireurDeCharRetour_Sous200ms_SansSaut()
+        {
+            // T-S6-03 : la démo du sprint de bout en bout, à 60 images/s. Vue RTS, contrôle d'un soldat (épaule), puis visée du tireur
+            // du Panzer IV (le soldat est relâché dans la même image : un joueur, une unité), tir, puis retour à la vue RTS.
+            const double dt = 1.0 / 60;
+            ShoulderCameraSettings s = Shoulder();
+            Field f = Field.Skirmish();
+            VehicleDuelSimulation duel = VehicleCrewControlTests.Duel();
+            var infantry = new SimRunner(f.Sim, new CommandQueue(), Tps);
+            var vehicles = new SimRunner(duel, new CommandQueue(), Tps);
+            TickClock ci = new TickClock(Tps, MaxTicksPerFrame), cv = new TickClock(Tps, MaxTicksPerFrame);
+            int frames = 0, seq = 0, maxTicks = 0;
+            var blends = new System.Collections.Generic.List<double>();
+            float elapsed = -1f;
+            int phase = 0; // 0 RTS, 1 soldat, 2 char, 3 RTS
+            bool both = false;
+            for (; frames < 60 * 10; frames++)
+            {
+                int next = frames < 60 ? 0 : frames < 180 ? 1 : frames < 420 ? 2 : 3;
+                if (next != phase)
+                {
+                    if (next == 1)
+                    {
+                        infantry.Queue.Enqueue(DirectControl.Take(f.Sim.CurrentTick, 0, seq++, f.Uid(0)));
+                    }
+                    else if (next == 2)
+                    {
+                        infantry.Queue.Enqueue(DirectControl.Release(f.Sim.CurrentTick, 0, seq++));
+                        vehicles.Queue.Enqueue(VehicleControl.Take(duel.CurrentTick, 0, seq++, VehicleDuel.Attacker));
+                    }
+                    else
+                    {
+                        vehicles.Queue.Enqueue(VehicleControl.Release(duel.CurrentTick, 0, seq++));
+                    }
+                    phase = next;
+                    elapsed = 0f;
+                }
+                if (phase == 2 && vehicles.Queue.Count == 0)
+                {
+                    vehicles.Queue.Enqueue(new VehicleInput(VehicleDuel.Attacker, 0, 0, frames % 120 < 60, 0, 0, 0).ToCommand(duel.CurrentTick, 0, seq++));
+                }
+                int ti = ci.Advance(dt), tv = cv.Advance(dt);
+                maxTicks = Math.Max(maxTicks, Math.Max(ti, tv));
+                for (int t = 0; t < ti; t++)
+                {
+                    infantry.Step();
+                }
+                for (int t = 0; t < tv; t++)
+                {
+                    vehicles.Step();
+                }
+                both |= f.Sim.Direct!.ControlledBy(0) >= 0 && duel.Control.ControlledBy(0) >= 0;
+                if (elapsed >= 0f)
+                {
+                    elapsed += (float)dt;
+                    if (ShoulderCameraController.BlendFraction(elapsed, s) >= 1f)
+                    {
+                        blends.Add(elapsed);
+                        elapsed = -1f;
+                    }
+                }
+            }
+            Console.WriteLine($"S6 objectif : bascules RTS → soldat → tireur de char → RTS en {string.Join(" / ", blends.ConvertAll(b => $"{b * 1000:F0} ms"))} ; "
+                + $"{f.Sim.CurrentTick} et {duel.CurrentTick} ticks pour {frames} images, au plus {maxTicks} tick par image ; "
+                + $"{duel.Duel.Gunnery.ShotsFiredOf(VehicleDuel.Attacker)} coup(s) du tireur");
+            Assert.That(blends, Has.Count.EqualTo(3));
+            Assert.That(blends, Has.All.GreaterThan(0).And.LessThan(0.2), "chaque bascule sous 200 ms");
+            Assert.That(both, Is.False, "jamais un soldat et un char tenus en même temps");
+            Assert.That(maxTicks, Is.EqualTo(1), "aucune rafale de ticks : la simulation ne saute pas");
+            Assert.That(f.Sim.CurrentTick, Is.EqualTo(200).Within(1));
+            Assert.That(duel.CurrentTick, Is.EqualTo(200).Within(1));
+            Assert.That(duel.Duel.Gunnery.ShotsFiredOf(VehicleDuel.Attacker), Is.GreaterThan(0), "le tireur a tiré");
+            Assert.That(duel.Control.ControlledBy(0), Is.EqualTo(-1), "retour : char relâché");
         }
 
         /// <summary>Images (après celle du geste) jusqu'au premier tick joué ; <paramref name="sameFrame"/> : la commande est posée

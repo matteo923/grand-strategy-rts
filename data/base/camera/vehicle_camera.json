@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "id": "camera.vehicle.default",
+      "source": "Réglage de conception T-S6-03 (confort de lecture, pas une donnée historique) : champ de la lunette = sight_base_fov / grossissement (×3 et ×6 dans vehicles/gun_sight.json) ; œil du tireur en retrait de la bouche le long du canon ; pilote à l'avant de la coque, regard borné par sa fente de vision ; commandant dans la tourelle, regard libre.",
+      "certainty": "incertain",
+      "sight_base_fov": 60,
+      "gunner_back_m": 2.0,
+      "gunner_up_m": 0.15,
+      "driver_forward_m": 1.6,
+      "driver_height_m": 1.3,
+      "driver_fov": 65,
+      "driver_look_deg": 30,
+      "commander_height_m": 2.9,
+      "commander_back_m": 0.4,
+      "commander_fov": 70,
+      "pitch_min": -30,
+      "pitch_max": 40,
+      "mouse_deg_per_unit": 3
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "T-S6-03 : réglages des vues de tireur, de pilote et de commandant (présentation). Distances en mètres, angles en degrés.",
+  "type": "object",
+  "required": ["entries"],
+  "additionalProperties": false,
+  "properties": {
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "source", "certainty", "sight_base_fov", "gunner_back_m", "gunner_up_m", "driver_forward_m", "driver_height_m",
+          "driver_fov", "driver_look_deg", "commander_height_m", "commander_back_m", "commander_fov", "pitch_min", "pitch_max", "mouse_deg_per_unit"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string"},
+          "source": {"type": "string", "minLength": 1, "description": "Origine des valeurs (réglage de conception ou référence)."},
+          "certainty": {"enum": ["certain", "probable", "incertain"], "description": "Certitude des valeurs (ADR-004)."},
+          "sight_base_fov": {"type": "number", "minimum": 10, "maximum": 120, "description": "Champ vertical de la lunette à ×1 (degrés) ; divisé par le grossissement."},
+          "gunner_back_m": {"type": "number", "minimum": 0, "maximum": 10, "description": "Recul de l'œil du tireur derrière la bouche, le long du canon (m)."},
+          "gunner_up_m": {"type": "number", "minimum": -2, "maximum": 2, "description": "Hauteur de l'œil du tireur au-dessus de l'axe du canon (m)."},
+          "driver_forward_m": {"type": "number", "minimum": -5, "maximum": 10, "description": "Position du pilote devant le centre de la coque (m)."},
+          "driver_height_m": {"type": "number", "minimum": 0.2, "maximum": 5, "description": "Hauteur de l'œil du pilote au-dessus du sol (m)."},
+          "driver_fov": {"type": "number", "minimum": 10, "maximum": 120, "description": "Champ vertical du pilote (degrés)."},
+          "driver_look_deg": {"type": "number", "minimum": 0, "maximum": 180, "description": "Regard du pilote borné à ± cet angle de l'axe de la coque (degrés)."},
+          "commander_height_m": {"type": "number", "minimum": 0.5, "maximum": 6, "description": "Hauteur de l'œil du commandant au-dessus du sol (m)."},
+          "commander_back_m": {"type": "number", "minimum": -5, "maximum": 5, "description": "Recul du commandant derrière le centre du véhicule (m)."},
+          "commander_fov": {"type": "number", "minimum": 10, "maximum": 120, "description": "Champ vertical du commandant (degrés)."},
+          "pitch_min": {"type": "number", "minimum": -89, "maximum": 0, "description": "Site minimal du regard (degrés)."},
+          "pitch_max": {"type": "number", "minimum": 0, "maximum": 89, "description": "Site maximal du regard (degrés)."},
+          "mouse_deg_per_unit": {"type": "number", "minimum": 0.01, "maximum": 30, "description": "Degrés par unité de souris à ×1 (divisés par le grossissement dans la lunette)."}
+        }
+      }
+    }
+  }
+}

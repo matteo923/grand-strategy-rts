@@ -48,6 +48,10 @@ namespace Game.Presentation.Infantry
         /// <summary>Vrai si un soldat est contrôlé : clavier et souris sont pris par le contrôle direct.</summary>
         private bool HandleDirect()
         {
+            if (Game.Presentation.Vehicles.VehicleDuelDemoView.CrewActive)
+            {
+                return true; // T-S6-03 : le joueur tient un véhicule (un joueur, une unité)
+            }
             if (_sim.Direct == null)
             {
                 return false;
@@ -81,6 +85,26 @@ namespace Game.Presentation.Infantry
             }
             SendDirectInput();
             return true;
+        }
+
+        /// <summary>
+        /// T-S6-03 : relâche le soldat tenu sans fondu de retour, la vue du véhicule prend la caméra ; <paramref name="rtsFov"/> =
+        /// champ de la caméra RTS à rendre au retour. Vrai si un soldat était tenu.
+        /// </summary>
+        public bool HandOverCamera(out float rtsFov)
+        {
+            Camera camera = Camera.main;
+            bool held = _controlled >= 0;
+            rtsFov = held || _leaving ? _rtsFov : (camera != null ? camera.fieldOfView : _rtsFov);
+            if (held)
+            {
+                _runner.Queue.Enqueue(DirectControl.Release(_sim.CurrentTick, DirectPlayer, _sequence++));
+                _controlled = -1;
+                Cursor.lockState = CursorLockMode.None;
+                Camera.onPostRender -= DrawReticle;
+            }
+            _leaving = false;
+            return held;
         }
 
         private void BeginDirect()

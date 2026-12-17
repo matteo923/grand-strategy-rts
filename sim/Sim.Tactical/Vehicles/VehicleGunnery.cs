@@ -73,6 +73,13 @@ namespace Sim.Tactical.Vehicles
         private readonly int[] _componentHits;
         private readonly int[] _crewHits;
 
+        // Contrôle direct (T-S6-03) : état dérivé, reposé à chaque tick par VehicleControl.Push (ni hash ni snapshot).
+        private readonly bool[] _manual;
+        private readonly Fix[] _layBearing;
+        private readonly Fix[] _layElevation;
+        private readonly bool[] _trigger;
+        private GunSightRules _sight;
+
         /// <param name="grid">Grille de présélection (capacité au moins celle de <paramref name="damage"/>), remplie à chaque tick.</param>
         public VehicleGunnery(DataRegistry<VehicleDefinition> vehicles, DataRegistry<VehicleGeometry> geometries, DataRegistry<ShellDefinition> shells,
             BallisticsRules ballistics, GunneryRules rules, VehicleDamage damage, VehicleMovement movement, VehicleGrid grid)
@@ -145,6 +152,10 @@ namespace Sim.Tactical.Vehicles
             _poses = new VehiclePose[capacity];
             _componentHits = new int[ballistics.MaxComponentHits];
             _crewHits = new int[ballistics.MaxCrewHits];
+            _manual = new bool[capacity];
+            _layBearing = new Fix[capacity];
+            _layElevation = new Fix[capacity];
+            _trigger = new bool[capacity];
         }
 
         public GunneryRules Rules { get; }
@@ -205,6 +216,25 @@ namespace Sim.Tactical.Vehicles
                 _change[vehicle] = line == _loaded[vehicle] ? 0 : Rules.ShellChangeTicks;
             }
         }
+
+        /// <summary>Règles de la lunette et du coup en parabole, posées par <see cref="VehicleControl"/> (T-S6-03).</summary>
+        public void UseSight(GunSightRules rules) => _sight = rules ?? throw new ArgumentNullException(nameof(rules));
+
+        /// <summary>
+        /// Pointage à la main (T-S6-03, état dérivé posé à chaque tick) : la tourelle tourne vers le gisement <paramref name="bearing"/>
+        /// (repère de la carte, radians) à sa vitesse et dans son arc, l'élévation prend <paramref name="elevation"/> dans ses limites ;
+        /// gâchette tenue, le canon tire dès qu'il est chargé, sans temps de visée, un coup en parabole (<see cref="GunSightRules"/>).
+        /// </summary>
+        public void SetManual(int vehicle, bool manual, Fix bearing, Fix elevation, bool trigger)
+        {
+            Check(vehicle);
+            _manual[vehicle] = manual;
+            _layBearing[vehicle] = bearing;
+            _layElevation[vehicle] = elevation;
+            _trigger[vehicle] = manual && trigger;
+        }
+
+        public bool IsManual(int vehicle) => _manual[Check(vehicle)];
 
         public bool IsArmed(int vehicle) => _armed[Check(vehicle)];
 
@@ -392,6 +422,11 @@ namespace Sim.Tactical.Vehicles
             {
                 _loaded[v] = _selected[v];
             }
+            if (_manual[v])
+            {
+                StepManual(v, rng);
+                return;
+            }
             int t = _target[v];
             if (t < 0 || !_damage.CanFireMainGun(v) || !_movement.IsPlaced(v) || !_movement.IsPlaced(t) || _damage.ConditionOf(t) == VehicleCondition.Destroyed)
             {
@@ -447,6 +482,117 @@ namespace Sim.Tactical.Vehicles
             ShotResult result = Ballistics.ResolveShot(shell, muzzle, _geos[hitVehicle], _poses[hitVehicle], hit, _ballistics, rng, _componentHits, _crewHits);
             _damage.ApplyShot(hitVehicle, result, _componentHits, _crewHits, rng);
             _last[v] = new GunShot(_loaded[v], muzzle, hit.Point, hitVehicle, result.Outcome);
+        }
+
+        /// <summary>
+        /// Distance estimée par la lunette (T-S6-03, lecture seule) : ennemi posé, non détruit, le plus proche dont le gisement est à
+        /// <see cref="GunSightRules.RangeCone"/> de l'axe du canon, distance horizontale depuis la bouche arrondie à
+        /// <see cref="GunSightRules.RangeStep"/> ; −1 sans ennemi dans le cône, à plus de <see cref="GunSightRules.MaxRange"/> ou sans lunette.
+        /// </summary>
+        public Fix EstimateRange(int vehicle, out int target)
+        {
+            target = -1;
+            if (_sight == null || !_movement.IsPlaced(Check(vehicle)))
+            {
+                return -Fix.One;
+            }
+            FVec3 muzzle = MuzzleOf(vehicle);
+            Fix axis = _movement.YawOf(vehicle) + _gunYaw[vehicle];
+            Fix best = _sight.MaxRange;
+            for (int t = 0; t < _damage.Count; t++)
+            {
+                if (t == vehicle || !_movement.IsPlaced(t) || _damage.SideOf(t) == _damage.SideOf(vehicle)
+                    || _damage.ConditionOf(t) == VehicleCondition.Destroyed)
+                {
+                    continue;
+                }
+                FVec2 p = _movement.PositionOf(t);
+                Fix dx = p.X - muzzle.X, dy = p.Y - muzzle.Y;
+                Fix range = FixMath.Sqrt((dx * dx) + (dy * dy));
+                if (range <= best && Fix.Abs(Wrap(FixMath.Atan2(dy, dx) - axis)) <= _sight.RangeCone)
+                {
+                    best = range;
+                    target = t;
+                }
+            }
+            return target < 0 ? -Fix.One : Fix.Floor((best / _sight.RangeStep) + Fix.FromRatio(1, 2)) * _sight.RangeStep;
+        }
+
+        /// <summary>Bouche du canon dans la pose courante (lecture seule : vue du tireur).</summary>
+        public FVec3 MuzzleOf(int vehicle)
+        {
+            int type = _damage.TypeOf(Check(vehicle));
+            VehiclePose pose = PoseOf(vehicle);
+            return Muzzle(type, Pivot(type, pose), pose, _gunYaw[vehicle]);
+        }
+
+        private void StepManual(int v, Pcg32 rng)
+        {
+            _aim[v] = 0;
+            if (!_damage.CanFireMainGun(v) || !_movement.IsPlaced(v))
+            {
+                return;
+            }
+            int type = _damage.TypeOf(v);
+            VehiclePose pose = _poses[v];
+            Fix half = Rules.Arc(type) / Two;
+            bool limited = Rules.Arc(type) < Fix.TwoPi;
+            Fix desired = Wrap(_layBearing[v] - pose.HullYaw);
+            desired = limited ? Fix.Max(-half, Fix.Min(half, desired)) : desired;
+            Fix stepMax = Rules.TraverseRate(type) / Tps;
+            Fix error = Wrap(desired - _gunYaw[v]);
+            Fix yaw = Wrap(_gunYaw[v] + (error > stepMax ? stepMax : error < -stepMax ? -stepMax : error));
+            _gunYaw[v] = limited ? Fix.Max(-half, Fix.Min(half, yaw)) : yaw;
+            _elevation[v] = Fix.Max(Rules.MinElevation(type), Fix.Min(Rules.MaxElevation(type), _layElevation[v]));
+            int slot = (v * MaxAmmoLines) + _loaded[v];
+            if (!_trigger[v] || _sight == null || _reload[v] > 0 || _change[v] > 0 || _rounds[slot] == 0)
+            {
+                return;
+            }
+            Fix dispersion = Rules.DispersionRadians(_training[v]);
+            Fix azimuth = dispersion * ((Two * rng.NextFix()) - Fix.One);
+            Fix site = dispersion * ((Two * rng.NextFix()) - Fix.One);
+            _rounds[slot]--;
+            _shots[v]++;
+            _reload[v] = Rules.ReloadTicks(type, HasLoader(v));
+            ManualShot(v, type, pose, pose.HullYaw + _gunYaw[v] + azimuth, _elevation[v] + site, rng);
+        }
+
+        // Coup du tireur en contrôle direct : parabole dans le vide (T-S6-03), en segments de TrajectoryStep m jusqu'à MaxRange ou
+        // au sol de la pose du tireur ; premier véhicule touché par la grille, puis ResolveShot et ApplyShot comme un coup de l'IA.
+        private void ManualShot(int v, int type, in VehiclePose pose, Fix bearing, Fix elevation, Pcg32 rng)
+        {
+            FVec3 muzzle = Muzzle(type, Pivot(type, pose), pose, _gunYaw[v]);
+            Fix speed = _sight.MuzzleVelocity(type, _loaded[v]);
+            Fix horizontal = speed * FixMath.Cos(elevation), vertical = speed * FixMath.Sin(elevation);
+            Fix c = FixMath.Cos(bearing), s = FixMath.Sin(bearing), ground = pose.Position.Z;
+            FVec3 from = muzzle;
+            for (Fix x = Fix.Zero; x < _sight.MaxRange && horizontal > Fix.One;)
+            {
+                x = Fix.Min(x + _sight.TrajectoryStep, _sight.MaxRange);
+                Fix t = x / horizontal;
+                Fix z = muzzle.Z + (vertical * t) - (_sight.Gravity * t * t / Two);
+                var to = new FVec3(muzzle.X + (c * x), muzzle.Y + (s * x), z);
+                bool landed = z <= ground;
+                if (landed)
+                {
+                    to = from + ((to - from) * ((from.Z - ground) / (from.Z - z)));
+                }
+                if (_grid.Raycast(from, to, v, _defs, _geos, _poses, out int hitVehicle, out ArmorHit hit))
+                {
+                    ShellDefinition shell = _shells[_shellOfType[(type * MaxAmmoLines) + _loaded[v]]];
+                    ShotResult result = Ballistics.ResolveShot(shell, muzzle, _geos[hitVehicle], _poses[hitVehicle], hit, _ballistics, rng, _componentHits, _crewHits);
+                    _damage.ApplyShot(hitVehicle, result, _componentHits, _crewHits, rng);
+                    _last[v] = new GunShot(_loaded[v], muzzle, hit.Point, hitVehicle, result.Outcome);
+                    return;
+                }
+                from = to;
+                if (landed)
+                {
+                    break;
+                }
+            }
+            _last[v] = new GunShot(_loaded[v], muzzle, from, -1, default);
         }
 
         // Centre de rotation : centre de la tourelle, ou du véhicule sans tourelle, au niveau du sol.

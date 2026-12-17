@@ -1,4 +1,4 @@
-# HANDOFF : état au 2026-12-17, sprint S6 en clôture partielle (T-S6-01, 02, 04 à 09 dans main ; T-S6-03 à faire, objectif du sprint rouge) ; S5 clos (PR 45 à 56)
+# HANDOFF : état au 2026-12-17, sprint S6 : T-S6-03 fait sur sa branche (PR à ouvrir), clôture S6 en PR 66 ; S5 clos (PR 45 à 56)
 
 ## Fait
 - T-S0-01 Dépôt et arborescence : arborescence du ch. 3, `.gitignore` Unity, LFS, `.gitattributes`,
@@ -1182,7 +1182,34 @@
     `ShoulderCameraTests` (200 ms), `TacticalPauseTests` (pause et replay).
   - `tools/test-sprint-s6.sh` (~1 min 15, sans Python) : quatre critères **verts**, objectif **rouge** (T-S6-03 absent) ; écarts non
     bloquants affichés (30 images/s, ralenti).
+- T-S6-03 Vue de tireur et de pilote (branche `claude/t-s6-03-vue-tireur`, depuis `claude/cloture-s6` à `e6be0fe`, PR 66 pas encore
+  fusionnée, méthode 8) :
+  - Plan : 1) duel de véhicules à commandes (`VehicleDuelSimulation`, `ISimulation`) ; 2) contrôle de l'équipage (`VehicleControl`,
+    `VehicleInput`, commandes 16 à 18) et retrait de l'IA ; 3) canon à la main, coup en parabole, distance estimée, données
+    `gun_sight.json` ; 4) caméras pures (lunette ×3 et ×6, repères de chute, pilote, commandant) ; 5) démo Maj+F10.
+  - Simulation : `VehicleControl` (un véhicule par joueur, prendre un autre relâche le premier, refusé s'il est tenu par un autre
+    joueur ou plus servi ; entrée collante ; relâché quand il n'est plus `Crewed` ; `Push` : `VehicleAI.SetDirect`,
+    `VehicleGunnery.SetManual` et `SelectShell`, pilote vers un point à 20 m devant, tourné de direction × 60°, marche arrière à
+    |gaz| × la vitesse tout terrain, gaz nul = arrêt) ; `VehicleGunnery` : tourelle vers le gisement voulu à sa vitesse et dans son
+    arc, élévation dans ses limites, feu gâchette tenue dès que chargé (dispersion de l'IA, sans temps de visée), coup en parabole
+    dans le vide en segments de 100 m contre la grille jusqu'au sol ou 3 000 m, `ResolveShot` puis `ApplyShot` ; `EstimateRange`
+    (ennemi le plus proche à 3° de l'axe du canon, arrondi à 50 m) et `MuzzleOf` en lecture seule ; `VehicleDuelSimulation` (hash,
+    snapshot version 1, flux `mouvement` et `tir` sauvés ; sans commande = duel du banc tick pour tick ; contrôle appliqué aussi après
+    la fin du duel). `GunSightRules` (`vehicles/gun_sight.json` + schéma, `incertain`) ; vitesses initiales dans
+    `docs/historical/vehicules.md` (« Vitesses initiales », non vérifiées).
+  - Présentation (`Cameras/`, sans `UnityEngine`, testée) : `VehicleCameraSettings` (`camera/vehicle_camera.json` + schéma) et
+    `VehicleCameraController` (œil du tireur derrière la bouche le long du canon, champ = 60° / grossissement, souris plus fine au
+    fort grossissement, repères de chute en pixels, pilote à l'avant de la coque regard borné à ±30°, commandant en tourelle regard
+    libre). Démo (`Vehicles/VehicleDuelDemoView.Crew.cs`, partielle) : Maj+F10 prend le Panzer IV du duel F10 (lancé au besoin),
+    relâche d'abord le soldat tenu (`SoldierDemoView.HandOverCamera`), fondu 0,15 s depuis la pose courante ; V, Z, Tab, souris,
+    clic gauche, W/S, A/D ; lunette IMGUI (réticule, repères 4 à 20 en centaines de mètres, distance, obus, état) ; textes
+    `loc/{fr,en}/vehicle_crew.json`. `SoldierDemoView` ne prend aucune entrée tant que le char est tenu. Compilée hors Unity
+    (`UnityEngine.Modules` 2021.3.33, 0 erreur, 0 avertissement), pas lancée en Play ici.
+  - Tests : `tests/unit/VehicleCrewControlTests.cs` (13) et `VehicleCameraTests.cs` (4), écrits après le squelette de la simulation
+    (écart à la méthode : pas de passage au rouge sur types absents) mais depuis la spec ; `SprintS6Tests.Objectif_…` (RTS → soldat →
+    tireur de char → RTS) ; `tools/test-sprint-s6.sh` reprend l'objectif.
 ## En cours
+- T-S6-03 sur `claude/t-s6-03-vue-tireur` (partie de `claude/cloture-s6`) : PR à ouvrir après la PR 66 ; fusion dans l'ordre (PR 66, puis T-S6-03), puis `tools/test-sprint-s6.sh` sur `main` doit passer au vert.
 - Clôture S6 sur `claude/cloture-s6` (PR à ouvrir) : critères verts, objectif rouge, **T-S6-03 reste à faire** ; T-S6-01, 02, 04 à 09 dans `main` (PR 57 à 60, 62 à 65).
 - T-S6-01 dans `main` (PR 57).
 - Sprint S5 clos : T-S5-01 à T-S5-10 dans `main` (PR 45 à 55) ; clôture sur `claude/cloture-s5` (PR à fusionner). Suivant : brief S6.
@@ -1700,6 +1727,18 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   minimal ; le système de destruction (S7) appellera `MarkPropDirty`/`MarkBuildingDirty`.
 
 ## Décisions à valider par l'humain
+- (T-S6-03) **Vue de tireur et de pilote** : 1) les véhicules restent hors de `InfantrySimulation` : le contrôle passe par le duel
+  F10, devenu `VehicleDuelSimulation` (deux simulations dans la démo, un joueur et une unité tenue garantis par la démo) ;
+  2) chute de l'obus pour les coups du joueur seulement (parabole dans le vide, sans traînée) ; les coups de l'IA restent en ligne
+  droite (IA réputée régler la hausse sans erreur) : banc de duel S5 inchangé ; 3) direction de la balistique de pénétration :
+  depuis la bouche, pas la tangente de la parabole (écart de moins de 1° à 1 000 m) ; 4) distance « fournie par la simulation » =
+  exacte arrondie à 50 m (pas d'erreur selon l'entraînement) pour l'ennemi le plus proche dans un cône de 3° autour du canon ;
+  5) sans temps de visée en contrôle direct (le joueur vise), dispersion du tireur gardée ; 6) pilote : point visé devant
+  (`SetDestination`), plein gaz en avant quel que soit l'axe, marche arrière proportionnelle ; 7) une même entrée porte canon et
+  pilote, quelle que soit la vue ; la vue commandant ne fait que regarder ; 8) touches de la démo codées en dur (Maj+F10, V, Z, Tab,
+  W/S, A/D) hors de l'écran de remappage ; 9) relâché quand le véhicule n'est plus servi (`Crewed`), pas quand seul le canon est
+  détruit ; 10) taille : ~1 000 lignes de C# neuves hors tests (simulation ~640, présentation ~400), ~430 de tests, ~120 de données ;
+  6 fichiers de code modifiés : au-delà des 800 lignes, découpage possible (simulation, données et tests ; puis caméras et démo).
 - (Clôture S6) **À trancher** : 1) le sprint ne peut pas être clos : T-S6-03 (vue de tireur et de pilote) n'est pas fait ; option
   choisie : clôture partielle (tests et documentation fusionnables), sprint coché seulement après T-S6-03 et un nouveau
   `tools/test-sprint-s6.sh` vert ; alternative : reporter T-S6-03 en S7 et clore S6 sans la visée du tireur de char (l'objectif du
@@ -2155,6 +2194,9 @@ L'utilisateur a demandé de trancher à sa place les décisions de S1 (fin), S2 
   systèmes branchés) dès le ticket qui le rend possible, pas seulement des tests par système sur carte plate. »
 
 ## Dette connue
+- (T-S6-03) Vue de tireur jamais lancée en Play (compilée hors Unity) ; pas de terrain ni de décor dans la parabole (herbe plate du
+  duel) ; pas de traînée de l'air ; collision de la caméra épaule avec le relief toujours absente ; véhicules toujours hors de
+  `InfantrySimulation` (pas de char au milieu des soldats) ; touches de l'équipage hors de l'écran de remappage.
 - (Clôture S6) T-S6-03 absent : objectif du sprint (visée du tireur de char) non tenu ; véhicules hors de `InfantrySimulation` ; caméra
   épaule sans collision avec le relief ni les maisons. Démos T-S6-01 à T-S6-09 jamais lancées en Play par l'agent (compilées hors
   Unity) ; bascule et mort chronométrées hors Unity seulement. Ordres RTS posés après les ticks de l'image (une image de latence).

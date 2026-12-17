@@ -1,6 +1,7 @@
 using System.IO;
 using Core.Data;
 using Core.Math;
+using Core.Sim;
 using Game.Presentation.Infantry;
 using Game.Presentation.Terrain;
 using Sim.Tactical.Debug;
@@ -18,7 +19,7 @@ namespace Game.Presentation.Vehicles
     /// carte de la démo ne sert qu'à poser les boîtes à la hauteur du sol. S'ajoute seul à l'objet de <see cref="SoldierDemoView"/>.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class VehicleDuelDemoView : MonoBehaviour
+    public sealed partial class VehicleDuelDemoView : MonoBehaviour
     {
         // Présentation, pas des valeurs de jeu : quel duel montrer, où, et comment.
         private const KeyCode StartKey = KeyCode.F10;
@@ -39,6 +40,11 @@ namespace Game.Presentation.Vehicles
         private VehicleGeometry[] _geos;
         private TacticalMap _terrain;
         private VehicleDuel _duel;
+        private VehicleDuelSimulation _sim; // T-S6-03 : duel à commandes (contrôle direct de l'équipage)
+        private SimRunner _runner;
+        private GunSightRules _sight;
+        private DataRegistry<VehicleDefinition> _vehicles;
+        private DataRegistry<ShellDefinition> _shells;
         private ulong _seed;
         private float _offsetX, _offsetY, _clock;
         private readonly int[] _shots = new int[2];
@@ -63,10 +69,12 @@ namespace Game.Presentation.Vehicles
             {
                 return;
             }
-            if (Input.GetKeyDown(StartKey))
+            bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            if (Input.GetKeyDown(StartKey) && !shift)
             {
                 Restart();
             }
+            HandleCrew(); // T-S6-03 : Maj+F10, entrée de l'équipage avant les ticks de l'image
             if (_duel == null)
             {
                 return;
@@ -75,7 +83,7 @@ namespace Game.Presentation.Vehicles
             for (int s = 0; s < MaxStepsPerFrame && _clock >= TickSeconds; s++)
             {
                 _clock -= TickSeconds;
-                _duel.Step();
+                _runner.Step();
             }
             _clock = Mathf.Min(_clock, TickSeconds);
             for (int v = 0; v < 2; v++)
@@ -83,6 +91,7 @@ namespace Game.Presentation.Vehicles
                 DrawVehicle(v);
                 DrawTracer(v);
             }
+            FollowCrew();
         }
 
         private bool TryLoad()
@@ -97,9 +106,10 @@ namespace Game.Presentation.Vehicles
             var reader = new StrictJsonReader();
             string Read(params string[] parts) => File.ReadAllText(Path.Combine(data, Path.Combine(parts)));
             DataRegistry<VehicleDefinition> v = VehicleDefinition.Load(reader, Read("base", "vehicles", "vehicles.json"), "vehicles.json");
+            _vehicles = v;
             DataRegistry<VehicleGeometry> geometries = VehicleGeometry.Load(reader, Read("base", "vehicles", "vehicle_geometry.json"), "vehicle_geometry.json", v);
             _bench = new VehicleDuelBench(v, geometries,
-                ShellDefinition.Load(reader, Read("base", "weapons", "shells.json"), "shells.json"),
+                _shells = ShellDefinition.Load(reader, Read("base", "weapons", "shells.json"), "shells.json"),
                 BallisticsRules.Load(reader, Read("base", "vehicles", "ballistics.json"), "ballistics.json"),
                 DamageRules.Load(reader, Read("base", "vehicles", "damage.json"), "damage.json", v),
                 MobilityRules.Load(reader, Read("base", "vehicles", "mobility.json"), "mobility.json", v),
@@ -108,6 +118,9 @@ namespace Game.Presentation.Vehicles
             DataRegistry<VehicleDuelScenario> scenarios = VehicleDuelScenario.Load(reader, Read("base", "vehicles", "vehicle_duels.json"),
                 "vehicle_duels.json", v);
             _scenario = scenarios[scenarios.IndexOf(DemoScenario)];
+            _sight = GunSightRules.Load(reader, Read("base", "vehicles", "gun_sight.json"), "gun_sight.json", v);
+            LoadCrew(data);
+            CrewActive = false; // statique : remis à zéro à chaque lancement de Play
             _style = ArmorThicknessStyle.Load(reader, Read("base", "render", "armor_view.json"), "armor_view.json");
             _geos = new VehicleGeometry[2];
             string[] ids = { _scenario.Attacker, _scenario.Defender };
@@ -127,6 +140,12 @@ namespace Game.Presentation.Vehicles
         private void Restart()
         {
             _duel = _bench.Start(_scenario, DemoDistanceM, _seed++);
+            _sim = new VehicleDuelSimulation(_bench, _duel, _sight);
+            _runner = new SimRunner(_sim, new CommandQueue(), (int)(1f / TickSeconds + 0.5f));
+            if (CrewActive)
+            {
+                LeaveCrew();
+            }
             // Centre du duel sur le centre de la carte de démo, décalé vers le sud.
             _offsetX = (_terrain.Width - _duel.Map.Width) / 2f;
             _offsetY = ((_terrain.Height - _duel.Map.Height) / 2f) - SouthOffsetM;
